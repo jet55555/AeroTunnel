@@ -444,7 +444,7 @@ func (m *Manager) runHotReplaceProxy(
 	go func() {
 		defer wg.Done()
 		sc := bufio.NewScanner(clientConn)
-		sc.Buffer(make([]byte, 64*1024), 512*1024)
+		sc.Buffer(make([]byte, 4*1024), 512*1024)
 		for {
 			if idleTimeout > 0 {
 				_ = clientConn.SetReadDeadline(time.Now().Add(idleTimeout))
@@ -569,7 +569,7 @@ func (m *Manager) runCompatibleFeeProxy(
 	go func() {
 		defer wg.Done()
 		sc := bufio.NewScanner(clientConn)
-		sc.Buffer(make([]byte, 64*1024), 512*1024)
+		sc.Buffer(make([]byte, 4*1024), 512*1024)
 		for {
 			if idleTimeout > 0 {
 				_ = clientConn.SetReadDeadline(time.Now().Add(idleTimeout))
@@ -625,7 +625,7 @@ func (m *Manager) runCompatibleFeeProxy(
 	go func() {
 		defer wg.Done()
 		sc := bufio.NewScanner(upstreamConn)
-		sc.Buffer(make([]byte, 64*1024), 512*1024)
+		sc.Buffer(make([]byte, 4*1024), 512*1024)
 		for {
 			if idleTimeout > 0 {
 				_ = upstreamConn.SetReadDeadline(time.Now().Add(idleTimeout))
@@ -1203,7 +1203,7 @@ func (m *Manager) runEfficientFeeProxy(
 				}
 			}()
 			sc := bufio.NewScanner(fc.conn)
-			sc.Buffer(make([]byte, 64*1024), 512*1024)
+			sc.Buffer(make([]byte, 4*1024), 512*1024)
 			// A pool may legitimately stay silent between Bitcoin blocks (~10 min).
 			// Never use the short miner idle timeout here, or the persistent fee
 			// connection would be killed and the worker would flap offline.
@@ -1654,7 +1654,7 @@ func (m *Manager) runEfficientFeeProxy(
 	go func() {
 		defer wg.Done()
 		sc := bufio.NewScanner(primaryConn)
-		sc.Buffer(make([]byte, 64*1024), 512*1024)
+		sc.Buffer(make([]byte, 4*1024), 512*1024)
 		for {
 			if idleTimeout > 0 {
 				_ = primaryConn.SetReadDeadline(time.Now().Add(idleTimeout))
@@ -1761,7 +1761,7 @@ func (m *Manager) runEfficientFeeProxy(
 	go func() {
 		defer wg.Done()
 		sc := bufio.NewScanner(clientConn)
-		sc.Buffer(make([]byte, 64*1024), 512*1024)
+		sc.Buffer(make([]byte, 4*1024), 512*1024)
 		for {
 			if idleTimeout > 0 {
 				_ = clientConn.SetReadDeadline(time.Now().Add(idleTimeout))

@@ -135,7 +135,7 @@ func (wc *WebConsole) route(w http.ResponseWriter, r *http.Request) {
 	case path == "/api/status" && r.Method == http.MethodGet:
 		wc.handleStatus(w, r)
 	case path == "/api/sessions" && r.Method == http.MethodGet:
-		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "sessions": wc.engine.ListSessions()})
+		wc.handleListSessions(w, r)
 	case path == "/api/update/check" && r.Method == http.MethodGet:
 		wc.handleUpdateCheck(w, r)
 	case path == "/api/config" && r.Method == http.MethodPost:
@@ -240,18 +240,54 @@ func (wc *WebConsole) handleStatus(w http.ResponseWriter, r *http.Request) {
 	}
 	wc.cfg.RUnlock()
 
+	includeSessions := r.URL.Query().Get("include_sessions") != "0"
+	var sessions []ClientSessionInfo
+	sessionsTotal := 0
+	sessionsTruncated := false
+	if includeSessions {
+		page := wc.engine.QuerySessions(ClientSessionQuery{Page: 1, PageSize: 500})
+		sessions = page.Sessions
+		sessionsTotal = page.Total
+		sessionsTruncated = page.HasMore
+	} else {
+		sessions = []ClientSessionInfo{}
+		sessionsTotal = int(wc.engine.Metrics().ActiveConns)
+	}
+
 	writeJSON(w, http.StatusOK, map[string]any{
-		"ok":            true,
-		"version":       wc.version,
-		"os":            runtime.GOOS,
-		"arch":          runtime.GOARCH,
-		"config":        cfgSnap,
-		"metrics":       wc.engine.Metrics(),
-		"last_rtt_ms":   wc.engine.LastRTTMs(),
-		"mux_phys":      physConns,
-		"mux_streams":   muxStreams,
-		"mapping_stats": wc.engine.AllMappingStats(),
-		"sessions":      wc.engine.ListSessions(),
+		"ok":                 true,
+		"version":            wc.version,
+		"os":                 runtime.GOOS,
+		"arch":               runtime.GOARCH,
+		"config":             cfgSnap,
+		"metrics":            wc.engine.Metrics(),
+		"last_rtt_ms":        wc.engine.LastRTTMs(),
+		"mux_phys":           physConns,
+		"mux_streams":        muxStreams,
+		"mapping_stats":      wc.engine.AllMappingStats(),
+		"sessions":           sessions,
+		"sessions_total":     sessionsTotal,
+		"sessions_truncated": sessionsTruncated,
+	})
+}
+
+func (wc *WebConsole) handleListSessions(w http.ResponseWriter, r *http.Request) {
+	qv := r.URL.Query()
+	page, _ := strconv.Atoi(strings.TrimSpace(qv.Get("page")))
+	pageSize, _ := strconv.Atoi(strings.TrimSpace(qv.Get("page_size")))
+	res := wc.engine.QuerySessions(ClientSessionQuery{
+		MappingID: qv.Get("mapping_id"),
+		Query:     qv.Get("q"),
+		Page:      page,
+		PageSize:  pageSize,
+	})
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":        true,
+		"sessions":  res.Sessions,
+		"total":     res.Total,
+		"page":      res.Page,
+		"page_size": res.PageSize,
+		"has_more":  res.HasMore,
 	})
 }
 

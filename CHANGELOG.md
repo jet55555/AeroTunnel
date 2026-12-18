@@ -3,6 +3,23 @@
 All notable changes to AeroTunnel are documented here.
 The project uses a unified product version for server and client releases.
 
+## v1.0.14
+
+- High-concurrency memory and CPU optimizations for 5,000+ miner deployments:
+  - Reduced initial Stratum scanner buffers in `internal/proxy/splitter.go` from 64 KB to
+    4 KB (retaining 512 KB max dynamic growth) and copy buffer pools in `manager.go` /
+    `client/engine.go` from 32 KB to 8 KB, cutting live heap footprint by ~58% (~900 MB
+    saved at 5,000 concurrent sessions) and reducing P95 share RTT under load.
+  - Pooled `MuxStream.Write` frame buffers (`sync.Pool`), switched `TunnelConn.readRawFrame`
+    to in-place AEAD decryption with reusable receive scratch buffers, and capped idle
+    per-stream read buffers in `internal/crypto/mux.go`.
+  - Replaced full-session slice copy + sort in `/api/overview` with zero-sort
+    `Manager.OverviewStats()` (2 allocs / ~1.7 ms at 5,000 miners).
+  - Added server-side filtering and pagination (`page`, `page_size`, `q`, `rule_id` /
+    `mapping_id`) to `/api/sessions` on both server and client, on-demand session loading
+    for expanded port rows, and pagination controls in `server.html`.
+  - Added reproducible Go concurrency stress benchmark (`scripts/bench/main.go`).
+
 ## v1.0.13
 
 - Added zero-dependency one-line self-update and rollback (`-update`, `-rollback`,

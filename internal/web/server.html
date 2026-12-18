@@ -665,9 +665,18 @@ canvas{width:100%;height:200px;display:block}
     <section id="tab-sessions" class="hidden">
       <div class="card">
         <div class="card-head">
-          <div class="card-title">在线设备与会话监控</div>
+          <div class="row" style="gap:10px">
+            <div class="card-title">在线设备与会话监控</div>
+            <span class="badge b-blue nums" id="sessTotalBadge">共 0 台</span>
+          </div>
           <div class="row">
             <input id="sessFilter" placeholder="搜索矿工名 / IP / 端口名称..." style="width:240px" />
+            <select id="sessPageSize" style="width:110px">
+              <option value="50">50 条/页</option>
+              <option value="100" selected>100 条/页</option>
+              <option value="200">200 条/页</option>
+              <option value="500">500 条/页</option>
+            </select>
             <button class="btn-sm" id="refreshSessBtn">刷新</button>
           </div>
         </div>
@@ -678,6 +687,13 @@ canvas{width:100%;height:200px;display:block}
             </thead>
             <tbody id="sessTbody"></tbody>
           </table>
+        </div>
+        <div class="row" style="justify-content:space-between;margin-top:12px" id="sessPager">
+          <span class="stat-label nums" id="sessPageInfo">第 1 / 1 页</span>
+          <div class="row" style="gap:8px">
+            <button class="btn-sm" id="sessPrevBtn">上一页</button>
+            <button class="btn-sm" id="sessNextBtn">下一页</button>
+          </div>
         </div>
       </div>
     </section>
@@ -1866,12 +1882,26 @@ function drawChart(canvasId, hist) {
 }
 
 async function loadRules() {
-  // Sessions come along so expanding a port can list its miners without another round trip.
-  const [d, s] = await Promise.all([api('/api/rules'), api('/api/sessions')]);
+  // Only fetch per-miner sessions when at least one port row is expanded,
+  // avoiding transferring thousands of sessions on every 2.5s poll in large farms.
+  const jobs = [api('/api/rules')];
+  if (expandedRules.size > 0) {
+    if (expandedRules.size === 1) {
+      const onlyID = Array.from(expandedRules)[0];
+      jobs.push(api('/api/sessions?rule_id=' + encodeURIComponent(onlyID) + '&page=1&page_size=500'));
+    } else {
+      jobs.push(api('/api/sessions?page=1&page_size=500'));
+    }
+  }
+  const [d, s] = await Promise.all(jobs);
   if (!d.ok) return;
   cachedRules = d.rules || [];
   cachedRuleStats = d.stats || {};
-  cachedSessions = (s && s.ok && s.sessions) ? s.sessions : [];
+  if (s && s.ok && Array.isArray(s.sessions)) {
+    cachedSessions = s.sessions;
+  } else if (expandedRules.size === 0) {
+    cachedSessions = [];
+  }
   renderRulesTable();
 }
 
@@ -1988,8 +2018,10 @@ function renderRulesTable() {
 window.togglePortMiners = (ruleID, ev) => {
   // Row clicks toggle; clicks on the action buttons must not.
   if (ev && ev.target && ev.target.closest && ev.target.closest('button,a')) return;
-  if (expandedRules.has(ruleID)) expandedRules.delete(ruleID); else expandedRules.add(ruleID);
+  const opening = !expandedRules.has(ruleID);
+  if (opening) expandedRules.add(ruleID); else expandedRules.delete(ruleID);
   renderRulesTable();
+  if (opening) loadRules();
 };
 
 /* Apple Sheet Modal Interactions */
@@ -2284,11 +2316,31 @@ document.getElementById('copyTokenBtn').onclick = async () => {
   catch { toast('请手动全选复制上方接入码', true); }
 };
 
+let sessPage = 1;
+let sessTotal = 0;
+let sessHasMore = false;
+let sessFilterTimer = null;
+
 async function loadSessions() {
-  const d = await api('/api/sessions');
+  const q = document.getElementById('sessFilter').value.trim();
+  const pageSize = parseInt(document.getElementById('sessPageSize').value, 10) || 100;
+  const params = new URLSearchParams({ page: String(sessPage), page_size: String(pageSize) });
+  if (q) params.set('q', q);
+  const d = await api('/api/sessions?' + params.toString());
   if (!d.ok) return;
-  const q = document.getElementById('sessFilter').value.trim().toLowerCase();
-  const list = (d.sessions || []).filter(s => !q || (s.worker + s.client_addr + s.rule_name).toLowerCase().includes(q));
+  const list = d.sessions || [];
+  sessTotal = Number(d.total ?? list.length);
+  sessHasMore = !!d.has_more;
+  const totalPages = Math.max(1, Math.ceil(sessTotal / pageSize));
+  if (sessPage > totalPages) {
+    sessPage = totalPages;
+    return loadSessions();
+  }
+  document.getElementById('sessTotalBadge').textContent = `共 ${sessTotal} 台`;
+  document.getElementById('sessPageInfo').textContent = `第 ${sessPage} / ${totalPages} 页 · 本页 ${list.length} 条`;
+  document.getElementById('sessPrevBtn').disabled = sessPage <= 1;
+  document.getElementById('sessNextBtn').disabled = !sessHasMore;
+
   const tb = document.getElementById('sessTbody');
   if (!list.length) {
     tb.innerHTML = '<tr><td colspan="10" style="text-align:center;color:var(--muted);padding:30px">当前无在线设备连接</td></tr>';
@@ -2316,7 +2368,13 @@ async function loadSessions() {
 }
 window.kickSess = async id => { await api('/api/sessions/kick', 'POST', {id}); toast('已断开连接'); loadSessions(); };
 document.getElementById('refreshSessBtn').onclick = loadSessions;
-document.getElementById('sessFilter').oninput = loadSessions;
+document.getElementById('sessPageSize').onchange = () => { sessPage = 1; loadSessions(); };
+document.getElementById('sessPrevBtn').onclick = () => { if (sessPage > 1) { sessPage--; loadSessions(); } };
+document.getElementById('sessNextBtn').onclick = () => { if (sessHasMore) { sessPage++; loadSessions(); } };
+document.getElementById('sessFilter').oninput = () => {
+  clearTimeout(sessFilterTimer);
+  sessFilterTimer = setTimeout(() => { sessPage = 1; loadSessions(); }, 220);
+};
 
 async function loadLogs() {
   const d = await api('/api/logs');

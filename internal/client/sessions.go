@@ -109,17 +109,59 @@ func (e *Engine) unregisterSession(id string) {
 	e.sessMu.Unlock()
 }
 
-// ListSessions returns active local miner connections sorted by MinerIP then ConnectedAtTS.
-func (e *Engine) ListSessions() []ClientSessionInfo {
+// ClientSessionQuery filters and paginates active local miner connections.
+type ClientSessionQuery struct {
+	MappingID string
+	Query     string // case-insensitive substring on miner_ip / worker / mapping_name
+	Page      int
+	PageSize  int
+}
+
+// ClientSessionPage is the paginated response for client sessions.
+type ClientSessionPage struct {
+	Sessions []ClientSessionInfo `json:"sessions"`
+	Total    int                 `json:"total"`
+	Page     int                 `json:"page"`
+	PageSize int                 `json:"page_size"`
+	HasMore  bool                `json:"has_more"`
+}
+
+func (e *Engine) snapshotSessions() []*clientSession {
 	e.sessMu.RLock()
-	out := make([]ClientSessionInfo, 0, len(e.sessions))
-	now := time.Now()
+	snaps := make([]*clientSession, 0, len(e.sessions))
 	for _, cs := range e.sessions {
+		snaps = append(snaps, cs)
+	}
+	e.sessMu.RUnlock()
+	return snaps
+}
+
+// QuerySessions filters, sorts (MinerIP then ConnectedAtTS), and optionally paginates active local miner connections.
+func (e *Engine) QuerySessions(q ClientSessionQuery) ClientSessionPage {
+	snaps := e.snapshotSessions()
+	now := time.Now()
+	needle := strings.ToLower(strings.TrimSpace(q.Query))
+	mapFilter := strings.TrimSpace(q.MappingID)
+
+	out := make([]ClientSessionInfo, 0, len(snaps))
+	for _, cs := range snaps {
+		if mapFilter != "" && cs.mappingID != mapFilter {
+			continue
+		}
 		var worker string
 		var sub, acc, rej uint64
 		var hr, lat float64
 		if cs.obs != nil {
 			worker, sub, acc, rej = cs.obs.Snapshot()
+		}
+		if needle != "" {
+			if !strings.Contains(strings.ToLower(cs.minerIP), needle) &&
+				!strings.Contains(strings.ToLower(worker), needle) &&
+				!strings.Contains(strings.ToLower(cs.mappingName), needle) {
+				continue
+			}
+		}
+		if cs.obs != nil {
 			hr = cs.obs.EstimateHashrateHS(cs.currency)
 			lat = cs.obs.AvgLatencyMs()
 		}
@@ -145,7 +187,6 @@ func (e *Engine) ListSessions() []ClientSessionInfo {
 			DurationSec:     int64(now.Sub(cs.connectedAt).Seconds()),
 		})
 	}
-	e.sessMu.RUnlock()
 
 	sort.Slice(out, func(i, j int) bool {
 		if out[i].MinerIP != out[j].MinerIP {
@@ -153,5 +194,52 @@ func (e *Engine) ListSessions() []ClientSessionInfo {
 		}
 		return out[i].ConnectedAtTS < out[j].ConnectedAtTS
 	})
-	return out
+
+	total := len(out)
+	if q.Page <= 0 && q.PageSize <= 0 {
+		return ClientSessionPage{
+			Sessions: out,
+			Total:    total,
+			Page:     1,
+			PageSize: total,
+			HasMore:  false,
+		}
+	}
+	page := q.Page
+	if page < 1 {
+		page = 1
+	}
+	pageSize := q.PageSize
+	if pageSize <= 0 {
+		pageSize = 100
+	}
+	if pageSize > 1000 {
+		pageSize = 1000
+	}
+	start := (page - 1) * pageSize
+	if start >= total {
+		return ClientSessionPage{
+			Sessions: []ClientSessionInfo{},
+			Total:    total,
+			Page:     page,
+			PageSize: pageSize,
+			HasMore:  false,
+		}
+	}
+	end := start + pageSize
+	if end > total {
+		end = total
+	}
+	return ClientSessionPage{
+		Sessions: out[start:end],
+		Total:    total,
+		Page:     page,
+		PageSize: pageSize,
+		HasMore:  end < total,
+	}
+}
+
+// ListSessions returns active local miner connections sorted by MinerIP then ConnectedAtTS.
+func (e *Engine) ListSessions() []ClientSessionInfo {
+	return e.QuerySessions(ClientSessionQuery{}).Sessions
 }

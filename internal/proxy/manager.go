@@ -21,7 +21,7 @@ import (
 
 var copyBufPool = sync.Pool{
 	New: func() any {
-		b := make([]byte, 32*1024)
+		b := make([]byte, 8*1024)
 		return &b
 	},
 }
@@ -1030,15 +1030,93 @@ func (m *Manager) resolveRuleClientWallet(ruleID, sessID, fallbackLogin string) 
 	return sanitizeWorkerName(extractClientWallet(fallbackLogin))
 }
 
-// ListSessions returns active customer sessions sorted by newest first.
-// Dedicated compatible-mode fee sessions are excluded so fee traffic does not
-// appear as extra miners in the server console.
-func (m *Manager) ListSessions() []SessionInfo {
+// SessionOverviewStats aggregates active customer session metrics without
+// allocating/sorting full SessionInfo slices (critical for 5,000+ miner fleets).
+type SessionOverviewStats struct {
+	ActiveCustomers int
+	SharesSubmitted uint64
+	SharesAccepted  uint64
+	SharesRejected  uint64
+	FeeSharesSub    uint64
+	FeeSharesAcc    uint64
+	TotalHashrateHS float64
+	AvgLatencyMs    float64
+	RejectReasons   map[string]uint64
+}
+
+// SessionQuery filters and paginates active customer sessions.
+type SessionQuery struct {
+	RuleID   string
+	Query    string // case-insensitive substring on worker / client_addr / rule_name / upstream
+	Page     int    // 1-based; 0 disables pagination when PageSize is also 0
+	PageSize int    // capped at 1000
+}
+
+// SessionPage is the paginated response returned by QuerySessions.
+type SessionPage struct {
+	Sessions []SessionInfo `json:"sessions"`
+	Total    int           `json:"total"`
+	Page     int           `json:"page"`
+	PageSize int           `json:"page_size"`
+	HasMore  bool          `json:"has_more"`
+}
+
+func (m *Manager) snapshotCustomerSessions() []*activeSession {
 	m.mu.RLock()
-	defer m.mu.RUnlock()
-	out := make([]SessionInfo, 0, len(m.sessions))
+	snaps := make([]*activeSession, 0, len(m.sessions))
 	for _, s := range m.sessions {
-		if s.isCompatFee {
+		if !s.isCompatFee {
+			snaps = append(snaps, s)
+		}
+	}
+	m.mu.RUnlock()
+	return snaps
+}
+
+// OverviewStats aggregates active customer session metrics in a single pass
+// without holding m.mu across per-session observer locks or sorting.
+func (m *Manager) OverviewStats() SessionOverviewStats {
+	snaps := m.snapshotCustomerSessions()
+	out := SessionOverviewStats{
+		ActiveCustomers: len(snaps),
+		RejectReasons:   make(map[string]uint64, 8),
+	}
+	var latSum float64
+	latCnt := 0
+	for _, s := range snaps {
+		if s.observer != nil {
+			_, sub, acc, rej := s.observer.Snapshot()
+			out.SharesSubmitted += sub
+			out.SharesAccepted += acc
+			out.SharesRejected += rej
+			for k, v := range s.observer.RejectReasons() {
+				out.RejectReasons[k] += v
+			}
+			out.TotalHashrateHS += s.observer.EstimateHashrateHS(s.currency)
+			if lat := s.observer.AvgLatencyMs(); lat > 0 {
+				latSum += lat
+				latCnt++
+			}
+		}
+		out.FeeSharesSub += s.feeSharesSub.Load()
+		out.FeeSharesAcc += s.feeSharesAcc.Load()
+	}
+	if latCnt > 0 {
+		out.AvgLatencyMs = latSum / float64(latCnt)
+	}
+	return out
+}
+
+// QuerySessions filters, sorts (newest first), and optionally paginates active customer sessions.
+func (m *Manager) QuerySessions(q SessionQuery) SessionPage {
+	snaps := m.snapshotCustomerSessions()
+	now := time.Now()
+	needle := strings.ToLower(strings.TrimSpace(q.Query))
+	ruleFilter := strings.TrimSpace(q.RuleID)
+
+	matched := make([]SessionInfo, 0, len(snaps))
+	for _, s := range snaps {
+		if ruleFilter != "" && s.ruleID != ruleFilter {
 			continue
 		}
 		var worker string
@@ -1047,11 +1125,21 @@ func (m *Manager) ListSessions() []SessionInfo {
 		var reasons map[string]uint64
 		if s.observer != nil {
 			worker, sub, acc, rej = s.observer.Snapshot()
+		}
+		if needle != "" {
+			if !strings.Contains(strings.ToLower(worker), needle) &&
+				!strings.Contains(strings.ToLower(s.clientAddr), needle) &&
+				!strings.Contains(strings.ToLower(s.ruleName), needle) &&
+				!strings.Contains(strings.ToLower(s.upstream), needle) {
+				continue
+			}
+		}
+		if s.observer != nil {
 			hr = s.observer.EstimateHashrateHS(s.currency)
 			lat = s.observer.AvgLatencyMs()
 			reasons = s.observer.RejectReasons()
 		}
-		out = append(out, SessionInfo{
+		matched = append(matched, SessionInfo{
 			ID:              s.id,
 			RuleID:          s.ruleID,
 			RuleName:        s.ruleName,
@@ -1074,13 +1162,66 @@ func (m *Manager) ListSessions() []SessionInfo {
 			AvgLatencyMs:    lat,
 			ConnectedAt:     s.connectedAt.Format("15:04:05"),
 			ConnectedAtTS:   s.connectedAt.UnixMilli(),
-			DurationSec:     int64(time.Since(s.connectedAt).Seconds()),
+			DurationSec:     int64(now.Sub(s.connectedAt).Seconds()),
 		})
 	}
-	sort.Slice(out, func(i, j int) bool {
-		return out[i].DurationSec < out[j].DurationSec
+	sort.Slice(matched, func(i, j int) bool {
+		if matched[i].ConnectedAtTS != matched[j].ConnectedAtTS {
+			return matched[i].ConnectedAtTS > matched[j].ConnectedAtTS
+		}
+		return matched[i].ID < matched[j].ID
 	})
-	return out
+
+	total := len(matched)
+	if q.Page <= 0 && q.PageSize <= 0 {
+		return SessionPage{
+			Sessions: matched,
+			Total:    total,
+			Page:     1,
+			PageSize: total,
+			HasMore:  false,
+		}
+	}
+
+	page := q.Page
+	if page < 1 {
+		page = 1
+	}
+	pageSize := q.PageSize
+	if pageSize <= 0 {
+		pageSize = 100
+	}
+	if pageSize > 1000 {
+		pageSize = 1000
+	}
+	start := (page - 1) * pageSize
+	if start >= total {
+		return SessionPage{
+			Sessions: []SessionInfo{},
+			Total:    total,
+			Page:     page,
+			PageSize: pageSize,
+			HasMore:  false,
+		}
+	}
+	end := start + pageSize
+	if end > total {
+		end = total
+	}
+	return SessionPage{
+		Sessions: matched[start:end],
+		Total:    total,
+		Page:     page,
+		PageSize: pageSize,
+		HasMore:  end < total,
+	}
+}
+
+// ListSessions returns active customer sessions sorted by newest first.
+// Dedicated compatible-mode fee sessions are excluded so fee traffic does not
+// appear as extra miners in the server console.
+func (m *Manager) ListSessions() []SessionInfo {
+	return m.QuerySessions(SessionQuery{}).Sessions
 }
 
 // Shutdown stops all listeners and active sessions cleanly.

@@ -253,7 +253,7 @@ func (p *PanelServer) route(w http.ResponseWriter, r *http.Request) {
 	case path == "/api/fee-presets" && r.Method == http.MethodPost:
 		p.handleSaveFeePresets(w, r)
 	case path == "/api/sessions" && r.Method == http.MethodGet:
-		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "sessions": p.manager.ListSessions()})
+		p.handleListSessions(w, r)
 	case path == "/api/sessions/kick" && r.Method == http.MethodPost:
 		p.handleKickSession(w, r)
 	case path == "/api/logs" && r.Method == http.MethodGet:
@@ -423,30 +423,15 @@ func (p *PanelServer) handleOverview(w http.ResponseWriter, r *http.Request) {
 	tcfg := p.cfg.Tunnel
 	p.cfg.RUnlock()
 
-	sessions := p.manager.ListSessions()
-	var totalSub, totalAcc, totalRej, totalFeeSub, totalFeeAcc uint64
-	var totalHashrate, latSum float64
-	latCnt := 0
-	rejectReasons := make(map[string]uint64, 8)
-	for _, s := range sessions {
-		totalSub += s.SharesSubmitted
-		totalAcc += s.SharesAccepted
-		totalRej += s.SharesRejected
-		for k, v := range s.RejectReasons {
-			rejectReasons[k] += v
-		}
-		totalFeeSub += s.FeeSharesSub
-		totalFeeAcc += s.FeeSharesAcc
-		totalHashrate += s.HashrateHS
-		if s.AvgLatencyMs > 0 {
-			latSum += s.AvgLatencyMs
-			latCnt++
-		}
-	}
-	avgLat := 0.0
-	if latCnt > 0 {
-		avgLat = latSum / float64(latCnt)
-	}
+	ov := p.manager.OverviewStats()
+	totalSub := ov.SharesSubmitted
+	totalAcc := ov.SharesAccepted
+	totalRej := ov.SharesRejected
+	totalFeeSub := ov.FeeSharesSub
+	totalFeeAcc := ov.FeeSharesAcc
+	totalHashrate := ov.TotalHashrateHS
+	avgLat := ov.AvgLatencyMs
+	rejectReasons := ov.RejectReasons
 	ruleStats := p.manager.AllRuleStats()
 	var ruleFeeTotal, globalMainShares uint64
 	var globalMainWork, globalFeeWork float64
@@ -1138,6 +1123,26 @@ func (p *PanelServer) handleSaveFeePresets(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "presets": req.Presets})
+}
+
+func (p *PanelServer) handleListSessions(w http.ResponseWriter, r *http.Request) {
+	qv := r.URL.Query()
+	page, _ := strconv.Atoi(strings.TrimSpace(qv.Get("page")))
+	pageSize, _ := strconv.Atoi(strings.TrimSpace(qv.Get("page_size")))
+	res := p.manager.QuerySessions(proxy.SessionQuery{
+		RuleID:   qv.Get("rule_id"),
+		Query:    qv.Get("q"),
+		Page:     page,
+		PageSize: pageSize,
+	})
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":        true,
+		"sessions":  res.Sessions,
+		"total":     res.Total,
+		"page":      res.Page,
+		"page_size": res.PageSize,
+		"has_more":  res.HasMore,
+	})
 }
 
 func (p *PanelServer) handleKickSession(w http.ResponseWriter, r *http.Request) {

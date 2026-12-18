@@ -19,7 +19,7 @@ import (
 
 var clientBufPool = sync.Pool{
 	New: func() any {
-		b := make([]byte, 32*1024)
+		b := make([]byte, 8*1024)
 		return &b
 	},
 }

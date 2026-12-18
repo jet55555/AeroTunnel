@@ -551,8 +551,10 @@ function renderMappingsTable() {
 }
 window.toggleMapMiners = (mapID, ev) => {
   if (ev && ev.target && ev.target.closest && ev.target.closest('button,a')) return;
-  if (expandedMaps.has(mapID)) expandedMaps.delete(mapID); else expandedMaps.add(mapID);
+  const opening = !expandedMaps.has(mapID);
+  if (opening) expandedMaps.add(mapID); else expandedMaps.delete(mapID);
   renderMappingsTable();
+  if (opening) refresh(false);
 };
 window.sortMapMiners = (field, ev) => {
   if (ev) ev.stopPropagation();
@@ -637,7 +639,8 @@ function drawChart(hist) {
 }
 
 async function refresh(forceCfg=false) {
-  const d = await api('/api/status');
+  const incSess = expandedMaps.size > 0 ? '1' : '0';
+  const d = await api('/api/status?include_sessions=' + incSess);
   if (!d.ok) return;
   document.getElementById('verTag').textContent = 'v' + d.version;
   document.getElementById('cliTitle').textContent = d.config.title || 'AeroTunnel 客户端';

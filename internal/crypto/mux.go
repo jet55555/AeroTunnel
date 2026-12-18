@@ -14,15 +14,25 @@ import (
 )
 
 const (
-	muxInitWindow  = 256 * 1024 // 256 KB per logical stream
+	muxInitWindow   = 256 * 1024 // 256 KB per logical stream
 	muxMaxDataChunk = 12 * 1024  // 12 KB per mux data frame (leaves room for 4B streamID + compression)
+	muxMaxIdleBuf   = 64 * 1024  // shrink idle per-stream readBuf if backing cap exceeds 64 KB
 )
 
-// readRawFrame reads and decrypts a single ATTP frame (used exclusively by MuxSession).
-func (c *TunnelConn) readRawFrame() (byte, []byte, error) {
+var muxWriteBufPool = sync.Pool{
+	New: func() any {
+		b := make([]byte, 4+muxMaxDataChunk)
+		return &b
+	},
+}
+
+// readRawFrame reads and decrypts a single ATTP frame (used exclusively by MuxSession.recvLoop).
+// Returned payload may alias scratch or decBuf and is only valid until the next call in recvLoop.
+func (c *TunnelConn) readRawFrame(scratch *[]byte, decBuf *bytes.Buffer) (byte, []byte, error) {
 	c.readMu.Lock()
 	defer c.readMu.Unlock()
 
+	var hdrBuf [4]byte
 	for {
 		var encHdr [4 + AEADTagSize]byte
 		if _, err := io.ReadFull(c.raw, encHdr[:]); err != nil {
@@ -33,7 +43,7 @@ func (c *TunnelConn) readRawFrame() (byte, []byte, error) {
 		bodyNonce := makeNonce(c.recvDir, c.recvSeq)
 		c.recvSeq++
 
-		hdr, err := c.recvAEAD.Open(nil, hdrNonce[:], encHdr[:], nil)
+		hdr, err := c.recvAEAD.Open(hdrBuf[:0], hdrNonce[:], encHdr[:], nil)
 		if err != nil {
 			return 0, nil, fmt.Errorf("mux decrypt header failed: %w", err)
 		}
@@ -44,11 +54,15 @@ func (c *TunnelConn) readRawFrame() (byte, []byte, error) {
 			return 0, nil, ErrFrameTooLarge
 		}
 
-		encBody := make([]byte, payloadLen+padLen+AEADTagSize)
+		need := payloadLen + padLen + AEADTagSize
+		if cap(*scratch) < need {
+			*scratch = make([]byte, need)
+		}
+		encBody := (*scratch)[:need]
 		if _, err := io.ReadFull(c.raw, encBody); err != nil {
 			return 0, nil, err
 		}
-		plainBody, err := c.recvAEAD.Open(nil, bodyNonce[:], encBody, encHdr[:])
+		plainBody, err := c.recvAEAD.Open(encBody[:0], bodyNonce[:], encBody, encHdr[:])
 		if err != nil {
 			return 0, nil, fmt.Errorf("mux decrypt body failed: %w", err)
 		}
@@ -76,17 +90,18 @@ func (c *TunnelConn) readRawFrame() (byte, []byte, error) {
 			continue
 		case FrameMuxData | 0x80:
 			fr := flate.NewReader(bytes.NewReader(payload))
-			dec, derr := io.ReadAll(io.LimitReader(fr, MaxPayloadSize+1))
+			decBuf.Reset()
+			_, derr := io.Copy(decBuf, io.LimitReader(fr, MaxPayloadSize+1))
 			cerr := fr.Close()
 			if derr != nil || cerr != nil {
 				return 0, nil, fmt.Errorf("mux decompress failed: %w", derr)
 			}
-			if len(dec) > MaxPayloadSize {
+			if decBuf.Len() > MaxPayloadSize {
 				return 0, nil, ErrFrameTooLarge
 			}
-			return FrameMuxData, dec, nil
+			return FrameMuxData, decBuf.Bytes(), nil
 		default:
-			return frameType, append([]byte(nil), payload...), nil
+			return frameType, payload, nil
 		}
 	}
 }
@@ -97,12 +112,12 @@ type MuxSession struct {
 	isClient bool
 	onStream func(stream *MuxStream, targetPort uint16)
 
-	mu         sync.RWMutex
-	streams    map[uint32]*MuxStream
-	nextID     atomic.Uint32
-	closed     atomic.Bool
-	closedCh   chan struct{}
-	closeOnce  sync.Once
+	mu        sync.RWMutex
+	streams   map[uint32]*MuxStream
+	nextID    atomic.Uint32
+	closed    atomic.Bool
+	closedCh  chan struct{}
+	closeOnce sync.Once
 }
 
 // NewMuxSession wraps an already-handshaked TunnelConn into a multiplexed session.
@@ -275,8 +290,10 @@ func (m *MuxSession) OpenStream(targetPort uint16) (*MuxStream, error) {
 
 func (m *MuxSession) recvLoop() {
 	defer m.Close()
+	scratch := make([]byte, 0, 16*1024)
+	var decBuf bytes.Buffer
 	for {
-		ftype, payload, err := m.tc.readRawFrame()
+		ftype, payload, err := m.tc.readRawFrame(&scratch, &decBuf)
 		if err != nil {
 			return
 		}
@@ -450,7 +467,11 @@ func (s *MuxStream) Read(p []byte) (int, error) {
 			n := copy(p, s.readBuf)
 			s.readBuf = s.readBuf[n:]
 			if len(s.readBuf) == 0 {
-				s.readBuf = s.readBuf[:0]
+				if cap(s.readBuf) > muxMaxIdleBuf {
+					s.readBuf = nil
+				} else {
+					s.readBuf = s.readBuf[:0]
+				}
 			}
 			s.consumed += n
 			var toAck uint32
@@ -524,10 +545,13 @@ func (s *MuxStream) Write(p []byte) (int, error) {
 				s.sendWin -= int64(chunk)
 				s.sendWinMu.Unlock()
 
-				frame := make([]byte, 4+chunk)
+				bp := muxWriteBufPool.Get().(*[]byte)
+				frame := (*bp)[:4+chunk]
 				binary.BigEndian.PutUint32(frame[0:4], s.id)
 				copy(frame[4:], p[written:written+chunk])
-				if err := s.sess.tc.writeFrame(FrameMuxData, frame); err != nil {
+				err := s.sess.tc.writeFrame(FrameMuxData, frame)
+				muxWriteBufPool.Put(bp)
+				if err != nil {
 					return written, err
 				}
 				written += chunk
