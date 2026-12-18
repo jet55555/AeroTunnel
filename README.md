@@ -9,7 +9,7 @@
   - **Kaspa (KAS)**（kHeavyHash）、**比特现金 (BCH)**（SHA-256）、**大零币 (ZEC)**（Equihash）
   - **达世币 (DASH)**（X11）、**Alephium (ALPH)**（Blake3）、**Pearl (PRL)**（PearlHash）、**Quantus (QTC)**（Poseidon2），以及任意标准 Stratum / 通用 TCP 矿池协议。
 
-> **源码可见、非开源**：本项目采用 [AeroTunnel Source-Available License 1.0](LICENSE)，允许查看、构建和自用；禁止去除 0.2% 软件服务费率，禁止未经授权的分发、转售或托管服务。商用授权请联系维护者。
+> **源码可见、非开源**：本项目采用 [AeroTunnel Source-Available License 1.0](LICENSE)，允许查看、构建和自用；禁止去除 0.2% 软件服务费率，禁止未经授权的分发、转售或托管服务。商用授权与技术支持请联系 QQ：**3440413**。
 
 ---
 
@@ -178,3 +178,7 @@ node scripts/verify.js
 本软件免费提供下载与部署使用，费率标准公开透明：
 - **矿池代理中转（Stratum 代理与加密隧道）**：按接入算力收取 **`2‰`（即 `0.2%`）** 作为软件持续研发与维护技术回报（源码配置位于 `internal/config/devfee.go`）。
 - **纯 TCP 透明转发（`TP` 模式 / 通用 `TCP` 业务）**：**`0%`**，仅做底层字节转发，不解析协议且不收取任何费用。
+
+## 联系与支持
+
+- 联系 QQ：**3440413**（技术支持、定制与商用授权）
