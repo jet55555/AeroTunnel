@@ -1,0 +1,959 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1.0" />
+<title>AeroTunnel 本地加密客户端</title>
+<style>
+:root, [data-theme="light"]{
+  --bg:#f5f5f7;
+  --bg-accent:radial-gradient(ellipse 80% 50% at 50% -15%, rgba(0,113,227,.10), transparent 70%);
+  --surface:rgba(255,255,255,.86);--surface-solid:#ffffff;--surface-2:#f2f2f7;--surface-3:#e8e8ed;--sheet:#fbfbfd;
+  --border:rgba(0,0,0,.08);--border-strong:rgba(0,0,0,.14);
+  --text:#1d1d1f;--text-2:#515154;--muted:#86868b;
+  --blue:#0071e3;--blue-soft:rgba(0,113,227,.10);
+  --cyan:#0082c9;--cyan-soft:rgba(0,130,201,.11);
+  --green:#28cd41;--green-text:#1b8a2f;--green-soft:rgba(40,205,65,.12);
+  --red:#e03131;--red-soft:rgba(224,49,49,.10);
+  --shadow-sm:0 1px 3px rgba(0,0,0,.04), 0 4px 12px rgba(0,0,0,.03);
+  --shadow-lg:0 24px 70px rgba(0,0,0,.16), 0 2px 10px rgba(0,0,0,.06);
+  --seg-bg:rgba(118,118,128,.12);--seg-active:#ffffff;--seg-shadow:0 2px 6px rgba(0,0,0,.09);
+  --log-bg:#141416;--chart-grid:rgba(0,0,0,.06);
+}
+[data-theme="dark"]{
+  --bg:#000000;
+  --bg-accent:radial-gradient(ellipse 80% 50% at 50% -15%, rgba(10,132,255,.16), transparent 70%);
+  --surface:rgba(28,28,30,.82);--surface-solid:#1c1c1e;--surface-2:#2c2c2e;--surface-3:#3a3a3c;--sheet:#161618;
+  --border:rgba(255,255,255,.10);--border-strong:rgba(255,255,255,.18);
+  --text:#f5f5f7;--text-2:#d1d1d6;--muted:#8e8e93;
+  --blue:#0a84ff;--blue-soft:rgba(10,132,255,.18);
+  --cyan:#64d2ff;--cyan-soft:rgba(100,210,255,.16);
+  --green:#30d158;--green-text:#30d158;--green-soft:rgba(48,209,88,.16);
+  --red:#ff453a;--red-soft:rgba(255,69,58,.16);
+  --shadow-sm:0 2px 12px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.05);
+  --shadow-lg:0 32px 90px rgba(0,0,0,.72), inset 0 1px 0 rgba(255,255,255,.08);
+  --seg-bg:rgba(118,118,128,.24);--seg-active:#3a3a3c;--seg-shadow:0 2px 8px rgba(0,0,0,.35);
+  --log-bg:#0c0c0e;--chart-grid:rgba(255,255,255,.08);
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-font-smoothing:antialiased}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","PingFang SC","Microsoft YaHei",sans-serif;
+  background:var(--bg);background-image:var(--bg-accent);background-attachment:fixed;
+  color:var(--text);font-size:14px;line-height:1.5;min-height:100vh;transition:background .25s,color .25s;
+}
+.hidden{display:none!important}
+.mono{font-family:ui-monospace,"SF Mono",Consolas,monospace;font-size:12px}
+.nums{font-variant-numeric:tabular-nums}
+button,input,select,textarea{font-family:inherit;font-size:13px;color:var(--text)}
+button{
+  cursor:pointer;border:1px solid var(--border);border-radius:999px;padding:7px 15px;font-weight:500;
+  background:var(--surface-2);transition:all .16s;
+}
+button:hover{background:var(--surface-3)}
+.btn-primary{background:var(--blue);border-color:transparent;color:#fff;font-weight:600;box-shadow:0 2px 8px rgba(0,113,227,.26)}
+.btn-primary:hover{background:var(--blue);filter:brightness(1.08)}
+.btn-soft{background:var(--blue-soft);border-color:transparent;color:var(--blue);font-weight:600}
+.btn-danger{background:var(--red-soft);border-color:transparent;color:var(--red);font-weight:600}
+.btn-sm{padding:5px 12px;font-size:12px}
+input,select,textarea{
+  background:var(--surface-solid);border:1px solid var(--border-strong);border-radius:10px;
+  padding:9px 12px;width:100%;outline:none;transition:border-color .15s,box-shadow .15s;
+}
+input:focus,select:focus,textarea:focus{border-color:var(--blue);box-shadow:0 0 0 3px var(--blue-soft)}
+
+.seg-pill{display:inline-flex;padding:3px;border-radius:999px;background:var(--seg-bg);gap:2px}
+.seg-pill button{border:none;background:transparent;border-radius:999px;padding:5px 12px;font-size:12px;color:var(--text-2)}
+.seg-pill button.active{background:var(--seg-active);color:var(--text);font-weight:600;box-shadow:var(--seg-shadow)}
+
+.switch-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;background:var(--surface-solid);border:1px solid var(--border);border-radius:12px}
+.ios-switch{position:relative;width:44px;height:26px;flex-shrink:0}
+.ios-switch input{opacity:0;width:0;height:0;position:absolute}
+.ios-slider{position:absolute;inset:0;background:var(--surface-3);border-radius:999px;cursor:pointer;transition:.22s}
+.ios-slider:before{content:"";position:absolute;width:22px;height:22px;left:2px;top:2px;background:#fff;border-radius:50%;box-shadow:0 2px 5px rgba(0,0,0,.22);transition:.22s}
+.ios-switch input:checked + .ios-slider{background:var(--green)}
+.ios-switch input:checked + .ios-slider:before{transform:translateX(18px)}
+
+.topbar{
+  position:sticky;top:0;z-index:20;background:var(--surface);backdrop-filter:saturate(180%) blur(22px);
+  border-bottom:1px solid var(--border);padding:10px 24px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:16px}
+.brand-mark{width:30px;height:30px;border-radius:9px;background:linear-gradient(145deg,#30d158,#0a84ff);display:flex;align-items:center;justify-content:center;color:#fff}
+.container{max-width:1280px;margin:0 auto;padding:24px}
+.grid{display:grid;gap:16px}
+.grid-4{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+.grid-2{grid-template-columns:repeat(auto-fit,minmax(370px,1fr))}
+.card{background:var(--surface);backdrop-filter:saturate(180%) blur(20px);border:1px solid var(--border);border-radius:18px;padding:20px;box-shadow:var(--shadow-sm)}
+.card-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;gap:10px;flex-wrap:wrap}
+.card-title{font-weight:650;font-size:15px}
+.stat-label{color:var(--muted);font-size:12px;font-weight:500}
+.stat-val{font-size:28px;font-weight:700;letter-spacing:-.6px;margin-top:6px}
+.stat-sub{color:var(--muted);font-size:12px;margin-top:6px}
+.badge{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:999px;font-size:11px;font-weight:600}
+.b-green{background:var(--green-soft);color:var(--green-text)}
+.b-blue{background:var(--blue-soft);color:var(--blue)}
+.b-cyan{background:var(--cyan-soft);color:var(--cyan)}
+.b-red{background:var(--red-soft);color:var(--red)}
+.b-gray{background:var(--surface-2);color:var(--text-2)}
+.field{margin-bottom:12px}
+.field label{display:block;color:var(--text-2);font-size:12px;font-weight:500;margin-bottom:5px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.row-2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.row-3{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:11px 10px;border-bottom:1px solid var(--border);vertical-align:middle}
+th{color:var(--muted);font-size:11px;font-weight:600;text-transform:uppercase;white-space:nowrap}
+tbody tr:last-child td{border-bottom:none}
+tbody tr:hover td{background:var(--blue-soft)}
+tr.port-row{cursor:pointer}
+tr.port-row .port-caret{display:inline-block;width:11px;font-size:11px;color:var(--muted)}
+tr.port-row.open .port-caret{color:var(--blue)}
+tr.port-miners>td{padding:0;background:rgba(0,113,227,.035);border-bottom:1px solid var(--border)}
+tr.port-miners:hover>td{background:rgba(0,113,227,.035)}
+tr.port-miners tbody tr:hover td{background:transparent}
+.port-miners-inner{padding:6px 14px 14px}
+.port-miners-inner table{font-size:12px}
+.port-miners-inner th{padding:8px 10px;font-size:10.5px}
+.port-miners-inner td{padding:9px 10px}
+.port-empty{padding:14px 8px;color:var(--muted);font-size:12px}
+.port-hint{font-size:11px;color:var(--muted);font-weight:400}
+th.th-sort{cursor:pointer;user-select:none;transition:color .15s}
+th.th-sort:hover,th.th-sort.active{color:var(--blue)}
+.log-box{background:var(--log-bg);color:#d1d1d6;border:1px solid var(--border);border-radius:14px;padding:12px;height:185px;overflow-y:auto;font-family:ui-monospace,Consolas,monospace;font-size:12px;line-height:1.6}
+.log-INFO{color:#64d2ff}.log-WARN{color:#ffd60a}.log-ERROR{color:#ff6961}
+canvas{width:100%;height:185px;display:block}
+
+.modal-mask{position:fixed;inset:0;background:rgba(0,0,0,.46);backdrop-filter:blur(12px);display:flex;align-items:center;justify-content:center;padding:16px;z-index:50}
+.sheet{width:100%;max-width:500px;background:var(--sheet);border:1px solid var(--border-strong);border-radius:20px;padding:22px;box-shadow:var(--shadow-lg)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:10px 20px;border-radius:999px;font-size:13px;font-weight:500;z-index:90;box-shadow:0 12px 32px rgba(0,0,0,.28)}
+.toast.err{background:var(--red);color:#fff}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-mark">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+    </div>
+    <span id="cliTitle">AeroTunnel 客户端</span>
+    <span id="verTag" class="badge b-blue">v1.0.0</span>
+  </div>
+  <div class="row">
+    <button class="btn-soft btn-sm hidden" id="updateBtn">发现新版本</button>
+    <button class="btn-sm" id="checkUpdateBtn">检查更新</button>
+    <div class="seg-pill" id="cliThemeToggle">
+      <button type="button" data-theme-set="light">☀ 浅色</button>
+      <button type="button" data-theme-set="dark">☾ 深色</button>
+    </div>
+    <button class="btn-sm" id="openSecBtn">安全设置</button>
+    <button class="btn-soft btn-sm" id="testTunnelBtn">测试隧道延迟</button>
+    <button class="btn-primary btn-sm" id="openImportBtn">导入接入码</button>
+  </div>
+</header>
+
+<!-- OPTIONAL CLIENT LOGIN GATE -->
+<div id="cliLoginView" class="modal-mask hidden">
+  <div class="sheet" style="max-width:380px;text-align:center">
+    <div class="card-title" style="font-size:18px;margin-bottom:6px">客户端安全验证</div>
+    <div class="stat-label" style="margin-bottom:18px">当前本地控制台已启用管理密码保护</div>
+    <form id="cliLoginForm">
+      <div class="field"><input id="cliLoginPass" type="password" placeholder="请输入客户端管理密码" required /></div>
+      <button type="submit" class="btn-primary" style="width:100%;padding:10px">解锁控制台</button>
+    </form>
+  </div>
+</div>
+
+<main class="container">
+  <div class="grid grid-4" style="margin-bottom:16px">
+    <div class="card"><div class="stat-label">在线加密连接 & 收敛</div><div class="stat-val nums" id="stActive">0</div><div class="stat-sub nums">Mux 出口 <b id="stMuxPhys">0</b> 条 · 复用流 <b id="stMuxStreams">0</b> · 累计 <span id="stTotal">0</span></div></div>
+    <div class="card"><div class="stat-label">实时加密速率</div><div class="stat-val nums" id="stRate">0 B/s</div><div class="stat-sub nums">↑ <span id="stUpRate">0</span> · ↓ <span id="stDownRate">0</span></div></div>
+    <div class="card"><div class="stat-label">累计转发流量</div><div class="stat-val nums" id="stTraffic">0 B</div><div class="stat-sub nums">↑ <span id="stUp">0</span> · ↓ <span id="stDown">0</span></div></div>
+    <div class="card"><div class="stat-label">最近加密隧道 RTT</div><div class="stat-val nums" id="stRtt">-</div><div class="stat-sub mono" id="stNode">未配置节点</div></div>
+  </div>
+
+  <div class="card" style="margin-bottom:16px;padding:14px 18px">
+    <div class="row" style="gap:10px;align-items:center">
+      <div style="min-width:190px">
+        <div style="font-weight:650;font-size:13.5px">快速导入服务端接入码</div>
+        <div class="stat-label">推荐方式，自动同步传输模式、密钥与全部端口</div>
+      </div>
+      <input id="quickTokenInput" class="mono" placeholder="在此粘贴服务端复制的 AT1.xxxx... 一键接入码" style="flex:1;min-width:240px" />
+      <button type="button" class="btn-primary" id="quickImportBtn" style="white-space:nowrap">一键导入并测速</button>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:16px">
+    <div class="card-head">
+      <div>
+        <div class="card-title">本地监听端口映射</div>
+        <div class="stat-label" style="margin-top:2px">点击任意端口行可展开接入该端口的局域网矿机 IP、矿工名、算力与延迟</div>
+      </div>
+      <button class="btn-primary btn-sm" id="addMapBtn">+ 新增映射</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>状态</th><th>名称</th><th>本地监听</th><th>远端端口</th><th>接入方式</th><th>算力 / 延迟</th><th>在线 / 流量</th><th>操作</th></tr></thead>
+        <tbody id="mapTbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="grid grid-2" style="margin-bottom:16px">
+    <div class="card">
+      <div class="card-head">
+        <div class="row">
+          <div class="card-title">实时带宽监控（60s）</div>
+          <span class="badge b-gray mono" id="cliPeakTag">峰值 1.00 KB/s</span>
+          <span class="badge b-green">● 上行</span>
+          <span class="badge b-blue">● 下行</span>
+        </div>
+        <span class="stat-label mono" id="sysTag">-</span>
+      </div>
+      <canvas id="cliChart"></canvas>
+    </div>
+    <div class="card">
+      <div class="card-head"><div class="card-title">运行日志</div><button class="btn-sm btn-danger" id="clearLogBtn">清空</button></div>
+      <div id="logBox" class="log-box"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head" style="margin-bottom:0;cursor:pointer" id="cfgCardHead">
+      <div class="row" style="gap:10px">
+        <div class="card-title">远端加密隧道参数</div>
+        <span class="badge b-gray mono" id="cfgSummaryBadge">加载中...</span>
+      </div>
+      <button type="button" class="btn-sm" id="toggleCfgBtn">展开配置 ▾</button>
+    </div>
+    <div id="cfgBody" class="hidden" style="margin-top:16px;padding-top:16px;border-top:1px solid var(--border)">
+      <div class="row-3">
+        <div class="field"><label>主隧道服务器 (host:port)</label><input id="cServer" placeholder="1.2.3.4:44961" /></div>
+        <div class="field"><label>备用服务器（可选）</label><input id="cBackup" placeholder="可选" /></div>
+        <div class="field"><label>共享密钥 PSK</label><input id="cPSK" class="mono" /></div>
+      </div>
+      <div class="field"><label>多节点负载均衡列表（可选，每行一个 host:port，自动轮询容灾）</label><textarea id="cServers" rows="2" class="mono" placeholder="节点2:44961&#10;节点3:44961"></textarea></div>
+      <div class="row-3">
+        <div class="field"><label>加密套件</label>
+          <select id="cCipher">
+            <option value="aes-256-gcm">AES-256-GCM</option>
+            <option value="aes-128-gcm">AES-128-GCM</option>
+          </select>
+        </div>
+        <div class="field"><label>传输模式</label>
+          <select id="cTransport">
+            <option value="tcp">ATTP-TCP</option>
+            <option value="tls">ATTP-over-TLS 1.3</option>
+          </select>
+        </div>
+        <div class="field"><label>TLS SNI 域名</label><input id="cSNI" /></div>
+      </div>
+      <div class="row-3">
+        <div class="field"><label>Mux 出口连接数 (1~32)</label><input id="cMuxConns" type="number" min="1" max="32" value="4" /></div>
+        <div class="field"><label>帧压缩级别 (1~9)</label><input id="cCompLevel" type="number" min="1" max="9" value="6" /></div>
+        <div class="switch-row" style="margin-top:20px;margin-bottom:12px">
+          <span style="font-size:13px;font-weight:500">启用 Mux 多路复用收敛</span>
+          <label class="ios-switch"><input type="checkbox" id="cMuxEnabled" checked /><span class="ios-slider"></span></label>
+        </div>
+      </div>
+      <div class="row-2" style="margin-bottom:14px">
+        <div class="switch-row">
+          <span style="font-size:13px;font-weight:500">帧级流量压缩</span>
+          <label class="ios-switch"><input type="checkbox" id="cCompress" /><span class="ios-slider"></span></label>
+        </div>
+        <div class="switch-row">
+          <span style="font-size:13px;font-weight:500">长度填充混淆</span>
+          <label class="ios-switch"><input type="checkbox" id="cObfs" /><span class="ios-slider"></span></label>
+        </div>
+      </div>
+      <div class="row" style="justify-content:flex-end">
+        <button class="btn-primary" id="saveCfgBtn">保存隧道参数</button>
+      </div>
+    </div>
+  </div>
+</main>
+
+<!-- IMPORT TOKEN SHEET -->
+<div id="importModal" class="modal-mask hidden">
+  <div class="sheet">
+    <div class="card-head"><div class="card-title">导入服务端一键接入码</div><button class="btn-sm" id="closeImportBtn">✕</button></div>
+    <div class="field"><label>粘贴以 AT1. 开头的节点接入码</label><textarea id="importTokenInput" rows="5" class="mono" placeholder="AT1.eyJ2Ijox..."></textarea></div>
+    <div class="switch-row" style="margin-bottom:16px">
+      <span style="font-size:13px">同步并覆盖服务端端口映射表</span>
+      <label class="ios-switch"><input type="checkbox" id="replaceMaps" checked /><span class="ios-slider"></span></label>
+    </div>
+    <div class="row" style="justify-content:flex-end">
+      <button id="cancelImportBtn">取消</button>
+      <button class="btn-primary" id="doImportBtn">解析并立即应用</button>
+    </div>
+  </div>
+</div>
+
+<!-- MAPPING SHEET -->
+<div id="mapModal" class="modal-mask hidden">
+  <div class="sheet">
+    <div class="card-head"><div class="card-title" id="mapModalTitle">新增本地端口映射</div><button class="btn-sm" id="closeMapBtn">✕</button></div>
+    <input type="hidden" id="mId" />
+    <div class="field"><label>映射名称</label><input id="mName" placeholder="例如 BTC 本地加速端口" /></div>
+    <div class="row-2">
+      <div class="field"><label>本地监听 IP</label><input id="mBind" value="0.0.0.0" /></div>
+      <div class="field"><label>本地监听端口</label><input id="mLocalPort" type="number" placeholder="例如 5888" /></div>
+    </div>
+    <div class="field"><label>对应远端服务端规则端口</label><input id="mRemotePort" type="number" placeholder="例如 5888" /></div>
+    <div class="switch-row" style="margin-bottom:16px">
+      <span style="font-size:13px">启用该映射</span>
+      <label class="ios-switch"><input type="checkbox" id="mEnabled" checked /><span class="ios-slider"></span></label>
+    </div>
+    <div class="row" style="justify-content:flex-end">
+      <button id="cancelMapBtn">取消</button>
+      <button class="btn-primary" id="saveMapBtn">保存映射</button>
+    </div>
+  </div>
+</div>
+
+<!-- CLIENT SECURITY SHEET -->
+<div id="secModal" class="modal-mask hidden">
+  <div class="sheet">
+    <div class="card-head"><div class="card-title">本地控制台安全设置</div><button class="btn-sm" id="closeSecBtn">✕</button></div>
+    <div class="row-2">
+      <div class="field"><label>监听地址（修改需重启）</label>
+        <select id="secBind"><option value="127.0.0.1">仅本机 (127.0.0.1 推荐)</option><option value="0.0.0.0">局域网可访问 (0.0.0.0)</option></select>
+      </div>
+      <div class="field"><label>安全访问路径（如 /mycli）</label><input id="secBasePath" placeholder="/" /></div>
+    </div>
+    <div class="field"><label>设置/修改管理密码（至少 4 位，留空不改）</label><input id="secPass" type="password" placeholder="建议局域网访问时务必设置密码" /></div>
+    <div class="switch-row" style="margin-bottom:16px">
+      <span style="font-size:13px">清除密码保护（恢复免密登录）</span>
+      <label class="ios-switch"><input type="checkbox" id="secClearPass" /><span class="ios-slider"></span></label>
+    </div>
+    <div class="row" style="justify-content:flex-end">
+      <button id="cancelSecBtn">取消</button>
+      <button class="btn-primary" id="saveSecBtn">保存安全设置</button>
+    </div>
+  </div>
+</div>
+
+<!-- CLIENT ONE-LINE UPDATE SHEET -->
+<div id="updateModal" class="modal-mask hidden">
+  <div class="sheet" style="max-width:580px">
+    <div class="card-head">
+      <div class="card-title">客户端一行更新</div>
+      <button class="btn-sm" id="closeUpdateBtn">✕</button>
+    </div>
+    <div class="row" style="justify-content:space-between;margin-bottom:14px">
+      <div class="row" style="gap:8px">
+        <span class="badge b-blue nums" id="cliUpdCurVer">当前 v-</span>
+        <span class="badge b-green nums" id="cliUpdLatestVer">最新 v-</span>
+      </div>
+      <a id="cliUpdNotesLink" class="btn-sm hidden" target="_blank" rel="noopener" style="text-decoration:none">查看发布说明</a>
+    </div>
+    <div class="field">
+      <div class="row" style="justify-content:space-between;margin-bottom:6px">
+        <label style="margin:0">方式一：客户端内置一行更新（推荐，在客户端目录执行）</label>
+        <button type="button" class="btn-sm" id="cliCopyUpdBtn">复制命令</button>
+      </div>
+      <pre id="cliUpdCmd" style="margin:0;padding:10px 12px;border-radius:10px;background:var(--surface-2);border:1px solid var(--border);font-size:12px;white-space:pre-wrap;word-break:break-all"></pre>
+    </div>
+    <div class="field">
+      <div class="row" style="justify-content:space-between;margin-bottom:6px">
+        <label style="margin:0">方式二：远程一行更新脚本（兼容旧版本）</label>
+        <button type="button" class="btn-sm" id="cliCopyRemoteBtn">复制命令</button>
+      </div>
+      <pre id="cliUpdRemoteCmd" style="margin:0;padding:10px 12px;border-radius:10px;background:var(--surface-2);border:1px solid var(--border);font-size:12px;white-space:pre-wrap;word-break:break-all"></pre>
+    </div>
+    <div class="field" style="margin-bottom:14px">
+      <div class="row" style="justify-content:space-between;margin-bottom:6px">
+        <label style="margin:0">一键回滚（恢复最近一次备份）</label>
+        <button type="button" class="btn-sm" id="cliCopyRollbackBtn">复制命令</button>
+      </div>
+      <pre id="cliUpdRollbackCmd" style="margin:0;padding:10px 12px;border-radius:10px;background:var(--surface-2);border:1px solid var(--border);font-size:12px;white-space:pre-wrap;word-break:break-all"></pre>
+      <div class="stat-label" style="margin-top:8px;line-height:1.55">升级过程自动校验 SHA-256、备份旧程序并自动重启，不改动 data 目录；重启会短暂断开矿机，几秒内自动重连。</div>
+    </div>
+    <div class="row" style="justify-content:flex-end">
+      <button class="btn-sm" id="cliRecheckUpdBtn">重新检查</button>
+      <button class="btn-primary" id="okUpdateBtn">关闭</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+
+<script>
+const BASE = window.location.pathname.replace(/\/index\.html$/, '').replace(/\/+$/, '');
+const apiURL = p => (BASE ? BASE : '') + p;
+let cliToken = localStorage.getItem('aero_cli_token') || '';
+let cachedMappings = [];
+let cachedMappingStats = {};
+let cachedClientSessions = [];
+let cachedLastRtt = 0;
+let cachedAccessMode = 'tcp_mux';
+const expandedMaps = new Set();
+let mapMinerSort = { field: 'ip', dir: 'asc' };
+let cfgOpen = false;
+let cfgAutoToggled = false;
+let cachedHistory = [];
+let cfgLoaded = false;
+
+function applyTheme(t) {
+  const theme = t === 'dark' ? 'dark' : 'light';
+  document.documentElement.setAttribute('data-theme', theme);
+  localStorage.setItem('aero_client_theme', theme);
+  document.querySelectorAll('[data-theme-set]').forEach(b => b.classList.toggle('active', b.dataset.themeSet === theme));
+  if (cachedHistory.length) drawChart(cachedHistory);
+}
+document.querySelectorAll('[data-theme-set]').forEach(b => b.onclick = () => applyTheme(b.dataset.themeSet));
+applyTheme(localStorage.getItem('aero_client_theme') || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+
+function toast(msg, isErr) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = 'toast' + (isErr ? ' err' : '');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => el.classList.add('hidden'), 3000);
+}
+function fmtBytes(b) {
+  if (!b || b < 0) return '0 B';
+  const u = ['B','KB','MB','GB','TB'];
+  let i = 0; while (b >= 1024 && i < u.length - 1) { b /= 1024; i++; }
+  return b.toFixed(i === 0 ? 0 : 2) + ' ' + u[i];
+}
+function fmtHash(hs) {
+  let v = Number(hs || 0);
+  if (!isFinite(v) || v <= 0) return '0 H/s';
+  const u = ['H/s','KH/s','MH/s','GH/s','TH/s','PH/s','EH/s'];
+  let i = 0; while (v >= 1000 && i < u.length - 1) { v /= 1000; i++; }
+  return v.toFixed(2) + ' ' + u[i];
+}
+function accessBadge(mode, isMiner=false) {
+  const m = String(mode || '').toLowerCase();
+  if (m === 'tls_mux') return `<span class="badge b-cyan">${isMiner ? 'TCP → TLS Mux' : 'ATTP-TLS · Mux'}</span>`;
+  if (m === 'tcp_mux') return `<span class="badge b-blue">${isMiner ? 'TCP → ATTP Mux' : 'ATTP-TCP · Mux'}</span>`;
+  if (m === 'tls') return `<span class="badge b-green">${isMiner ? 'TCP → TLS 隧道' : 'ATTP-TLS 直连'}</span>`;
+  return `<span class="badge b-gray">${isMiner ? 'TCP → 加密隧道' : 'ATTP-TCP 直连'}</span>`;
+}
+function fmtLatencyHint(latMs, activeCount) {
+  const l = Number(latMs || 0);
+  if (l > 0) return l.toFixed(1) + ' ms';
+  if (activeCount > 0 && cachedLastRtt > 0) return cachedLastRtt + ' ms (隧道)';
+  return '-';
+}
+function fmtDur(sec) {
+  sec = Math.max(0, Math.floor(Number(sec || 0)));
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+  if (h > 0) return `${h}h ${m}m`;
+  if (m > 0) return `${m}m ${s}s`;
+  return `${s}s`;
+}
+function parseIPv4Num(ip) {
+  const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(String(ip || '').trim());
+  if (!m) return null;
+  const a = +m[1], b = +m[2], c = +m[3], d = +m[4];
+  if (a > 255 || b > 255 || c > 255 || d > 255) return null;
+  return ((a * 256 + b) * 256 + c) * 256 + d;
+}
+function cmpMinerIP(a, b) {
+  const na = parseIPv4Num(a.miner_ip), nb = parseIPv4Num(b.miner_ip);
+  if (na !== null && nb !== null && na !== nb) return na - nb;
+  const c = String(a.miner_ip || '').localeCompare(String(b.miner_ip || ''), undefined, {numeric: true, sensitivity: 'base'});
+  if (c !== 0) return c;
+  return String(a.miner_addr || '').localeCompare(String(b.miner_addr || ''), undefined, {numeric: true, sensitivity: 'base'});
+}
+function cmpMinerWorker(a, b, dir) {
+  const wa = String(a.worker || '').trim(), wb = String(b.worker || '').trim();
+  if (!wa && !wb) return cmpMinerIP(a, b);
+  if (!wa) return 1;
+  if (!wb) return -1;
+  const c = wa.localeCompare(wb, undefined, {numeric: true, sensitivity: 'base'});
+  if (c !== 0) return dir === 'desc' ? -c : c;
+  return cmpMinerIP(a, b);
+}
+function mappingMiners(mapID) {
+  const list = cachedClientSessions.filter(s => s.mapping_id === mapID);
+  const { field, dir } = mapMinerSort;
+  return list.sort((a, b) => {
+    if (field === 'worker') return cmpMinerWorker(a, b, dir);
+    const c = cmpMinerIP(a, b);
+    return dir === 'desc' ? -c : c;
+  });
+}
+function renderMappingMiners(mp) {
+  const miners = mappingMiners(mp.id);
+  if (!miners.length) {
+    return `<tr class="port-miners"><td colspan="8"><div class="port-miners-inner">
+      <div class="port-empty">本地端口 ${mp.local_port} 当前暂无矿机连接</div>
+    </div></td></tr>`;
+  }
+  const ipArrow = mapMinerSort.field === 'ip' ? (mapMinerSort.dir === 'asc' ? ' ▲' : ' ▼') : ' ⇅';
+  const wkArrow = mapMinerSort.field === 'worker' ? (mapMinerSort.dir === 'asc' ? ' ▲' : ' ▼') : ' ⇅';
+  const rows = miners.map(s => {
+    const ip = s.miner_ip || s.miner_addr || '-';
+    let portSuffix = '';
+    if (s.miner_addr && s.miner_ip && s.miner_addr.startsWith(s.miner_ip + ':')) {
+      portSuffix = s.miner_addr.slice(s.miner_ip.length);
+    }
+    const wk = s.worker ? `<b>${esc(s.worker)}</b>` : '<span class="port-hint">-</span>';
+    const latStr = fmtLatencyHint(s.avg_latency_ms, 1);
+    return `<tr>
+      <td class="mono"><b>${esc(ip)}</b><span class="port-hint">${esc(portSuffix)}</span></td>
+      <td class="mono">${wk}</td>
+      <td>${accessBadge(s.access_mode || cachedAccessMode, true)}</td>
+      <td class="mono">${fmtDur(s.duration_sec || 0)}</td>
+      <td class="mono"><b>${fmtHash(s.hashrate_hs || 0)}</b><div class="port-hint">${esc(latStr)}</div></td>
+      <td class="mono">↑ ${fmtBytes(s.bytes_up || 0)} · ↓ ${fmtBytes(s.bytes_down || 0)}</td>
+    </tr>`;
+  }).join('');
+  return `<tr class="port-miners"><td colspan="8"><div class="port-miners-inner">
+    <table>
+      <thead><tr>
+        <th class="th-sort${mapMinerSort.field==='ip'?' active':''}" onclick="sortMapMiners('ip', event)" title="点击按矿机局域网 IP 排序">矿机局域网 IP${ipArrow}</th>
+        <th class="th-sort${mapMinerSort.field==='worker'?' active':''}" onclick="sortMapMiners('worker', event)" title="点击按矿工名排序">矿工名${wkArrow}</th>
+        <th>接入方式</th>
+        <th>在线时长</th>
+        <th>算力 / 延迟</th>
+        <th>转发流量</th>
+      </tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+  </div></td></tr>`;
+}
+function renderMappingsTable() {
+  const tb = document.getElementById('mapTbody');
+  if (!cachedMappings.length) {
+    tb.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--muted);padding:28px">暂无端口映射，可在上方粘贴服务端接入码或点击右上角「+ 新增映射」</td></tr>';
+    return;
+  }
+  tb.innerHTML = cachedMappings.map(x => {
+    const st = cachedMappingStats[x.id] || {};
+    const badge = !x.enabled ? '<span class="badge b-gray">停用</span>'
+      : (st.running ? '<span class="badge b-green">● 监听中</span>' : `<span class="badge b-red" title="${esc(st.error||'')}">失败</span>`);
+    const miners = mappingMiners(x.id);
+    const open = expandedMaps.has(x.id);
+    const countHint = miners.length
+      ? `<span class="port-hint" style="margin-left:6px">${miners.length} 台在线</span>`
+      : '<span class="port-hint" style="margin-left:6px">无矿机</span>';
+    const latStr = fmtLatencyHint(st.avg_latency_ms, st.active_conns || miners.length);
+    const row = `<tr class="port-row${open ? ' open' : ''}" title="点击展开查看连接该端口的局域网矿机" onclick="toggleMapMiners('${esc(x.id)}', event)">
+      <td style="white-space:nowrap">${badge}</td>
+      <td style="white-space:nowrap"><span class="port-caret">${open ? '▾' : '▸'}</span><b>${esc(x.name)}</b>${countHint}</td>
+      <td class="mono" style="white-space:nowrap">${esc(x.local_bind||'0.0.0.0')}:<b>${x.local_port}</b></td>
+      <td class="mono" style="white-space:nowrap">${x.remote_port}</td>
+      <td style="white-space:nowrap">${accessBadge(st.access_mode || cachedAccessMode, false)}</td>
+      <td class="mono" style="white-space:nowrap"><b>${fmtHash(st.hashrate_hs || 0)}</b><div class="port-hint">${esc(latStr)}</div></td>
+      <td class="mono" style="white-space:nowrap"><b>${st.active_conns||0}</b> · ↑${fmtBytes(st.bytes_up||0)} ↓${fmtBytes(st.bytes_down||0)}</td>
+      <td style="white-space:nowrap"><div class="row" style="gap:6px;flex-wrap:nowrap">
+        <button class="btn-sm" onclick="editMap('${esc(x.id)}')">编辑</button>
+        <button class="btn-sm" onclick="toggleMap('${esc(x.id)}',${!x.enabled})">${x.enabled?'停用':'启用'}</button>
+        <button class="btn-sm btn-danger" onclick="delMap('${esc(x.id)}')">删</button>
+      </div></td>
+    </tr>`;
+    return row + (open ? renderMappingMiners(x) : '');
+  }).join('');
+}
+window.toggleMapMiners = (mapID, ev) => {
+  if (ev && ev.target && ev.target.closest && ev.target.closest('button,a')) return;
+  if (expandedMaps.has(mapID)) expandedMaps.delete(mapID); else expandedMaps.add(mapID);
+  renderMappingsTable();
+};
+window.sortMapMiners = (field, ev) => {
+  if (ev) ev.stopPropagation();
+  if (mapMinerSort.field === field) {
+    mapMinerSort.dir = mapMinerSort.dir === 'asc' ? 'desc' : 'asc';
+  } else {
+    mapMinerSort = { field, dir: 'asc' };
+  }
+  renderMappingsTable();
+};
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+// Backend timestamps are Unix milliseconds (UTC epoch); show them in the
+// browser's timezone so the console matches the operator's local clock.
+function fmtStamp(ts, fallback) {
+  const n = Number(ts || 0);
+  if (n > 0) {
+    try { return new Date(n).toLocaleString([], {hour12:false}); } catch (e) {}
+  }
+  return fallback || '';
+}
+
+async function api(p, m='GET', body=null) {
+  const opts = {method: m, headers: {}};
+  if (cliToken) opts.headers['Authorization'] = 'Bearer ' + cliToken;
+  if (body !== null) { opts.headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(body); }
+  const res = await fetch(apiURL(p), opts);
+  if (res.status === 401) {
+    document.getElementById('cliLoginView').classList.remove('hidden');
+    throw new Error('需要密码登录');
+  }
+  return await res.json();
+}
+
+function drawChart(hist) {
+  const cv = document.getElementById('cliChart');
+  if (!cv) return;
+  const rect = cv.getBoundingClientRect();
+  const w = Math.max(260, Math.round(rect.width || 600));
+  const h = Math.max(130, Math.round(rect.height || 160));
+  const dpr = Math.min(window.devicePixelRatio || 1, 3);
+  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
+    cv.width = Math.round(w * dpr);
+    cv.height = Math.round(h * dpr);
+  }
+  const cs = getComputedStyle(document.documentElement);
+  const gridCol = cs.getPropertyValue('--chart-grid').trim() || 'rgba(0,0,0,.06)';
+  const blueCol = cs.getPropertyValue('--blue').trim() || '#0071e3';
+  const greenCol = cs.getPropertyValue('--green').trim() || '#28cd41';
+
+  const ctx = cv.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+
+  const maxV = hist.length ? Math.max(1024, ...hist.map(x => Math.max(x.up_bps, x.down_bps))) : 1024;
+  const peakEl = document.getElementById('cliPeakTag');
+  if (peakEl) peakEl.textContent = '峰值 ' + fmtBytes(maxV) + '/s';
+
+  ctx.strokeStyle = gridCol; ctx.lineWidth = 1;
+  for (let i = 1; i <= 3; i++) {
+    const y = Math.round((h / 4) * i) + 0.5;
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+  }
+  if (!hist.length) return;
+  const draw = (k, stroke, topAlpha) => {
+    const grad = ctx.createLinearGradient(0, 0, 0, h);
+    grad.addColorStop(0, topAlpha);
+    grad.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.beginPath();
+    hist.forEach((pt, idx) => {
+      const x = hist.length === 1 ? w : (idx / (hist.length - 1)) * w;
+      const y = h - 8 - (pt[k] / maxV) * (h - 22);
+      if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    });
+    ctx.strokeStyle = stroke; ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.stroke();
+    ctx.lineTo(w, h); ctx.lineTo(0, h); ctx.closePath();
+    ctx.fillStyle = grad; ctx.fill();
+  };
+  draw('down_bps', blueCol, 'rgba(10,132,255,0.20)');
+  draw('up_bps', greenCol, 'rgba(48,209,88,0.20)');
+}
+
+async function refresh(forceCfg=false) {
+  const d = await api('/api/status');
+  if (!d.ok) return;
+  document.getElementById('verTag').textContent = 'v' + d.version;
+  document.getElementById('cliTitle').textContent = d.config.title || 'AeroTunnel 客户端';
+  document.getElementById('sysTag').textContent = `${d.os}/${d.arch}`;
+  const m = d.metrics;
+  document.getElementById('stActive').textContent = m.active_conns;
+  document.getElementById('stMuxPhys').textContent = d.mux_phys || 0;
+  document.getElementById('stMuxStreams').textContent = d.mux_streams || 0;
+  document.getElementById('stTotal').textContent = m.total_conns;
+  document.getElementById('stRate').textContent = fmtBytes(m.up_bps + m.down_bps) + '/s';
+  document.getElementById('stUpRate').textContent = fmtBytes(m.up_bps) + '/s';
+  document.getElementById('stDownRate').textContent = fmtBytes(m.down_bps) + '/s';
+  document.getElementById('stTraffic').textContent = fmtBytes(m.bytes_up + m.bytes_down);
+  document.getElementById('stUp').textContent = fmtBytes(m.bytes_up);
+  document.getElementById('stDown').textContent = fmtBytes(m.bytes_down);
+  document.getElementById('stRtt').textContent = d.last_rtt_ms > 0 ? (d.last_rtt_ms + ' ms') : '未测速';
+  document.getElementById('stNode').textContent = d.config.server_addr ? `${d.config.server_addr} (${d.config.transport}/${d.config.cipher})` : '未配置节点';
+  cachedHistory = m.history || [];
+  drawChart(cachedHistory);
+
+  if (!cfgLoaded || forceCfg) {
+    cfgLoaded = true;
+    document.getElementById('cServer').value = d.config.server_addr || '';
+    document.getElementById('cBackup').value = d.config.backup_server_addr || '';
+    document.getElementById('cServers').value = (d.config.servers || []).join('\n');
+    document.getElementById('cPSK').value = d.config.psk || '';
+    document.getElementById('cCipher').value = d.config.cipher || 'aes-256-gcm';
+    document.getElementById('cTransport').value = d.config.transport || 'tcp';
+    document.getElementById('cSNI').value = d.config.sni || '';
+    document.getElementById('cCompress').checked = !!d.config.compress;
+    document.getElementById('cCompLevel').value = d.config.compress_level || 6;
+    document.getElementById('cMuxEnabled').checked = !!d.config.mux_enabled;
+    document.getElementById('cMuxConns').value = d.config.mux_conns || 4;
+    document.getElementById('cObfs').checked = !!d.config.obfs_padding;
+    document.getElementById('secBind').value = d.config.web_bind === '0.0.0.0' ? '0.0.0.0' : '127.0.0.1';
+    document.getElementById('secBasePath').value = d.config.web_base_path || '/';
+  }
+
+  cachedLastRtt = Number(d.last_rtt_ms || 0);
+  const trMode = String(d.config.transport || 'tcp').toLowerCase() === 'tls' ? 'tls' : 'tcp';
+  cachedAccessMode = d.config.mux_enabled ? (trMode + '_mux') : trMode;
+  const muxTxt = d.config.mux_enabled ? `Mux ×${d.config.mux_conns || 4}` : '单连直通';
+  const sumEl = document.getElementById('cfgSummaryBadge');
+  if (sumEl) {
+    sumEl.textContent = d.config.server_addr
+      ? `${d.config.server_addr} · ${trMode === 'tls' ? 'ATTP-TLS' : 'ATTP-TCP'} · ${(d.config.cipher || 'aes-256-gcm').toUpperCase()} · ${muxTxt}`
+      : '未配置隧道节点';
+  }
+  if (!cfgAutoToggled) {
+    cfgAutoToggled = true;
+    setCfgOpen(!d.config.server_addr);
+  }
+
+  cachedMappings = d.config.mappings || [];
+  cachedMappingStats = d.mapping_stats || {};
+  cachedClientSessions = d.sessions || [];
+  renderMappingsTable();
+
+  const ld = await api('/api/logs');
+  if (ld.ok) {
+    const box = document.getElementById('logBox');
+    const atBottom = (box.scrollHeight - box.scrollTop - box.clientHeight) < 30;
+    box.innerHTML = (ld.logs || []).map(l => `<div class="log-${l.level}">[${fmtStamp(l.ts, l.time)}] [${l.level}] ${esc(l.message)}</div>`).join('');
+    if (atBottom) box.scrollTop = box.scrollHeight;
+  }
+}
+
+function setCfgOpen(v) {
+  cfgOpen = !!v;
+  document.getElementById('cfgBody').classList.toggle('hidden', !cfgOpen);
+  document.getElementById('toggleCfgBtn').textContent = cfgOpen ? '收起配置 ▴' : '展开配置 ▾';
+}
+document.getElementById('cfgCardHead').onclick = () => setCfgOpen(!cfgOpen);
+
+document.getElementById('saveCfgBtn').onclick = async () => {
+  const servers = document.getElementById('cServers').value.split(/[\r\n,]+/).map(x => x.trim()).filter(Boolean);
+  const d = await api('/api/config', 'POST', {
+    server_addr: document.getElementById('cServer').value.trim(),
+    backup_server_addr: document.getElementById('cBackup').value.trim(),
+    servers,
+    psk: document.getElementById('cPSK').value.trim(),
+    cipher: document.getElementById('cCipher').value,
+    transport: document.getElementById('cTransport').value,
+    sni: document.getElementById('cSNI').value.trim(),
+    compress: document.getElementById('cCompress').checked,
+    compress_level: parseInt(document.getElementById('cCompLevel').value, 10) || 6,
+    mux_enabled: document.getElementById('cMuxEnabled').checked,
+    mux_conns: parseInt(document.getElementById('cMuxConns').value, 10) || 4,
+    obfs_padding: document.getElementById('cObfs').checked,
+  });
+  if (d.ok) { toast('隧道参数已保存并重置 Mux 连接池'); refresh(true); } else toast(d.error || '失败', true);
+};
+
+document.getElementById('cliLoginForm').onsubmit = async (e) => {
+  e.preventDefault();
+  const r = await fetch(apiURL('/api/login'), {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({password: document.getElementById('cliLoginPass').value})
+  }).then(x => x.json());
+  if (!r.ok) return toast(r.error || '密码错误', true);
+  cliToken = r.token;
+  localStorage.setItem('aero_cli_token', cliToken);
+  document.getElementById('cliLoginView').classList.add('hidden');
+  toast('验证成功');
+  refresh(true);
+  checkUpdate(false);
+};
+
+document.getElementById('openSecBtn').onclick = () => document.getElementById('secModal').classList.remove('hidden');
+document.getElementById('closeSecBtn').onclick = () => document.getElementById('secModal').classList.add('hidden');
+document.getElementById('cancelSecBtn').onclick = () => document.getElementById('secModal').classList.add('hidden');
+document.getElementById('saveSecBtn').onclick = async () => {
+  const d = await api('/api/security', 'POST', {
+    web_bind: document.getElementById('secBind').value,
+    web_base_path: document.getElementById('secBasePath').value.trim() || '/',
+    new_password: document.getElementById('secPass').value,
+    clear_password: document.getElementById('secClearPass').checked,
+  });
+  if (!d.ok) return toast(d.error || '保存失败', true);
+  document.getElementById('secModal').classList.add('hidden');
+  document.getElementById('secPass').value = '';
+  document.getElementById('secClearPass').checked = false;
+  toast(d.restart_needed ? '安全设置已保存（修改监听地址需重启客户端）' : '安全设置已保存');
+  if (!d.restart_needed && d.base_path && d.base_path !== (BASE || '/')) {
+    setTimeout(() => { window.location.href = (d.base_path === '/' ? '/' : d.base_path + '/'); }, 600);
+  }
+};
+
+document.getElementById('testTunnelBtn').onclick = async () => {
+  toast('正在执行 ATTP 加密握手与延迟测试...');
+  const d = await api('/api/test', 'POST', {});
+  if (d.ok) { toast(`加密隧道握手成功 (${d.server}) RTT ${d.rtt_ms} ms`); refresh(); }
+  else toast('测试失败: ' + d.error, true);
+};
+
+document.getElementById('openImportBtn').onclick = () => document.getElementById('importModal').classList.remove('hidden');
+document.getElementById('closeImportBtn').onclick = () => document.getElementById('importModal').classList.add('hidden');
+document.getElementById('cancelImportBtn').onclick = () => document.getElementById('importModal').classList.add('hidden');
+document.getElementById('doImportBtn').onclick = async () => {
+  const tok = document.getElementById('importTokenInput').value.trim();
+  if (!tok) return toast('请粘贴接入码', true);
+  const d = await api('/api/token/import', 'POST', {
+    token: tok, replace_mappings: document.getElementById('replaceMaps').checked
+  });
+  if (!d.ok) return toast(d.error || '导入失败', true);
+  document.getElementById('importModal').classList.add('hidden');
+  toast(`已导入节点 ${d.parsed.server}，共 ${(d.parsed.ports||[]).length} 条映射`);
+  refresh(true);
+};
+
+document.getElementById('quickImportBtn').onclick = async () => {
+  const inp = document.getElementById('quickTokenInput');
+  const tok = inp.value.trim();
+  if (!tok) return toast('请先粘贴以 AT1. 开头的服务端接入码', true);
+  const d = await api('/api/token/import', 'POST', { token: tok, replace_mappings: true });
+  if (!d.ok) return toast(d.error || '导入失败', true);
+  inp.value = '';
+  toast(`导入成功 (${d.parsed.server})，正在自动测速...`);
+  await refresh(true);
+  const t = await api('/api/test', 'POST', {});
+  if (t.ok) { toast(`隧道已连通 (${t.server}) 延迟 ${t.rtt_ms} ms`); refresh(); }
+  else toast('已导入配置，但隧道测速未通: ' + (t.error || '请检查网络'), true);
+};
+
+function openMapModal(mp) {
+  document.getElementById('mapModalTitle').textContent = mp ? '编辑本地映射' : '新增本地映射';
+  document.getElementById('mId').value = mp ? mp.id : '';
+  document.getElementById('mName').value = mp ? mp.name : '';
+  document.getElementById('mBind').value = mp ? (mp.local_bind || '0.0.0.0') : '0.0.0.0';
+  document.getElementById('mLocalPort').value = mp ? mp.local_port : '';
+  document.getElementById('mRemotePort').value = mp ? mp.remote_port : '';
+  document.getElementById('mEnabled').checked = mp ? !!mp.enabled : true;
+  document.getElementById('mapModal').classList.remove('hidden');
+}
+window.editMap = id => {
+  const found = cachedMappings.find(x => x.id === id);
+  if (!found) return toast('该映射不存在或已被删除', true);
+  openMapModal(found);
+};
+window.toggleMap = async (id, en) => { await api('/api/mappings/toggle', 'POST', {id, enabled: en}); refresh(); };
+window.delMap = async id => { if (!confirm('确认删除该映射？')) return; await api('/api/mappings/delete', 'POST', {id}); refresh(); };
+
+document.getElementById('addMapBtn').onclick = () => openMapModal(null);
+document.getElementById('closeMapBtn').onclick = () => document.getElementById('mapModal').classList.add('hidden');
+document.getElementById('cancelMapBtn').onclick = () => document.getElementById('mapModal').classList.add('hidden');
+document.getElementById('saveMapBtn').onclick = async () => {
+  const d = await api('/api/mappings', 'POST', {
+    id: document.getElementById('mId').value,
+    name: document.getElementById('mName').value.trim(),
+    local_bind: document.getElementById('mBind').value.trim() || '0.0.0.0',
+    local_port: parseInt(document.getElementById('mLocalPort').value, 10) || 0,
+    remote_port: parseInt(document.getElementById('mRemotePort').value, 10) || 0,
+    enabled: document.getElementById('mEnabled').checked,
+  });
+  if (!d.ok) return toast(d.error || '保存失败', true);
+  document.getElementById('mapModal').classList.add('hidden');
+  toast('本地映射已保存');
+  refresh();
+};
+
+document.getElementById('clearLogBtn').onclick = async () => { await api('/api/logs/clear', 'POST', {}); refresh(); };
+
+window.addEventListener('resize', () => {
+  if (cachedHistory.length) drawChart(cachedHistory);
+});
+
+let updateInfo = null;
+function isSafeLink(u) {
+  try {
+    const x = new URL(u, location.href);
+    return x.protocol === 'https:' || x.protocol === 'http:';
+  } catch (e) { return false; }
+}
+async function copyText(txt) {
+  if (!txt) return;
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(txt);
+      toast('已复制到剪贴板');
+      return;
+    }
+  } catch (e) {}
+  const ta = document.createElement('textarea');
+  ta.value = txt;
+  ta.style.position = 'fixed';
+  ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.select();
+  try { document.execCommand('copy'); toast('已复制到剪贴板'); } catch (e) { toast('复制失败，请手动复制', true); }
+  document.body.removeChild(ta);
+}
+function renderClientUpdateModal(d) {
+  const cur = (d && d.current_version) ? d.current_version : (document.getElementById('verTag').textContent || '').replace(/^v/, '');
+  document.getElementById('cliUpdCurVer').textContent = '当前 v' + (cur || '-');
+  const latestEl = document.getElementById('cliUpdLatestVer');
+  if (d && d.ok && d.latest_version) {
+    latestEl.textContent = (d.update_available ? '新版本 v' : '已是最新 v') + d.latest_version;
+    latestEl.className = 'badge nums ' + (d.update_available ? 'b-warn' : 'b-green');
+  } else {
+    latestEl.textContent = (d && d.error) ? d.error : '未获取到远程版本';
+    latestEl.className = 'badge b-gray';
+  }
+  const link = document.getElementById('cliUpdNotesLink');
+  if (d && d.notes_url && isSafeLink(d.notes_url)) {
+    link.href = d.notes_url;
+    link.classList.remove('hidden');
+  } else {
+    link.classList.add('hidden');
+  }
+  const cliCmd = (d && d.update_command) || '.\\aerotunnel-client.exe -update';
+  document.getElementById('cliUpdCmd').textContent = cliCmd;
+  document.getElementById('cliUpdRemoteCmd').textContent = (d && d.remote_command) || '请先配置更新清单地址';
+  document.getElementById('cliUpdRollbackCmd').textContent = cliCmd.replace(/\s+-update\b.*$/, ' -rollback');
+}
+async function checkUpdate(force=false, openModal=false) {
+  try {
+    const d = await api('/api/update/check' + (force ? '?force=1' : ''));
+    const btn = document.getElementById('updateBtn');
+    updateInfo = d;
+    if (!d.ok) {
+      btn.classList.add('hidden');
+      if (force) toast(d.disabled ? '未配置更新检查地址' : (d.error || '检查更新失败'), true);
+      if (openModal) {
+        renderClientUpdateModal(d);
+        document.getElementById('updateModal').classList.remove('hidden');
+      }
+      return;
+    }
+    if (d.update_available) {
+      btn.textContent = '发现新版本 v' + d.latest_version;
+      btn.classList.remove('hidden');
+      if (force) toast('发现新版本 v' + d.latest_version + '，已打开一行更新命令');
+    } else {
+      btn.classList.add('hidden');
+      if (force) toast('当前已是最新版本 v' + d.current_version);
+    }
+    if (openModal) {
+      renderClientUpdateModal(d);
+      document.getElementById('updateModal').classList.remove('hidden');
+    }
+  } catch (e) {
+    if (force) toast('检查更新失败', true);
+    if (openModal) {
+      renderClientUpdateModal(updateInfo);
+      document.getElementById('updateModal').classList.remove('hidden');
+    }
+  }
+}
+document.getElementById('updateBtn').onclick = () => {
+  renderClientUpdateModal(updateInfo);
+  document.getElementById('updateModal').classList.remove('hidden');
+};
+document.getElementById('checkUpdateBtn').onclick = () => checkUpdate(true, true);
+document.getElementById('cliRecheckUpdBtn').onclick = () => checkUpdate(true, true);
+document.getElementById('closeUpdateBtn').onclick = () => document.getElementById('updateModal').classList.add('hidden');
+document.getElementById('okUpdateBtn').onclick = () => document.getElementById('updateModal').classList.add('hidden');
+document.getElementById('cliCopyUpdBtn').onclick = () => copyText(document.getElementById('cliUpdCmd').textContent.trim());
+document.getElementById('cliCopyRemoteBtn').onclick = () => copyText(document.getElementById('cliUpdRemoteCmd').textContent.trim());
+document.getElementById('cliCopyRollbackBtn').onclick = () => copyText(document.getElementById('cliUpdRollbackCmd').textContent.trim());
+
+(async () => {
+  try {
+    const chk = await api('/api/auth/check');
+    if (chk.ok) { refresh(true); checkUpdate(false); }
+  } catch {}
+})();
+setInterval(() => {
+  if (document.getElementById('cliLoginView').classList.contains('hidden')) {
+    checkUpdate(false).catch(() => {});
+  }
+}, 6 * 3600 * 1000);
+setInterval(() => {
+  if (document.getElementById('cliLoginView').classList.contains('hidden')) {
+    refresh(false).catch(() => {});
+  }
+}, 2500);
+</script>
+</body>
+</html>

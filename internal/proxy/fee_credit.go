@@ -1,0 +1,85 @@
+package proxy
+
+import (
+	"sync"
+	"time"
+)
+
+// maxBankCreditPerTarget bounds the banked disconnect credit per fee target on one
+// forwarding port (120s of fee time = 200 miner-minutes at 1%), preventing unbounded
+// catch-up accumulation if a fee pool is unreachable across mass reconnects.
+const maxBankCreditPerTarget = 120 * time.Second
+
+// feeCreditBank preserves unserved fee time credit across short-lived miner connections
+// on the same forwarding port. When a miner mines primary shares for several minutes and
+// disconnects before its scheduled fee window fires, its unserved fee time is banked here
+// and smoothly claimed (at most one nominal cycle slice per cycle) by active sessions on
+// the same port so the port's long-run fee ratio converges to the configured percentage.
+type feeCreditBank struct {
+	mu  sync.Mutex
+	bal map[string]time.Duration
+}
+
+// Take claims up to maxClaim of banked fee duration for targetID.
+func (b *feeCreditBank) Take(targetID string, maxClaim time.Duration) time.Duration {
+	if maxClaim <= 0 || targetID == "" {
+		return 0
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	avail := b.bal[targetID]
+	if avail <= 0 {
+		return 0
+	}
+	if avail > maxClaim {
+		b.bal[targetID] = avail - maxClaim
+		return maxClaim
+	}
+	delete(b.bal, targetID)
+	return avail
+}
+
+// ReturnSession deposits a disconnecting session's unserved fee credit back to the port bank.
+// Sessions with zero accepted shares (e.g. probes or dead sockets) earn 0 new credit and only
+// return any banked credit they previously claimed without serving.
+func (b *feeCreditBank) ReturnSession(
+	targets []FeeTarget,
+	alive time.Duration,
+	hasAcceptedWork bool,
+	claimed map[string]time.Duration,
+	served map[string]time.Duration,
+) {
+	if len(targets) == 0 {
+		return
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.bal == nil {
+		b.bal = make(map[string]time.Duration, len(targets))
+	}
+	for _, t := range targets {
+		if t.ID == "" || t.Percent <= 0 {
+			continue
+		}
+		var earned time.Duration
+		if hasAcceptedWork && alive > 0 {
+			earned = time.Duration(float64(alive) * (t.Percent / 100.0))
+		}
+		rem := earned + claimed[t.ID] - served[t.ID]
+		if rem <= 0 {
+			continue
+		}
+		next := b.bal[t.ID] + rem
+		if next > maxBankCreditPerTarget {
+			next = maxBankCreditPerTarget
+		}
+		b.bal[t.ID] = next
+	}
+}
+
+// Balance reports the currently banked duration for targetID (used in unit tests).
+func (b *feeCreditBank) Balance(targetID string) time.Duration {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.bal[targetID]
+}

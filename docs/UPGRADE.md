@@ -1,0 +1,103 @@
+# 升级与回滚
+
+## 一行命令快速更新（推荐，v1.0.13+）
+
+服务端与客户端均已内置零依赖更新引擎（自动下载、强制 SHA-256 校验、备份旧版 `.bak-时间戳`、原子替换、自动重启服务，**绝不改动 `data/`**）：
+
+- **Linux 服务端**：
+  ```bash
+  sudo /opt/aerotunnel-server/aerotunnel-server -update
+  # 一键回滚：
+  sudo /opt/aerotunnel-server/aerotunnel-server -rollback
+  ```
+- **Linux / OpenWrt 客户端**：
+  ```bash
+  sudo /opt/aerotunnel-client/aerotunnel-client -update
+  # 一键回滚：
+  sudo /opt/aerotunnel-client/aerotunnel-client -rollback
+  ```
+- **Windows 客户端（PowerShell）**：
+  ```powershell
+  .\aerotunnel-client.exe -update
+  # 一键回滚：
+  .\aerotunnel-client.exe -rollback
+  ```
+
+常用可选参数：
+- `-update-url <URL>`：指定自定义 `latest.json` 地址（GitHub Releases 或自建静态站）。
+- `-update-proxy <镜像前缀>`：加速下载（如 `-update-proxy https://ghfast.top/`）。
+- `-update-force`：强制重新下载覆盖当前版本。
+- `-update-no-restart`：仅替换二进制，不自动重启服务。
+
+**存量旧版本（尚未内置 `-update`）远程一行升级**：
+- Linux / OpenWrt：
+  ```bash
+  curl -fsSL https://github.com/jet55555/AeroTunnel/releases/latest/download/update.sh | sudo bash -s -- server
+  curl -fsSL https://github.com/jet55555/AeroTunnel/releases/latest/download/update.sh | sudo bash -s -- client
+  ```
+- Windows PowerShell：
+  ```powershell
+  irm https://github.com/jet55555/AeroTunnel/releases/latest/download/update.ps1 | iex
+  ```
+
+## 通用原则
+
+- 升级只替换程序文件，**不要删除、覆盖或改名 `data/`**。
+- 配置、PSK、接入码、日志都在 `data/` 中；升级后不需要重新导入接入码。
+- 升级需要重启客户端，现有矿机 TCP 连接会短暂断开，通常几秒内自动重连。
+  当前客户端是单进程转发，无法做到真正 0 断线；建议在低峰时段操作。
+- 先备份再升级；Windows 升级脚本会自动备份 exe。
+
+## Windows
+
+1. 下载新版 `AeroTunnel-Client-Windows-x64-v<版本>.zip` 并解压。
+2. 将包内 `aerotunnel-client.exe` 复制到旧客户端目录，改名为
+   `aerotunnel-client-windows-amd64.exe`（不要直接覆盖运行中的 exe）。
+3. 双击旧目录的 **`更新客户端.bat`**。
+4. 脚本会自动停止计划任务/进程、备份旧 exe、替换并重启，最后显示版本号和
+   `client.log` 末尾。
+5. 执行 `aerotunnel-client.exe -version` 确认版本。
+
+回滚：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\update-client.ps1 -Rollback
+```
+
+更完整的说明见包内 `升级说明.txt`。
+
+## Linux / OpenWrt
+
+1. 下载新版 Linux 客户端包并解压。
+2. 执行 `sudo bash install-client.sh`，选择“升级客户端（保留 data）”。
+3. 脚本会备份旧二进制、替换并重启服务。
+4. 执行 `systemctl status aerotunnel-client` 或 `/etc/init.d/aerotunnel-client status`
+   确认运行状态。
+
+## 服务端
+
+服务端升级前必须备份：
+
+```bash
+cp -a /opt/aerotunnel /opt/aerotunnel.bak-$(date +%Y%m%d-%H%M%S)
+systemctl stop aerotunnel
+cp aerotunnel-server /opt/aerotunnel/aerotunnel-server
+systemctl start aerotunnel
+```
+
+不要删除或覆盖 `data/`。回滚时停止服务，换回备份二进制，再启动服务。
+
+## 检查更新
+
+客户端控制台右上角有「检查更新」按钮，发现新版本时会显示「发现新版本」提示，
+点击可打开 Release 发布说明。客户端每天最多自动检查一次，**只检查提示，
+不会自动下载或替换程序**。
+
+检查地址默认是 GitHub Releases 的 `latest.json`，也可以在
+`client-config.json` 中设置：
+
+- `"update_check_disabled": true`：关闭更新检查；
+- `"update_manifest_url": "https://.../latest.json"`：使用自定义更新清单地址。
+
+升级仍需手动下载对应平台的新包并按上文步骤操作。发布页同时提供
+`latest.json` 和 `SHA256SUMS`，下载后建议先校验 SHA-256，不要运行来源不明的更新包。

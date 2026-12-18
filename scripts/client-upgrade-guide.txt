@@ -1,0 +1,60 @@
+AeroTunnel Windows 客户端升级说明
+适用版本：v__VERSION__
+================================================
+
+一、升级前请确认
+1. 客户端目录中存在 aerotunnel-client.exe 和 data\client-config.json。
+2. data\ 目录保存配置、PSK、节点令牌和日志，升级过程中绝对不能删除、覆盖或改名。
+3. 升级需要重启客户端，当前矿机的 TCP 连接会短暂断开（通常几秒），矿机会自动重连；
+   请尽量安排在低峰时段操作。当前客户端是单进程转发，无法做到真正 0 断线。
+4. 升级只替换程序文件，不修改 data\，不需要重新导入接入码，也不需要改矿机指向。
+
+二、推荐升级方式（自动备份、自动重启）
+1. 解压新版客户端 zip 到临时目录。
+2. 把新版 aerotunnel-client.exe 复制到旧客户端目录，并改名为：
+   aerotunnel-client-windows-amd64.exe
+   注意：不要直接覆盖正在运行的 aerotunnel-client.exe，否则会提示文件被占用。
+3. 如果旧客户端目录没有新版 update-client.ps1 / update-client.bat，请一并复制过去；
+   包内的【更新客户端.bat】也可以直接使用。
+4. 双击【更新客户端.bat】（或 update-client.bat）。
+   脚本会自动执行：停止计划任务/进程 -> 备份旧 exe 为 aerotunnel-client.exe.bak-<时间戳>
+   -> 替换 exe -> 重启客户端 -> 显示版本号、client.log 末尾和隧道连接数。
+5. 看到 AeroTunnel Client v__VERSION__ 即表示升级成功。
+
+三、手动升级方式（脚本不可用时）
+1. 双击【停止客户端.bat】，只停止计划任务和进程，不卸载、不删除 data\。
+2. 备份旧 aerotunnel-client.exe（建议改名为 aerotunnel-client.exe.bak-<时间戳>）。
+3. 用新版 exe 覆盖 aerotunnel-client.exe。
+4. 重新双击【双击启动客户端.bat】，或重新运行【安装开机无黑框后台自启.bat】。
+5. 打开 http://127.0.0.1:43000/ 确认客户端在线；矿机会自动重连。
+
+四、回滚
+在旧客户端目录执行：
+powershell -ExecutionPolicy Bypass -File .\update-client.ps1 -Rollback
+脚本会使用最近一次 aerotunnel-client.exe.bak-<时间戳> 备份恢复并重启。
+data\ 目录同样不会被修改。
+
+五、确认版本
+在客户端目录执行：
+.\aerotunnel-client.exe -version
+应输出：AeroTunnel Client v__VERSION__
+
+六、常见问题
+- 提示“拒绝访问”或需要管理员权限：
+  右键【安装开机无黑框后台自启.bat】/【更新客户端.bat】选择“以管理员身份运行”；
+  新版安装脚本也会自动请求 UAC 授权。
+- 提示文件被占用：
+  先执行【停止客户端.bat】，确认任务管理器中没有 aerotunnel-client.exe 后再替换。
+- 升级后矿机没有立刻恢复：
+  检查本地控制台映射端口、Windows 防火墙和隧道连接数；矿机通常会在 1 分钟内自动重连。
+- 升级后配置仍在吗：
+  在，只要没有删除或覆盖 data\，client-config.json、PSK、node-token.txt 和日志都会保留。
+- 是否可以真正不断线：
+  当前单进程客户端无法在替换 exe 时保留已有 TCP 连接；重启会短暂断开，但配置不丢，
+  矿机会自动重连。需要绝对 0 断线时请单独评估热升级方案。
+
+七、本包信息
+包名：AeroTunnel-Client-Windows-x64-v__VERSION__.zip
+客户端版本：v__VERSION__
+升级脚本：update-client.ps1 / 更新客户端.bat
+回滚脚本：update-client.ps1 -Rollback

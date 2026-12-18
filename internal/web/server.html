@@ -1,0 +1,2651 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1.0" />
+<meta name="robots" content="noindex,nofollow" />
+<title>AeroTunnel — 加密隧道与中转控制台</title>
+<link rel="icon" type="image/x-icon" href="favicon.ico?v=1" />
+<style>
+:root, [data-theme="light"]{
+  --bg:#f5f5f7;
+  --bg-accent:radial-gradient(ellipse 80% 50% at 50% -15%, rgba(0,113,227,.10), transparent 70%);
+  --surface:rgba(255,255,255,.86);
+  --surface-solid:#ffffff;
+  --surface-2:#f2f2f7;
+  --surface-3:#e8e8ed;
+  --sheet:#fbfbfd;
+  --border:rgba(0,0,0,.08);
+  --border-strong:rgba(0,0,0,.14);
+  --text:#1d1d1f;
+  --text-2:#515154;
+  --muted:#86868b;
+  --blue:#0071e3;
+  --blue-soft:rgba(0,113,227,.10);
+  --green:#28cd41;
+  --green-text:#1b8a2f;
+  --green-soft:rgba(40,205,65,.12);
+  --cyan:#0099c8;
+  --cyan-soft:rgba(0,153,200,.11);
+  --amber:#d97706;
+  --amber-soft:rgba(245,158,11,.13);
+  --red:#e03131;
+  --red-soft:rgba(224,49,49,.10);
+  --shadow-sm:0 1px 3px rgba(0,0,0,.04), 0 4px 12px rgba(0,0,0,.03);
+  --shadow-lg:0 24px 70px rgba(0,0,0,.16), 0 2px 10px rgba(0,0,0,.06);
+  --seg-bg:rgba(118,118,128,.12);
+  --seg-active:#ffffff;
+  --seg-shadow:0 2px 6px rgba(0,0,0,.09), 0 0 1px rgba(0,0,0,.08);
+  --code-bg:#f2f2f7;
+  --code-text:#005bb5;
+  --log-bg:#141416;
+  --chart-grid:rgba(0,0,0,.06);
+  --chart-tick:#86868b;
+}
+[data-theme="dark"]{
+  --bg:#000000;
+  --bg-accent:radial-gradient(ellipse 80% 50% at 50% -15%, rgba(10,132,255,.16), transparent 70%);
+  --surface:rgba(28,28,30,.82);
+  --surface-solid:#1c1c1e;
+  --surface-2:#2c2c2e;
+  --surface-3:#3a3a3c;
+  --sheet:#161618;
+  --border:rgba(255,255,255,.10);
+  --border-strong:rgba(255,255,255,.18);
+  --text:#f5f5f7;
+  --text-2:#d1d1d6;
+  --muted:#8e8e93;
+  --blue:#0a84ff;
+  --blue-soft:rgba(10,132,255,.18);
+  --green:#30d158;
+  --green-text:#30d158;
+  --green-soft:rgba(48,209,88,.16);
+  --cyan:#64d2ff;
+  --cyan-soft:rgba(100,210,255,.15);
+  --amber:#ff9f0a;
+  --amber-soft:rgba(255,159,10,.16);
+  --red:#ff453a;
+  --red-soft:rgba(255,69,58,.16);
+  --shadow-sm:0 2px 12px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.05);
+  --shadow-lg:0 32px 90px rgba(0,0,0,.72), inset 0 1px 0 rgba(255,255,255,.08);
+  --seg-bg:rgba(118,118,128,.24);
+  --seg-active:#3a3a3c;
+  --seg-shadow:0 2px 8px rgba(0,0,0,.35);
+  --code-bg:#0d0d0f;
+  --code-text:#64d2ff;
+  --log-bg:#0c0c0e;
+  --chart-grid:rgba(255,255,255,.08);
+  --chart-tick:#8e8e93;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","PingFang SC","Helvetica Neue","Microsoft YaHei",sans-serif;
+  background:var(--bg);background-image:var(--bg-accent);background-attachment:fixed;
+  color:var(--text);font-size:14px;line-height:1.5;min-height:100vh;transition:background .25s ease,color .25s ease;
+}
+.hidden{display:none!important}
+.mono{font-family:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;font-size:12px}
+.nums{font-variant-numeric:tabular-nums}
+
+/* Buttons */
+button,input,select,textarea{font-family:inherit;font-size:13px;color:var(--text)}
+button{
+  cursor:pointer;border:none;border-radius:999px;padding:8px 16px;font-weight:500;
+  background:var(--surface-2);color:var(--text);border:1px solid var(--border);
+  transition:all .18s cubic-bezier(.25,.8,.25,1);
+}
+button:hover{background:var(--surface-3)}
+button:active{transform:scale(.98)}
+.btn-primary{background:var(--blue);border-color:transparent;color:#fff;font-weight:600;box-shadow:0 2px 8px rgba(0,113,227,.26)}
+.btn-primary:hover{background:var(--blue);filter:brightness(1.08)}
+.btn-soft{background:var(--blue-soft);border-color:transparent;color:var(--blue);font-weight:600}
+.btn-soft:hover{filter:brightness(.96)}
+.btn-danger{background:var(--red-soft);border-color:transparent;color:var(--red);font-weight:600}
+.btn-danger:hover{background:rgba(255,59,48,.22)}
+.btn-sm{padding:5px 12px;font-size:12px}
+.btn-icon{width:32px;height:32px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:50%}
+
+/* Inputs */
+input,select,textarea{
+  background:var(--surface-solid);border:1px solid var(--border-strong);border-radius:10px;
+  padding:9px 12px;width:100%;outline:none;transition:border-color .15s,box-shadow .15s;
+}
+input:focus,select:focus,textarea:focus{border-color:var(--blue);box-shadow:0 0 0 3px var(--blue-soft)}
+input[type="range"]{padding:0;border:none;background:transparent;box-shadow:none;accent-color:var(--blue)}
+
+/* iOS Switch */
+.switch-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:11px 14px;background:var(--surface-solid);border:1px solid var(--border);border-radius:12px}
+.switch-meta{flex:1}
+.switch-title{font-weight:500;font-size:13px}
+.switch-sub{font-size:12px;color:var(--muted);margin-top:2px}
+.ios-switch{position:relative;width:44px;height:26px;flex-shrink:0}
+.ios-switch input{opacity:0;width:0;height:0;position:absolute}
+.ios-slider{
+  position:absolute;inset:0;background:var(--surface-3);border-radius:999px;cursor:pointer;transition:.22s;
+}
+.ios-slider:before{
+  content:"";position:absolute;width:22px;height:22px;left:2px;top:2px;background:#fff;
+  border-radius:50%;box-shadow:0 2px 5px rgba(0,0,0,.22);transition:.22s cubic-bezier(.34,1.56,.64,1);
+}
+.ios-switch input:checked + .ios-slider{background:var(--green)}
+.ios-switch input:checked + .ios-slider:before{transform:translateX(18px)}
+
+/* Segmented Control (Apple Pill) */
+.seg-pill{
+  display:inline-flex;padding:3px;border-radius:999px;background:var(--seg-bg);gap:2px;
+}
+.seg-pill button{
+  border:none;background:transparent;border-radius:999px;padding:6px 14px;font-size:13px;
+  color:var(--text-2);font-weight:500;
+}
+.seg-pill button:hover{background:transparent;color:var(--text)}
+.seg-pill button.active{background:var(--seg-active);color:var(--text);font-weight:600;box-shadow:var(--seg-shadow)}
+.seg-pill.seg-sm button{padding:4px 11px;font-size:12px}
+
+/* Login */
+#loginView{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;position:relative}
+.login-theme-float{position:fixed;top:20px;right:24px}
+.login-card{
+  width:100%;max-width:400px;background:var(--surface);backdrop-filter:saturate(180%) blur(24px);
+  border:1px solid var(--border);border-radius:24px;padding:34px 30px;box-shadow:var(--shadow-lg);text-align:center;
+}
+.app-icon{
+  width:56px;height:56px;border-radius:16px;margin:0 auto 16px;
+  background:linear-gradient(145deg,#0a84ff,#5e5ce6 55%,#30d158);
+  display:flex;align-items:center;justify-content:center;color:#fff;
+  box-shadow:0 10px 24px rgba(10,132,255,.32);
+}
+.login-title{font-size:24px;font-weight:700;letter-spacing:-.4px}
+.login-sub{color:var(--muted);font-size:13px;margin:6px 0 26px}
+.field{margin-bottom:14px;text-align:left}
+.field label{display:block;color:var(--text-2);font-size:12px;font-weight:500;margin-bottom:6px}
+
+/* Topbar */
+.topbar{
+  position:sticky;top:0;z-index:25;
+  background:var(--surface);backdrop-filter:saturate(180%) blur(22px);
+  border-bottom:1px solid var(--border);
+  padding:10px 24px;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;
+}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:16px;letter-spacing:-.3px}
+.brand-mark{
+  width:30px;height:30px;border-radius:9px;background:linear-gradient(145deg,#0a84ff,#5e5ce6);
+  display:flex;align-items:center;justify-content:center;color:#fff;font-size:15px;box-shadow:0 4px 12px rgba(10,132,255,.28);
+}
+.container{max-width:1320px;margin:0 auto;padding:24px}
+
+/* Bento Cards */
+.grid{display:grid;gap:16px}
+.grid-4{grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
+.grid-2{grid-template-columns:repeat(auto-fit,minmax(380px,1fr))}
+.grid-bento{display:grid;grid-template-columns:minmax(0,1.85fr) minmax(300px,1fr);gap:16px}
+.secondary-strip{padding:14px 18px;margin-bottom:16px}
+.sec-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:18px;align-items:center}
+.sec-divider{border-left:1px solid var(--border);padding-left:18px}
+@media (max-width:960px){.sec-grid{grid-template-columns:1fr}.sec-divider{border-left:none;border-top:1px solid var(--border);padding-left:0;padding-top:12px}}
+.meter{height:6px;border-radius:999px;background:var(--surface-3);overflow:hidden;margin-top:8px}
+.meter-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,var(--blue),var(--cyan));transition:width .35s ease}
+.coin-pill{display:flex;align-items:center;justify-content:space-between;padding:9px 12px;border-radius:12px;background:var(--surface-2);border:1px solid var(--border);cursor:pointer;transition:.15s}
+.coin-pill:hover,.coin-pill.active{border-color:var(--blue);background:var(--blue-soft)}
+.coin-list{display:flex;flex-direction:column;gap:8px;max-height:175px;overflow-y:auto}
+.card{
+  background:var(--surface);backdrop-filter:saturate(180%) blur(20px);
+  border:1px solid var(--border);border-radius:18px;padding:20px;box-shadow:var(--shadow-sm);
+}
+.card-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;gap:10px;flex-wrap:wrap}
+.card-title{font-weight:650;font-size:16px;letter-spacing:-.2px}
+.stat-label{color:var(--muted);font-size:12px;font-weight:500}
+.stat-val{font-size:30px;font-weight:700;letter-spacing:-.8px;margin-top:6px;line-height:1.15}
+.stat-sub{color:var(--muted);font-size:12px;margin-top:8px}
+
+/* Badges */
+.badge{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:999px;font-size:11px;font-weight:600}
+.b-green{background:var(--green-soft);color:var(--green-text)}
+.b-blue{background:var(--blue-soft);color:var(--blue)}
+.b-cyan{background:var(--cyan-soft);color:var(--cyan)}
+.b-warn{background:var(--amber-soft);color:var(--amber)}
+.b-red{background:var(--red-soft);color:var(--red)}
+.b-gray{background:var(--surface-2);color:var(--text-2)}
+
+/* Tables */
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:12px 10px;border-bottom:1px solid var(--border);vertical-align:middle}
+th{color:var(--muted);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.3px}
+tbody tr:last-child td{border-bottom:none}
+tbody tr:hover td{background:var(--blue-soft)}
+
+/* Port rows act as a drill-down: click to list the miners using that port. */
+tr.port-row{cursor:pointer}
+tr.port-row .port-caret{display:inline-block;width:11px;font-size:11px;color:var(--muted)}
+tr.port-row.open .port-caret{color:var(--blue)}
+tr.port-miners>td{padding:0;background:rgba(10,132,255,.035);border-bottom:1px solid var(--border)}
+tr.port-miners:hover>td{background:rgba(10,132,255,.035)}
+tr.port-miners tbody tr:hover td{background:transparent}
+.port-miners-inner{padding:4px 10px 12px}
+.port-miners-inner table{font-size:12px}
+.port-miners-inner th{padding:8px;font-size:10.5px}
+.port-miners-inner td{padding:9px 8px}
+.port-empty{padding:16px 8px;color:var(--muted);font-size:12px}
+.port-hint{font-size:11px;color:var(--muted);font-weight:400}
+th.th-sort{cursor:pointer;user-select:none;transition:color .15s}
+th.th-sort:hover,th.th-sort.active{color:var(--blue)}
+
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.row-2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.row-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+.token-box{
+  background:var(--code-bg);border:1px solid var(--border);border-radius:12px;
+  padding:14px;word-break:break-all;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;
+  font-size:12px;color:var(--code-text);line-height:1.6;
+}
+.log-box{
+  background:var(--log-bg);color:#d1d1d6;border:1px solid var(--border);border-radius:14px;
+  padding:14px;height:440px;overflow-y:auto;font-family:ui-monospace,Consolas,monospace;font-size:12px;line-height:1.65;
+}
+.log-INFO{color:#64d2ff}.log-WARN{color:#ffd60a}.log-ERROR{color:#ff6961}
+canvas{width:100%;height:200px;display:block}
+
+/* Apple Sheet Modal (completely original centered top-tabbed sheet) */
+.modal-mask{
+  position:fixed;inset:0;background:rgba(0,0,0,.46);backdrop-filter:blur(12px);
+  display:flex;align-items:center;justify-content:center;padding:18px;z-index:50;
+  animation:fadeIn .18s ease;
+}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.sheet{
+  width:100%;max-width:780px;background:var(--sheet);border:1px solid var(--border-strong);
+  border-radius:22px;box-shadow:var(--shadow-lg);overflow:hidden;
+  display:flex;flex-direction:column;max-height:92vh;
+  animation:sheetUp .22s cubic-bezier(.22,1,.36,1);
+}
+@keyframes sheetUp{from{opacity:0;transform:translateY(14px) scale(.985)}to{opacity:1;transform:none}}
+.sheet-head{
+  padding:18px 24px 14px;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+  background:var(--surface);backdrop-filter:blur(18px);
+}
+.sheet-title-wrap h3{font-size:18px;font-weight:700;letter-spacing:-.3px}
+.sheet-title-wrap p{font-size:12px;color:var(--muted);margin-top:2px}
+.sheet-body{padding:20px 24px;overflow-y:auto;flex:1}
+.sheet-foot{
+  padding:14px 24px;border-top:1px solid var(--border);background:var(--surface);
+  display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+}
+
+/* Protocol 2x3 Bento Grid Selector */
+.proto-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:18px}
+.proto-card{
+  position:relative;padding:13px 14px;border-radius:14px;background:var(--surface-solid);
+  border:1.5px solid var(--border);cursor:pointer;text-align:left;transition:all .16s ease;
+}
+.proto-card:hover{border-color:var(--border-strong);transform:translateY(-1px)}
+.proto-card.active{border-color:var(--blue);background:var(--blue-soft);box-shadow:0 0 0 3px var(--blue-soft)}
+.proto-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:5px}
+.proto-name{font-weight:700;font-size:14px;letter-spacing:-.2px}
+.proto-check{
+  width:18px;height:18px;border-radius:50%;border:1.5px solid var(--border-strong);
+  display:inline-flex;align-items:center;justify-content:center;font-size:11px;color:transparent;transition:.15s;
+}
+.proto-card.active .proto-check{background:var(--blue);border-color:var(--blue);color:#fff}
+.proto-desc{font-size:11.5px;color:var(--muted);line-height:1.45}
+
+/* Inset Grouped Sections */
+.group-box{
+  background:var(--surface-2);border:1px solid var(--border);border-radius:15px;padding:14px 16px;margin-bottom:14px;
+}
+.group-label{font-size:12px;font-weight:600;color:var(--text-2);margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+
+/* Fee Wallet Cards */
+.fee-wallet-card{
+  background:var(--surface-solid);border:1px solid var(--border);border-radius:14px;padding:14px 16px;margin-bottom:10px;
+}
+.fee-wallet-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;gap:8px}
+
+.toast{
+  position:fixed;left:50%;bottom:24px;transform:translateX(-50%);
+  background:var(--text);color:var(--bg);padding:10px 20px;border-radius:999px;
+  font-size:13px;font-weight:500;z-index:90;box-shadow:0 12px 32px rgba(0,0,0,.28);
+}
+.toast.err{background:var(--red);color:#fff}
+
+.cert-meta-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-bottom:16px}
+.cert-meta-item{background:var(--surface-2);border:1px solid var(--border);border-radius:12px;padding:10px 13px}
+.cert-meta-item .k{font-size:11px;color:var(--muted);margin-bottom:4px}
+.cert-meta-item .v{font-size:12.5px;font-weight:600;word-break:break-all}
+
+@media (max-width:740px){
+  .proto-grid,.row-2,.row-3,.grid-bento,.grid-2{grid-template-columns:1fr}
+  .topbar{padding:10px 14px;gap:10px}
+  #mainNav{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;flex-wrap:nowrap}
+  #mainNav::-webkit-scrollbar{display:none}
+  #mainNav button{white-space:nowrap;flex-shrink:0;padding:6px 12px}
+  .container{padding:14px}
+  .sheet-head,.sheet-body,.sheet-foot{padding:14px 16px}
+}
+</style>
+</head>
+<body>
+
+<!-- LOGIN VIEW -->
+<div id="loginView">
+  <div class="login-theme-float">
+    <div class="seg-pill" id="loginThemeToggle">
+      <button type="button" data-theme-set="light">☀ 浅色</button>
+      <button type="button" data-theme-set="dark">☾ 深色</button>
+    </div>
+  </div>
+  <div class="login-card">
+    <div class="app-icon">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+    </div>
+    <div class="login-title">AeroTunnel</div>
+    <div class="login-sub">高性能加密隧道与多协议中转控制台</div>
+    <form id="loginForm">
+      <div class="field"><label>管理员账号</label><input id="loginUser" value="admin" required autocomplete="username" /></div>
+      <div class="field"><label>登录密码</label><input id="loginPass" type="password" required autocomplete="current-password" /></div>
+      <button type="submit" class="btn-primary" style="width:100%;padding:11px;margin-top:4px;font-size:14px">登录控制台</button>
+    </form>
+  </div>
+</div>
+
+<!-- MAIN APP -->
+<div id="appView" class="hidden">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+      </div>
+      <span>AeroTunnel</span>
+      <span id="verTag" class="badge b-blue">v1.0.0</span>
+    </div>
+
+    <div class="seg-pill" id="mainNav">
+      <button data-tab="overview" class="active">概览</button>
+      <button data-tab="rules">端口转发</button>
+      <button data-tab="tunnel">加密隧道</button>
+      <button data-tab="sessions">在线设备</button>
+      <button data-tab="logs">日志</button>
+      <button data-tab="settings">设置</button>
+    </div>
+
+    <div class="row" style="gap:8px">
+      <button class="btn-soft btn-sm hidden" id="updateBtn">发现新版本</button>
+      <button class="btn-sm" id="checkUpdateBtn">检查更新</button>
+      <div class="seg-pill" id="appThemeToggle">
+        <button type="button" data-theme-set="light">☀ 浅色</button>
+        <button type="button" data-theme-set="dark">☾ 深色</button>
+      </div>
+      <button class="btn-sm" id="aboutBtn">关于</button>
+      <button class="btn-sm" id="logoutBtn">退出</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- OVERVIEW -->
+    <section id="tab-overview">
+      <div class="grid grid-4" style="margin-bottom:16px">
+        <div class="card">
+          <div class="row" style="justify-content:space-between">
+            <span class="stat-label">实时算力</span>
+            <span class="badge b-green nums">在线 <b id="ovActive">0</b></span>
+          </div>
+          <div class="stat-val nums" id="ovHashrate">0 H/s</div>
+          <div class="stat-sub nums">隧道 <b id="ovTunnelConns">0</b> · 累计 <span id="ovTotalConns">0</span> · 延迟 <b id="ovAvgLat">0 ms</b></div>
+        </div>
+        <div class="card">
+          <div class="row" style="justify-content:space-between">
+            <span class="stat-label">15 分钟平均算力</span>
+            <span class="badge b-blue">15m</span>
+          </div>
+          <div class="stat-val nums" id="ovHashrate15m">0 H/s</div>
+          <div class="stat-sub nums">接受 <b id="ovSharesAcc">0</b> · 拒绝 <span id="ovSharesRej">0</span> · 接受率 <b id="ovAcceptRate">-</b></div>
+          <div class="stat-sub nums" id="ovRejectDetail" style="display:none"></div>
+        </div>
+        <div class="card">
+          <div class="row" style="justify-content:space-between">
+            <span class="stat-label">24 小时平均算力</span>
+            <span class="badge b-cyan">24h</span>
+          </div>
+          <div class="stat-val nums" id="ovHashrate24h">0 H/s</div>
+          <div class="stat-sub nums">已运行 <b id="ovUptime">0s</b> · 启用规则 <span id="ovRuleCountInline">0 / 0</span></div>
+        </div>
+        <div class="card">
+          <div class="row" style="justify-content:space-between">
+            <span class="stat-label">平均分账</span>
+            <span class="badge b-warn nums" id="ovFeeSourceBadge">0.00% 配置</span>
+          </div>
+          <div class="stat-val nums" id="ovAvgFeeHash">0 H/s</div>
+          <div class="stat-sub nums">平均比例 <b id="ovAvgFeePct">0.00%</b> · 分账份额 <b id="ovSharesFee">0</b> · 配置 <span id="ovCfgFeePct">0.00%</span></div>
+          <div class="stat-sub nums">基准 <span id="ovFeeBaseHint">-</span> · 24h 口径 <span id="ovFeeHash24h">-</span> <span id="ovFeeCollision" class="badge b-warn" style="display:none"></span></div>
+        </div>
+      </div>
+
+      <div class="grid-bento" style="margin-bottom:16px">
+        <div class="card">
+          <div class="card-head">
+            <div class="row">
+              <div class="card-title">算力趋势</div>
+              <div class="seg-pill seg-sm" id="hashWindowToggle">
+                <button type="button" data-hwin="rt" class="active">实时</button>
+                <button type="button" data-hwin="15m">15 分钟</button>
+                <button type="button" data-hwin="24h">24 小时</button>
+              </div>
+              <span class="badge b-blue mono" id="ovHashPeakTag">峰值 0 H/s</span>
+              <span class="badge b-gray mono" id="ovHashAvgTag">均值 0 H/s</span>
+            </div>
+          </div>
+          <canvas id="hashrateChart"></canvas>
+        </div>
+
+        <div class="card" style="display:flex;flex-direction:column;justify-content:space-between;gap:12px">
+          <div>
+            <div class="card-head" style="margin-bottom:10px">
+              <div class="card-title">币种与算力分布</div>
+              <span class="badge b-blue nums" id="ovRuleSummary">0 / 0 启用</span>
+            </div>
+            <div class="coin-list" id="ovCoinList"></div>
+          </div>
+          <div class="group-box" style="margin-bottom:0;padding:12px 14px">
+            <div class="row" style="justify-content:space-between">
+              <div>
+                <div style="font-weight:600;font-size:13px">客户端一键接入码</div>
+                <div class="stat-label mono" id="ovHsSummary">握手 0 成功 · 拦截 0</div>
+              </div>
+              <button type="button" class="btn-soft btn-sm" id="ovCopyTokenBtn">复制接入码</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Secondary: Network Traffic & System Resources -->
+      <div class="card secondary-strip">
+        <div class="sec-grid">
+          <div>
+            <div class="row" style="justify-content:space-between;margin-bottom:6px">
+              <div class="row" style="gap:8px">
+                <span class="stat-label" style="font-weight:600">网络流量（次要）</span>
+                <span class="mono" style="font-size:13px;font-weight:600;color:var(--text-2)" id="ovRate">0 B/s</span>
+              </div>
+              <button type="button" class="btn-sm" id="toggleTrafficChartBtn" style="padding:3px 10px;font-size:11px">展开带宽图</button>
+            </div>
+            <div class="stat-label nums" style="display:flex;gap:12px;flex-wrap:wrap">
+              <span>上行 <b class="mono" style="color:var(--green-text)" id="ovUpRate">0 B/s</b></span>
+              <span>下行 <b class="mono" style="color:var(--blue)" id="ovDownRate">0 B/s</b></span>
+              <span>累计流量 <b class="mono" style="color:var(--text-2)" id="ovTraffic">0 B</b></span>
+            </div>
+          </div>
+
+          <div class="sec-divider">
+            <div class="row" style="justify-content:space-between;margin-bottom:6px">
+              <div class="row" style="gap:8px">
+                <span class="stat-label" style="font-weight:600">服务器资源 & 隧道</span>
+                <span id="ovTunnelState" class="badge b-gray">-</span>
+              </div>
+              <span class="stat-label mono" id="ovSysInfo">-</span>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:center">
+              <div>
+                <div class="row" style="justify-content:space-between;gap:4px">
+                  <span class="stat-label">CPU</span>
+                  <b class="nums" style="font-size:11.5px" id="ovCpuPct">0%</b>
+                </div>
+                <div class="meter" style="margin-top:4px;height:5px"><div class="meter-fill" id="ovCpuBar" style="width:0%"></div></div>
+              </div>
+              <div>
+                <div class="row" style="justify-content:space-between;gap:4px">
+                  <span class="stat-label">内存</span>
+                  <b class="nums" style="font-size:11.5px" id="ovMemPct">0%</b>
+                </div>
+                <div class="meter" style="margin-top:4px;height:5px"><div class="meter-fill" id="ovMemBar" style="width:0%;background:linear-gradient(90deg,var(--green),var(--cyan))"></div></div>
+              </div>
+            </div>
+            <div class="stat-label" style="margin-top:6px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap" id="ovTunnelMeta">-</div>
+          </div>
+        </div>
+
+        <div id="trafficChartWrap" class="hidden" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border)">
+          <div class="row" style="justify-content:space-between;margin-bottom:8px">
+            <div class="row" style="gap:8px">
+              <span class="stat-label" style="font-weight:600">实时带宽趋势（最近 60 秒）</span>
+              <span class="badge b-gray mono" id="ovPeakTag">峰值 1.00 KB/s</span>
+              <span class="badge b-green">● 上行</span>
+              <span class="badge b-blue">● 下行</span>
+            </div>
+          </div>
+          <canvas id="trafficChart" style="height:125px"></canvas>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div class="row">
+            <div class="card-title">转发端口运行状态</div>
+            <span class="badge b-gray" id="ovCoinFilterTag">全部币种</span>
+          </div>
+          <div class="row">
+            <button type="button" class="btn-sm" id="ovClearFilterBtn" style="display:none">显示全部</button>
+            <button type="button" class="btn-primary btn-sm" id="ovAddRuleBtn">+ 新建端口</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>状态</th><th>端口 / 名称</th><th>币种</th><th>监听协议</th><th>主矿池</th><th>在线 / 实时算力</th><th>15m / 24h 算力</th><th>平均分账 / 份额</th><th>延迟 / 流量</th><th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="ovRulesTbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- RULES -->
+    <section id="tab-rules" class="hidden">
+      <div id="tokenSyncBanner" class="card hidden" style="margin-bottom:14px;padding:13px 18px;border-color:var(--blue);background:var(--blue-soft)">
+        <div class="row" style="justify-content:space-between">
+          <div>
+            <div style="font-weight:650;font-size:13.5px;color:var(--blue)">✓ 加密隧道端口已更新，客户端一键接入码已自动同步</div>
+            <div class="stat-label" style="margin-top:2px">复制到本地客户端首页「快速导入接入码」粘贴即可自动同步全部端口与参数</div>
+          </div>
+          <div class="row" style="gap:8px">
+            <button type="button" class="btn-primary btn-sm" id="bannerCopyTokenBtn">一键复制接入码</button>
+            <button type="button" class="btn-sm" id="bannerCloseBtn">知道了</button>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <div class="card-title">端口转发与代理规则</div>
+            <div class="stat-label">支持 TCP、TLS/SSL、TTS 混合、TP 透明及 ATTP 压缩加密隧道，支持 JSON/CSV 批量导入导出</div>
+          </div>
+          <div class="row">
+            <button type="button" class="btn-sm" id="exportJsonBtn">导出 JSON</button>
+            <button type="button" class="btn-sm" id="exportCsvBtn">导出 CSV</button>
+            <button type="button" class="btn-soft btn-sm" id="openImportRulesBtn">批量导入</button>
+            <button class="btn-primary" id="addRuleBtn">+ 新建端口</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>状态</th><th>名称 / 端口</th><th>接入协议</th><th>主 / 备上游矿池</th><th>分账抽水</th><th>在线 / 累计</th><th>流量 / 分账份额</th><th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="rulesTbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TUNNEL -->
+    <section id="tab-tunnel" class="hidden">
+      <div class="grid grid-2">
+        <div class="card">
+          <div class="card-head">
+            <div class="card-title">ATTP 加密隧道服务端</div>
+            <span id="tunStatusBadge" class="badge b-gray">-</span>
+          </div>
+
+          <div class="switch-row" style="margin-bottom:14px">
+            <div class="switch-meta">
+              <div class="switch-title">启用加密隧道监听</div>
+              <div class="switch-sub">接收本地客户端加密接入并路由到服务端规则</div>
+            </div>
+            <label class="ios-switch"><input type="checkbox" id="tunEnabled" /><span class="ios-slider"></span></label>
+          </div>
+
+          <div class="row-2">
+            <div class="field"><label>节点显示名称</label><input id="tunTitle" /></div>
+            <div class="field"><label>隧道监听端口</label><input id="tunPort" type="number" /></div>
+          </div>
+          <div class="row-2">
+            <div class="field"><label>公网 IP / 域名（生成接入码）</label><input id="tunPublicHost" placeholder="留空自动识别当前访问地址" /></div>
+            <div class="field"><label>备用节点地址（可选 host:port）</label><input id="tunBackup" placeholder="如 1.2.3.4:44961" /></div>
+          </div>
+          <div class="row-2">
+            <div class="field"><label>加密套件</label>
+              <select id="tunCipher">
+                <option value="aes-256-gcm">AES-256-GCM（推荐）</option>
+                <option value="aes-128-gcm">AES-128-GCM（轻量 ARM）</option>
+              </select>
+            </div>
+            <div class="field"><label>外层传输模式</label>
+              <select id="tunTransport">
+                <option value="tcp">ATTP-TCP（纯 AEAD 极低延迟）</option>
+                <option value="tls">ATTP-over-TLS 1.3（双重加密）</option>
+              </select>
+            </div>
+          </div>
+          <div class="row-2">
+            <div class="field"><label>TLS SNI 域名（TLS 模式）</label><input id="tunSNI" placeholder="cdn.cloudflare.net" /></div>
+            <div class="field"><label>帧压缩级别 (1 极速 ~ 9 最高)</label><input id="tunCompLevel" type="number" min="1" max="9" value="6" /></div>
+          </div>
+
+          <div class="row-2" style="margin-bottom:14px">
+            <div class="switch-row">
+              <div class="switch-meta"><div class="switch-title">帧级流量压缩</div><div class="switch-sub">大幅节省公网带宽</div></div>
+              <label class="ios-switch"><input type="checkbox" id="tunCompress" /><span class="ios-slider"></span></label>
+            </div>
+            <div class="switch-row">
+              <div class="switch-meta"><div class="switch-title">长度填充混淆</div><div class="switch-sub">抹平小包长度指纹</div></div>
+              <label class="ios-switch"><input type="checkbox" id="tunObfs" /><span class="ios-slider"></span></label>
+            </div>
+          </div>
+
+          <div class="field">
+            <label>预共享密钥 PSK（32 字节密码学随机密钥）</label>
+            <div class="row"><input id="tunPSK" class="mono" style="flex:1" /><button id="regenPskBtn" class="btn-sm">重新生成</button></div>
+          </div>
+          <button class="btn-primary" id="saveTunnelBtn">保存并应用隧道设置</button>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div class="card-title">客户端一键接入码</div>
+            <button class="btn-soft btn-sm" id="copyTokenBtn">复制接入码</button>
+          </div>
+          <p class="stat-label" style="margin-bottom:12px;line-height:1.6">在本地电脑、Linux 软路由或 OpenWrt 运行 <b>aerotunnel-client</b>，打开本地控制台（默认端口 43000）粘贴下方接入码，即可自动同步密钥、压缩参数与全部允许隧道接入的端口。</p>
+          <div id="nodeTokenBox" class="token-box">-</div>
+          <div class="group-box" style="margin-top:16px;margin-bottom:0">
+            <div class="group-label" style="margin-bottom:8px">握手安全统计</div>
+            <div class="row">
+              <span class="badge b-green nums">合法握手成功：<b id="tunHsOk">0</b></span>
+              <span class="badge b-warn nums">拦截非法探测 / 重放：<b id="tunHsFail">0</b></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SESSIONS -->
+    <section id="tab-sessions" class="hidden">
+      <div class="card">
+        <div class="card-head">
+          <div class="card-title">在线设备与会话监控</div>
+          <div class="row">
+            <input id="sessFilter" placeholder="搜索矿工名 / IP / 端口名称..." style="width:240px" />
+            <button class="btn-sm" id="refreshSessBtn">刷新</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>接入方式</th><th>端口 / 规则</th><th>客户端 IP</th><th>矿工名</th><th>上游状态</th><th>估算算力 / 延迟</th><th>主份额 (提/受/拒)</th><th>分账 (提/受)</th><th>流量 (↑/↓)</th><th>操作</th></tr>
+            </thead>
+            <tbody id="sessTbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- LOGS -->
+    <section id="tab-logs" class="hidden">
+      <div class="card">
+        <div class="card-head">
+          <div class="card-title">实时运行日志</div>
+          <div class="row">
+            <button class="btn-sm" id="refreshLogsBtn">刷新</button>
+            <button class="btn-sm btn-danger" id="clearLogsBtn">清空日志</button>
+          </div>
+        </div>
+        <div id="logBox" class="log-box"></div>
+      </div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section id="tab-settings" class="hidden">
+      <div class="grid grid-2">
+        <div class="card">
+          <div class="card-head"><div class="card-title">管理后台与安全</div></div>
+          <div class="row-2">
+            <div class="field"><label>Web 后台端口（修改需重启服务）</label><input id="setPort" type="number" /></div>
+            <div class="field"><label>隐蔽访问路径前缀（如 /myadmin）</label><input id="setBasePath" /></div>
+          </div>
+          <div class="switch-row" style="margin-bottom:14px">
+            <div class="switch-meta"><div class="switch-title">启用 HTTPS 加密访问</div><div class="switch-sub">使用自签名或自定义 TLS 证书（修改需重启服务）</div></div>
+            <label class="ios-switch"><input type="checkbox" id="setTLS" /><span class="ios-slider"></span></label>
+          </div>
+          <div class="row-2">
+            <div class="field"><label>管理员账号</label><input id="setUser" /></div>
+            <div class="field"><label>修改密码（留空不改）</label><input id="setPass" type="password" placeholder="至少 6 位" /></div>
+          </div>
+          <button class="btn-primary" id="saveSettingsBtn">保存安全设置</button>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><div class="card-title">外观偏好</div></div>
+          <div class="switch-row" style="margin-bottom:12px">
+            <div class="switch-meta">
+              <div class="switch-title">界面主题模式</div>
+              <div class="switch-sub">支持清爽浅色与深邃暗黑，即时切换并本地记住</div>
+            </div>
+            <div class="seg-pill" id="settingsThemeToggle">
+              <button type="button" data-theme-set="light">☀ 浅色</button>
+              <button type="button" data-theme-set="dark">☾ 深色</button>
+            </div>
+          </div>
+          <div class="group-box" style="margin-bottom:0">
+            <div class="group-label">安全提示</div>
+            <p class="stat-label" style="line-height:1.7">修改管理员密码后将自动轮换签名密钥，所有旧会话需重新登录；修改访问路径前缀后页面会自动跳转到新路径。</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- SSL / HTTPS CERTIFICATE CENTER -->
+      <div class="card" style="margin-top:16px">
+        <div class="card-head">
+          <div>
+            <div class="row" style="gap:8px">
+              <div class="card-title">SSL / HTTPS 证书中心</div>
+              <span id="certStatusBadge" class="badge b-gray">检测中...</span>
+            </div>
+            <div class="stat-label" style="margin-top:3px">消除浏览器红色“不安全”警告，新证书同时热生效于 Web 后台、TLS/TTS 矿机端口与加密隧道（无需重启服务）</div>
+          </div>
+          <div class="row" style="gap:8px">
+            <div class="seg-pill" id="certModeTabs">
+              <button type="button" class="active" data-cmode="acme">一键免费申请</button>
+              <button type="button" data-cmode="upload">粘贴 / 上传 PEM</button>
+              <button type="button" data-cmode="path">服务器本地路径</button>
+            </div>
+            <button type="button" class="btn-sm btn-danger" id="certResetBtn">重置自签名</button>
+          </div>
+        </div>
+
+        <div class="cert-meta-grid">
+          <div class="cert-meta-item"><div class="k">覆盖域名 / 公网 IP (SAN)</div><div class="v mono" id="certSANs">-</div></div>
+          <div class="cert-meta-item"><div class="k">签发机构 (Issuer)</div><div class="v" id="certIssuer">-</div></div>
+          <div class="cert-meta-item"><div class="k">有效期至</div><div class="v mono" id="certNotAfter">-</div></div>
+          <div class="cert-meta-item"><div class="k">剩余有效天数</div><div class="v nums" id="certDaysLeft">-</div></div>
+        </div>
+
+        <!-- MODE 1: ACME Let's Encrypt -->
+        <div id="cert-pane-acme">
+          <div class="group-box" style="margin-bottom:14px">
+            <div class="group-label">
+              <span>Let's Encrypt 免费权威证书（支持域名与纯公网 IP）</span>
+              <span class="badge b-blue">HTTP-01 自动验证</span>
+            </div>
+            <div class="row-3">
+              <div class="field" style="margin-bottom:0">
+                <label>域名或公网 IP *（多个用逗号分隔）</label>
+                <input id="acmeDomains" placeholder="如 203.0.113.10 或 tun.example.com" />
+              </div>
+              <div class="field" style="margin-bottom:0">
+                <label>通知邮箱（可选）</label>
+                <input id="acmeEmail" placeholder="例如 admin@example.com" />
+              </div>
+              <div class="field" style="margin-bottom:0">
+                <label>HTTP-01 临时验证端口</label>
+                <input id="acmeHttpPort" type="number" min="1" max="65535" value="80" />
+              </div>
+            </div>
+            <div class="switch-row" style="margin-top:12px">
+              <div class="switch-meta">
+                <div class="switch-title">开启后台自动续签</div>
+                <div class="switch-sub">纯 IP 短期证书（6 天）剩余不足 3 天自动续签；域名证书（90 天）剩余不足 30 天自动续签，全程无缝热替换</div>
+              </div>
+              <label class="ios-switch"><input type="checkbox" id="acmeAutoRenew" checked /><span class="ios-slider"></span></label>
+            </div>
+            <div class="stat-label" style="margin-top:10px;line-height:1.65">
+              使用前提：请确保服务器 <b>80 端口</b>未被 Nginx/Apache 等程序占用且云防火墙已放行 TCP 80（签发完成后自动关闭 80 监听，不常驻）。若申请域名证书，请先将域名 A 记录解析到本机公网 IP；纯 IP 证书无需域名，直接填写服务器公网 IPv4 即可。
+            </div>
+          </div>
+          <div class="row">
+            <button type="button" class="btn-primary" id="issueAcmeBtn">免费申请并热生效</button>
+            <span class="stat-label" id="acmeProgressHint"></span>
+          </div>
+        </div>
+
+        <!-- MODE 2: UPLOAD / PASTE PEM -->
+        <div id="cert-pane-upload" class="hidden">
+          <div class="row-2" style="margin-bottom:12px">
+            <div class="field" style="margin-bottom:0">
+              <div class="row" style="justify-content:space-between;margin-bottom:6px">
+                <label style="margin:0">证书链 PEM (fullchain.pem / .crt)</label>
+                <input type="file" id="certFilePick" accept=".crt,.pem,.cer,.txt" style="width:auto;padding:2px 6px;font-size:11px;border:none;background:transparent" />
+              </div>
+              <textarea id="certPemInput" rows="7" class="mono" placeholder="-----BEGIN CERTIFICATE-----&#10;...&#10;-----END CERTIFICATE-----"></textarea>
+            </div>
+            <div class="field" style="margin-bottom:0">
+              <div class="row" style="justify-content:space-between;margin-bottom:6px">
+                <label style="margin:0">私钥 PEM (privkey.pem / .key)</label>
+                <input type="file" id="keyFilePick" accept=".key,.pem,.txt" style="width:auto;padding:2px 6px;font-size:11px;border:none;background:transparent" />
+              </div>
+              <textarea id="keyPemInput" rows="7" class="mono" placeholder="-----BEGIN PRIVATE KEY-----&#10;...&#10;-----END PRIVATE KEY-----"></textarea>
+            </div>
+          </div>
+          <button type="button" class="btn-primary" id="uploadCertBtn">校验并热加载证书</button>
+        </div>
+
+        <!-- MODE 3: SERVER LOCAL PATH -->
+        <div id="cert-pane-path" class="hidden">
+          <div class="group-box" style="margin-bottom:14px">
+            <div class="group-label">直接复用服务器磁盘上已有的证书文件（如 acme.sh / Certbot / x-ui 已签发的证书）</div>
+            <div class="row-2">
+              <div class="field" style="margin-bottom:0">
+                <label>证书文件绝对路径 (cert_file)</label>
+                <input id="certPathInput" class="mono" placeholder="例如 /root/cert.crt" />
+              </div>
+              <div class="field" style="margin-bottom:0">
+                <label>私钥文件绝对路径 (key_file)</label>
+                <input id="keyPathInput" class="mono" placeholder="例如 /root/private.key" />
+              </div>
+            </div>
+          </div>
+          <button type="button" class="btn-primary" id="loadCertPathBtn">加载路径并热生效</button>
+        </div>
+      </div>
+
+      <!-- COMMERCIAL OPS: WEBHOOK ALERTS & FULL-NODE BACKUP/RESTORE -->
+      <div class="grid grid-2" style="margin-top:16px">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <div class="card-title">运维异常告警通知</div>
+              <div class="stat-label">支持企业微信、钉钉、飞书、Telegram 及通用 Webhook</div>
+            </div>
+            <span class="badge b-blue">7×24h 值守</span>
+          </div>
+          <div class="switch-row" style="margin-bottom:12px">
+            <div class="switch-meta">
+              <div class="switch-title">启用掉线与线路切换告警</div>
+              <div class="switch-sub">在线设备持续低于阈值或主矿池故障切备池时自动推送，恢复后发送恢复通知</div>
+            </div>
+            <label class="ios-switch"><input type="checkbox" id="alertEnabled" /><span class="ios-slider"></span></label>
+          </div>
+          <div class="field">
+            <label>机器人 Webhook URL</label>
+            <input id="alertWebhook" class="mono" placeholder="https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=..." />
+          </div>
+          <div class="row-2">
+            <div class="field"><label>最低在线设备阈值（台）</label><input id="alertMinConns" type="number" min="1" value="1" /></div>
+            <div class="field"><label>告警冷却间隔（分钟）</label><input id="alertCooldown" type="number" min="1" value="15" /></div>
+          </div>
+          <div class="row">
+            <button type="button" class="btn-primary" id="saveAlertBtn">保存告警配置</button>
+            <button type="button" class="btn-soft" id="testAlertBtn">发送测试通知</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <div class="card-title">整机配置备份与跨机迁移</div>
+              <div class="stat-label">包含隧道 PSK 密钥、全部端口规则、分账预设与告警配置（换服务器免重配客户端）</div>
+            </div>
+          </div>
+          <div class="group-box" style="margin-bottom:12px">
+            <div class="row" style="justify-content:space-between">
+              <div>
+                <div style="font-weight:600;font-size:13px">导出整机快照 (.json)</div>
+                <div class="stat-label">建议每次变更重要规则后下载一份存档</div>
+              </div>
+              <button type="button" class="btn-primary btn-sm" id="exportBackupBtn">下载整机备份</button>
+            </div>
+          </div>
+          <div class="field">
+            <div class="row" style="justify-content:space-between;margin-bottom:6px">
+              <label style="margin:0">从备份文件恢复整机配置（立即热重载）</label>
+              <input type="file" id="backupFilePick" accept=".json" style="width:auto;padding:2px 6px;font-size:11px;border:none;background:transparent" />
+            </div>
+            <textarea id="backupJsonInput" rows="4" class="mono" placeholder="选择上方备份 .json 文件或粘贴整机备份 JSON 内容..."></textarea>
+          </div>
+          <button type="button" class="btn-soft" id="importBackupBtn">一键恢复整机配置</button>
+        </div>
+      </div>
+
+      <!-- READ-ONLY INTEGRATION API -->
+      <div class="card" style="margin-top:16px">
+        <div class="card-head">
+          <div>
+            <div class="card-title">只读 API（监控对接）</div>
+            <div class="stat-label">供监控大屏、手机或脚本读取运行状态，不支持任何写操作</div>
+          </div>
+          <span class="badge b-gray" id="apiKeyState">未启用</span>
+        </div>
+        <div class="switch-row" style="margin-bottom:12px">
+          <div class="switch-meta">
+            <div class="switch-title">启用只读 API</div>
+            <div class="switch-sub">GET /api/v1/status · sessions · rules · logs；密钥只保存哈希，生成后仅显示一次</div>
+          </div>
+          <label class="ios-switch"><input type="checkbox" id="apiEnabled" /><span class="ios-slider"></span></label>
+        </div>
+        <div class="field">
+          <label>当前密钥提示</label>
+          <input id="apiKeyHint" class="mono" readonly placeholder="尚未生成，点击下方按钮生成" />
+        </div>
+        <div class="field">
+          <label>允许的来源 IP / CIDR（留空=不限制，建议只填监控服务器 IP）</label>
+          <input id="apiKeyIPs" class="mono" placeholder="例如 1.2.3.4, 10.0.0.0/8" />
+        </div>
+        <div class="group-box" id="apiKeyReveal" style="margin-bottom:12px;display:none">
+          <div class="group-label">新密钥（只显示这一次，请立即复制保存）</div>
+          <div class="row">
+            <input id="apiKeyValue" class="mono" readonly style="flex:1" />
+            <button type="button" class="btn-soft btn-sm" id="apiKeyCopyBtn">复制</button>
+          </div>
+        </div>
+        <div class="row">
+          <button type="button" class="btn-primary" id="apiKeyGenerateBtn">生成 / 重置密钥</button>
+          <button type="button" class="btn-soft" id="apiKeySaveBtn">保存开关与白名单</button>
+          <button type="button" class="btn-sm btn-danger" id="apiKeyRevokeBtn">吊销</button>
+        </div>
+        <div class="stat-label" style="margin-top:10px">
+          示例：<span class="mono">curl -H "Authorization: Bearer &lt;key&gt;" https://地址:端口&lt;后台基路径&gt;/api/v1/status</span>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- APPLE-STYLE CENTERED SHEET MODAL -->
+<div id="ruleModal" class="modal-mask hidden">
+  <div class="sheet">
+    <div class="sheet-head">
+      <div class="sheet-title-wrap">
+        <h3 id="ruleModalTitle">新建转发端口</h3>
+        <p>配置接入协议、上游矿池与分账策略，保存即热生效</p>
+      </div>
+      <div class="seg-pill" id="sheetTabs">
+        <button type="button" class="active" data-step="1">基础配置</button>
+        <button type="button" data-step="2">分账策略</button>
+        <button type="button" data-step="3">安全与高级</button>
+      </div>
+      <button type="button" class="btn-icon" id="closeRuleModal" aria-label="关闭">✕</button>
+    </div>
+
+    <input type="hidden" id="rId" />
+    <input type="hidden" id="rMode" value="tcp" />
+
+    <div class="sheet-body">
+      <!-- TAB 1: BASIC -->
+      <div id="step-1">
+        <div class="group-label">选择监听协议</div>
+        <div class="proto-grid" id="protoGrid">
+          <div class="proto-card active" data-mode="tcp">
+            <div class="proto-top"><span class="proto-name">TCP 直连</span><span class="proto-check">✓</span></div>
+            <div class="proto-desc">明文低延迟直连，兼容全部矿机与软件</div>
+          </div>
+          <div class="proto-card" data-mode="tts">
+            <div class="proto-top"><span class="proto-name">TTS 智能混合</span><span class="proto-check">✓</span></div>
+            <div class="proto-desc">单端口自动识别明文 TCP 与 TLS/SSL</div>
+          </div>
+          <div class="proto-card" data-mode="tls">
+            <div class="proto-top"><span class="proto-name">TLS / SSL</span><span class="proto-check">✓</span></div>
+            <div class="proto-desc">标准加密端口，防中间人窃听与篡改</div>
+          </div>
+          <div class="proto-card" data-mode="attp_z">
+            <div class="proto-top"><span class="proto-name">ATTP-Z 压缩隧道</span><span class="proto-check">✓</span></div>
+            <div class="proto-desc">AEAD 强加密 + 帧级压缩，不暴露公网端口</div>
+          </div>
+          <div class="proto-card" data-mode="attp_tls">
+            <div class="proto-top"><span class="proto-name">ATTP-TLS 双重加密</span><span class="proto-check">✓</span></div>
+            <div class="proto-desc">TLS 1.3 + AEAD 压缩隧道，极高隐蔽性</div>
+          </div>
+          <div class="proto-card" data-mode="tp">
+            <div class="proto-top"><span class="proto-name">TP 透明转发</span><span class="proto-check">✓</span></div>
+            <div class="proto-desc">纯字节流零解析，最低开销与通用转发</div>
+          </div>
+        </div>
+
+        <div class="group-box">
+          <div class="group-label">端口与币种参数</div>
+          <div class="row-3">
+            <div class="field" style="margin-bottom:0"><label>监听端口 *</label><input id="rPort" type="number" min="1" max="65535" placeholder="例如 5888" /></div>
+            <div class="field" style="margin-bottom:0"><label>代理币种</label>
+              <select id="rCurrency">
+                <option value="BTC">BTC (SHA256)</option>
+                <option value="LTC">LTC+DOGE (Scrypt)</option>
+                <option value="ETC">ETC (Etchash)</option>
+                <option value="PRL">PRL (PearlHash)</option>
+                <option value="QTC">QTC (Quantus / Poseidon2)</option>
+                <option value="KAS">KAS (kHeavyHash)</option>
+                <option value="BCH">BCH (SHA256)</option>
+                <option value="ZEC">ZEC (Equihash)</option>
+                <option value="DASH">DASH (X11)</option>
+                <option value="ALPH">ALPH (Blake3)</option>
+                <option value="TCP">通用 TCP 业务</option>
+              </select>
+            </div>
+            <div class="field" style="margin-bottom:0"><label>端口名称 *</label><input id="rName" placeholder="例如 BTC-主力线" /></div>
+          </div>
+        </div>
+
+        <div class="group-box">
+          <div class="group-label">
+            <span>主上游矿池（必填）</span>
+            <button type="button" class="btn-soft btn-sm" id="fillF2PoolPrimaryBtn">填入当前币种鱼池地址</button>
+          </div>
+          <div class="row">
+            <input id="rPrimary" placeholder="stratum+tcp://btc-asia.f2pool.com:1314" style="flex:1" />
+            <select id="rPrimaryTLS" style="width:110px"><option value="0">TCP</option><option value="1">TLS/SSL</option></select>
+            <button class="btn-sm" type="button" id="probePrimaryBtn">测速</button>
+          </div>
+        </div>
+
+        <div class="group-box" style="margin-bottom:0">
+          <div class="group-label"><span>备用上游矿池（可选，主线异常自动无缝切换）</span></div>
+          <div class="row">
+            <input id="rBackup" placeholder="留空则不启用备用线路" style="flex:1" />
+            <select id="rBackupTLS" style="width:110px"><option value="0">TCP</option><option value="1">TLS/SSL</option></select>
+            <button class="btn-sm" type="button" id="probeBackupBtn">测速</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: FEE SPLITTING -->
+      <div id="step-2" class="hidden">
+        <div class="group-label">
+          <span>选择分账调度模式（三种模式核心差异对比）</span>
+          <span class="badge b-blue nums">当前分账合计：<b id="modalCustomFeeSum">0.0000%</b></span>
+        </div>
+        <div class="proto-grid" id="feeModeGrid">
+          <div class="proto-card active" data-fmode="traditional">
+            <div class="proto-top">
+              <div class="row" style="gap:6px"><span class="proto-name">高效按需</span><span class="badge b-green">默认 · 最省资源</span></div>
+              <span class="proto-check">✓</span>
+            </div>
+            <div class="proto-desc">平时仅保持主矿池 1 条连接；到达分账时间窗口时才临时连分账池推任务，结束即释放连接。</div>
+            <div class="proto-desc" style="margin-top:6px;color:var(--text-2);font-weight:500">适用：95% 主流 ASIC / 显卡矿机，上千台大并发最省内存。</div>
+          </div>
+          <div class="proto-card" data-fmode="lossless">
+            <div class="proto-top">
+              <div class="row" style="gap:6px"><span class="proto-name">无损预热</span><span class="badge b-blue">零延迟 · 0 废片</span></div>
+              <span class="proto-check">✓</span>
+            </div>
+            <div class="proto-desc">后台提前与分账池建好常驻连接并缓存最新任务，切换瞬间 0 握手等待，在途份额自动按前缀精准归属。</div>
+            <div class="proto-desc" style="margin-top:6px;color:var(--text-2);font-weight:500">适用：追求极致 0% 切换拒绝率、跨不同矿池分账（连接开销翻倍）。</div>
+          </div>
+          <div class="proto-card" data-fmode="compatible">
+            <div class="proto-top">
+              <div class="row" style="gap:6px"><span class="proto-name">兼容整连</span><span class="badge b-warn">专治挑剔老机型</span></div>
+              <span class="proto-check">✓</span>
+            </div>
+            <div class="proto-desc">不在单条连接中途切任务，而是按权重将整条新连接分配给分账池（如 1% = 每 100 条连接抽 1 条全程挖分账）。</div>
+            <div class="proto-desc" style="margin-top:6px;color:var(--text-2);font-weight:500">适用：切任务易断连/高拒绝的特殊固件或冰河等挑剔机型（需多台矿机）。</div>
+          </div>
+        </div>
+
+        <div class="card-head" style="margin-bottom:10px">
+          <div>
+            <div style="font-weight:600;font-size:14px">自定义分账钱包列表</div>
+            <div class="stat-label">矿工名支持 <code>{client_wallet}</code> 自动映射为客户钱包名，便于在统一矿池核对明细</div>
+          </div>
+          <div class="row">
+            <button type="button" class="btn-primary btn-sm" id="applyF2PoolPresetBtn">一键填入鱼池矿池预设</button>
+            <button type="button" class="btn-soft btn-sm" id="addFeeWalletBtn">+ 添加钱包</button>
+          </div>
+        </div>
+
+        <div id="feeWalletCards"></div>
+      </div>
+
+      <!-- TAB 3: ADVANCED -->
+      <div id="step-3" class="hidden">
+        <div class="group-box">
+          <div class="group-label">性能与协议调优</div>
+          <div class="row-3">
+            <div class="field" style="margin-bottom:0"><label>最大并发连接</label><input id="rMaxConn" type="number" value="65535" /></div>
+            <div class="field" style="margin-bottom:0"><label>协议解析模式</label>
+              <select id="rProto">
+                <option value="auto">自动识别 (Stratum / TCP)</option>
+                <option value="stratum">Stratum 协议增强</option>
+                <option value="tcp">纯 TCP 透明流</option>
+              </select>
+            </div>
+            <div class="field" style="margin-bottom:0"><label>空闲断连超时 (秒，Stratum 建议 ≥900)</label><input id="rIdle" type="number" value="1800" /></div>
+          </div>
+          <div class="row-2" style="margin-top:12px">
+            <div class="field" style="margin-bottom:0">
+              <label>隧道帧压缩级别：<b id="rCompVal">6</b> (仅压缩隧道生效)</label>
+              <input id="rCompLevel" type="range" min="1" max="9" value="6" oninput="document.getElementById('rCompVal').textContent=this.value" />
+            </div>
+            <div class="field" style="margin-bottom:0"><label>上游僵死熔断阈值 (秒，0 禁用)</label><input id="rStall" type="number" value="30" /></div>
+          </div>
+        </div>
+
+        <div class="group-box">
+          <div class="group-label">钱包 / 矿工名在线热替换（无需修改矿机配置）</div>
+          <div class="switch-row" style="margin-bottom:10px">
+            <div class="switch-meta"><div class="switch-title">启用主矿池钱包热替换</div><div class="switch-sub">将命中条件的矿机登录钱包/矿工名透明替换为目标地址</div></div>
+            <label class="ios-switch"><input type="checkbox" id="rHrEnabled" /><span class="ios-slider"></span></label>
+          </div>
+          <div class="row-3">
+            <div class="field" style="margin-bottom:0"><label>匹配原钱包（留空匹配全部）</label><input id="rHrMatch" placeholder="留空则替换该端口全部矿机" /></div>
+            <div class="field" style="margin-bottom:0"><label>替换目标钱包 *</label><input id="rHrWallet" placeholder="新钱包地址或子账号" /></div>
+            <div class="field" style="margin-bottom:0"><label>替换矿工名（支持 {client_worker}）</label><input id="rHrWorker" placeholder="留空沿用原矿工名" /></div>
+          </div>
+        </div>
+
+        <div class="group-box">
+          <div class="group-label">访问控制 (IP / CIDR)</div>
+          <div class="row-2">
+            <div class="field" style="margin-bottom:0"><label>白名单（逗号分隔，留空放行全部）</label><input id="rAllowIPs" placeholder="例如 192.168.1.0/24" /></div>
+            <div class="field" style="margin-bottom:0"><label>黑名单（命中直接拒绝）</label><input id="rDenyIPs" placeholder="例如 1.2.3.4" /></div>
+          </div>
+        </div>
+
+        <div class="row-2">
+          <div class="switch-row">
+            <div class="switch-meta"><div class="switch-title">允许加密隧道客户端接入</div><div class="switch-sub">自动纳入一键接入码端口表</div></div>
+            <label class="ios-switch"><input type="checkbox" id="rExpose" checked /><span class="ios-slider"></span></label>
+          </div>
+          <div class="switch-row">
+            <div class="switch-meta"><div class="switch-title">保存后立即启用端口</div><div class="switch-sub">关闭则仅保存规则不启动监听</div></div>
+            <label class="ios-switch"><input type="checkbox" id="rEnabled" checked /><span class="ios-slider"></span></label>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="sheet-foot">
+      <span class="stat-label" id="sheetHint">支持实时热加载，无需重启整个服务</span>
+      <div class="row">
+        <button type="button" id="cancelRuleBtn">取消</button>
+        <button type="button" class="btn-primary" id="submitRuleBtn">保存端口</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- BATCH IMPORT RULES SHEET -->
+<div id="importRulesModal" class="modal-mask hidden">
+  <div class="sheet" style="max-width:600px">
+    <div class="sheet-head">
+      <div class="sheet-title-wrap">
+        <h3>批量导入转发规则</h3>
+        <p>支持粘贴 JSON 数组或 CSV 表格内容（首行表头: name,listen_port,currency,mode,primary_upstream,...）</p>
+      </div>
+      <button type="button" class="btn-icon" id="closeImportRulesBtn">✕</button>
+    </div>
+    <div class="sheet-body">
+      <div class="row-2" style="margin-bottom:12px">
+        <div class="field" style="margin-bottom:0"><label>导入格式</label>
+          <select id="impRuleFmt"><option value="json">JSON 格式</option><option value="csv">CSV 表格</option></select>
+        </div>
+        <div class="field" style="margin-bottom:0"><label>或从本地选择文件</label><input type="file" id="impRuleFile" accept=".json,.csv,.txt" style="padding:6px" /></div>
+      </div>
+      <div class="field"><label>规则内容</label><textarea id="impRuleText" rows="8" class="mono" placeholder='[{"name":"BTC主线","listen_port":5888,"currency":"BTC","mode":"attp_z","primary_upstream":"stratum+tcp://btc-asia.f2pool.com:1314","enabled":true}]'></textarea></div>
+      <div class="switch-row">
+        <div class="switch-meta"><div class="switch-title">覆盖现有全部规则</div><div class="switch-sub">关闭则按端口号智能合并（同端口更新，新端口追加）</div></div>
+        <label class="ios-switch"><input type="checkbox" id="impRuleReplace" /><span class="ios-slider"></span></label>
+      </div>
+    </div>
+    <div class="sheet-foot">
+      <span class="stat-label">导入前自动校验端口冲突与矿池格式</span>
+      <div class="row">
+        <button type="button" id="cancelImportRulesBtn">取消</button>
+        <button type="button" class="btn-primary" id="doImportRulesBtn">立即导入并热加载</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ABOUT & TRANSPARENT RATE NOTICE MODAL -->
+<div id="aboutModal" class="modal-mask hidden">
+  <div class="sheet" style="max-width:620px">
+    <div class="sheet-head">
+      <div class="sheet-title-wrap">
+        <h3>关于 AeroTunnel</h3>
+        <p>产品定位、透明软件服务费率与合规使用声明</p>
+      </div>
+      <button type="button" class="btn-icon" id="closeAboutBtn" aria-label="关闭">✕</button>
+    </div>
+    <div class="sheet-body">
+      <div class="group-box">
+        <div class="group-label"><span>透明的软件服务费率</span><span class="badge b-blue">公开透明</span></div>
+        <div class="row-2">
+          <div class="card" style="padding:14px 16px">
+            <div class="row" style="justify-content:space-between;margin-bottom:6px">
+              <b>矿池代理中转</b>
+              <span class="badge b-green nums" style="font-size:13px">2‰ (0.2%)</span>
+            </div>
+            <div class="stat-label" style="line-height:1.6">接入第三方矿池 Stratum 代理与加密隧道场景，按接入算力收取 <b>千分之 2（0.2%）</b> 的软件研发与维护服务费。</div>
+          </div>
+          <div class="card" style="padding:14px 16px">
+            <div class="row" style="justify-content:space-between;margin-bottom:6px">
+              <b>纯 TCP 透明转发</b>
+              <span class="badge b-gray nums" style="font-size:13px">0%</span>
+            </div>
+            <div class="stat-label" style="line-height:1.6">选择 TP 透明直转或通用 TCP 业务转发时，仅执行字节流转发，不解析协议、不收取任何软件服务费。</div>
+          </div>
+        </div>
+      </div>
+      <div class="group-box" style="margin-bottom:0">
+        <div class="group-label">使用与合规声明</div>
+        <div class="stat-label" style="line-height:1.75">
+          1. AeroTunnel 面向矿机、矿场与边缘节点提供加密传输、多路复用压缩与矿池容灾运维能力，并非通用翻墙或绕过地域访问限制的工具。<br/>
+          2. 请在部署与使用前确认符合所在国家或地区的法律法规及电力、网络合规要求。
+        </div>
+      </div>
+    </div>
+    <div class="sheet-foot" style="justify-content:flex-end">
+      <button type="button" class="btn-primary" id="okAboutBtn">我知道了</button>
+    </div>
+  </div>
+</div>
+
+<!-- ONE-LINE UPDATE MODAL -->
+<div id="updateModal" class="modal-mask hidden">
+  <div class="sheet" style="max-width:640px">
+    <div class="sheet-head">
+      <div class="sheet-title-wrap">
+        <h3>服务端一行更新</h3>
+        <p id="updSubtitle">检查更新并复制一行升级命令（自动校验 SHA-256、备份旧版、不改动 data/）</p>
+      </div>
+      <button type="button" class="btn-icon" id="closeUpdateBtn" aria-label="关闭">✕</button>
+    </div>
+    <div class="sheet-body">
+      <div class="row" style="justify-content:space-between;margin-bottom:14px">
+        <div class="row" style="gap:8px">
+          <span class="badge b-blue nums" id="updCurVer">当前 v-</span>
+          <span class="badge b-green nums" id="updLatestVer">最新 v-</span>
+        </div>
+        <a id="updNotesLink" class="btn-sm hidden" target="_blank" rel="noopener" style="text-decoration:none">查看发布说明</a>
+      </div>
+      <div class="group-box">
+        <div class="group-label"><span>方式一：程序内置一行更新（推荐）</span><button type="button" class="btn-sm" id="copyCliUpdBtn">复制命令</button></div>
+        <div class="token-box" id="updCliCmd">./aerotunnel-server -update</div>
+      </div>
+      <div class="group-box">
+        <div class="group-label"><span>方式二：远程一行更新脚本（兼容旧版本）</span><button type="button" class="btn-sm" id="copyRemoteUpdBtn">复制命令</button></div>
+        <div class="token-box" id="updRemoteCmd">暂未配置更新清单地址</div>
+      </div>
+      <div class="group-box" style="margin-bottom:0">
+        <div class="group-label"><span>一键回滚（恢复最近一次备份）</span><button type="button" class="btn-sm" id="copyRollbackCmdBtn">复制命令</button></div>
+        <div class="token-box" id="updRollbackCmd">./aerotunnel-server -rollback</div>
+        <div class="stat-label" style="margin-top:8px;line-height:1.6">提示：更新会自动备份当前程序为 <code>.bak-时间戳</code> 并自动重启 systemd 服务，绝不改动 <code>data/</code> 配置与密钥。如需镜像加速可追加 <code>-update-proxy https://镜像地址/</code>。</div>
+      </div>
+    </div>
+    <div class="sheet-foot" style="justify-content:flex-end">
+      <button type="button" class="btn-sm" id="recheckUpdBtn">重新检查</button>
+      <button type="button" class="btn-primary" id="okUpdateBtn">关闭</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+
+<script>
+const BASE = window.location.pathname.replace(/\/index\.html$/, '').replace(/\/+$/, '');
+const apiURL = p => (BASE ? BASE : '') + p;
+let authToken = localStorage.getItem('aero_token') || '';
+let cachedRules = [];
+let cachedPresets = [];
+let cachedHistory = [];
+let cachedHashrate = { history_rt: [], history_15m: [], history_24h: [] };
+let hashChartWindow = 'rt';
+let trafficChartOpen = false;
+let cachedOverviewToken = '';
+let ovCoinFilter = '';
+let cachedTunnelBind = '0.0.0.0';
+let activeTab = 'overview';
+// Port drill-down: sessions + per-rule stats are cached so expanding a port does not
+// trigger another round trip, and the expanded set survives the periodic re-render.
+let cachedSessions = [];
+let cachedRuleStats = {};
+const expandedRules = new Set();
+
+let editWallets = [];
+let editFeeMode = 'traditional'; // 'traditional' | 'lossless' | 'compatible'
+
+const PROTO_LABELS = {
+  tcp: ['TCP', 'b-gray'],
+  direct: ['TCP', 'b-gray'],
+  tls: ['TLS/SSL', 'b-green'],
+  tts: ['TTS 混合', 'b-blue'],
+  tp: ['TP 透明', 'b-gray'],
+  attp_z: ['ATTP-Z 压缩', 'b-cyan'],
+  tunnel_only: ['ATTP-Z 压缩', 'b-cyan'],
+  attp_tls: ['ATTP-TLS', 'b-cyan'],
+};
+
+const FEE_MODE_DESCS = {
+  traditional: '单连接按需动态切换，低资源占用',
+  lossless: '预热备用连接，零延迟切入分账窗口，近零损耗',
+  compatible: '按会话级精准权重整连路由，兼容所有老旧矿机',
+};
+
+/* Theme Engine (Light / Dark) */
+function applyTheme(theme) {
+  const t = theme === 'dark' ? 'dark' : 'light';
+  document.documentElement.setAttribute('data-theme', t);
+  localStorage.setItem('aero_theme', t);
+  document.querySelectorAll('[data-theme-set]').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.themeSet === t);
+  });
+  if (typeof renderActiveHashrateChart === 'function') renderActiveHashrateChart();
+  if (trafficChartOpen && cachedHistory.length) drawChart('trafficChart', cachedHistory);
+}
+document.querySelectorAll('[data-theme-set]').forEach(btn => {
+  btn.onclick = () => applyTheme(btn.dataset.themeSet);
+});
+applyTheme(localStorage.getItem('aero_theme') || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+
+function toast(msg, isErr) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = 'toast' + (isErr ? ' err' : '');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => el.classList.add('hidden'), 3000);
+}
+
+async function api(path, method='GET', body=null) {
+  const opts = { method, headers: {} };
+  if (authToken) opts.headers['Authorization'] = 'Bearer ' + authToken;
+  if (body !== null) {
+    opts.headers['Content-Type'] = 'application/json';
+    opts.body = JSON.stringify(body);
+  }
+  const res = await fetch(apiURL(path), opts);
+  if (res.status === 401) {
+    showLogin();
+    throw new Error('会话已过期');
+  }
+  return await res.json();
+}
+
+function fmtBytes(b) {
+  if (!b || b < 0) return '0 B';
+  const u = ['B','KB','MB','GB','TB'];
+  let i = 0; while (b >= 1024 && i < u.length - 1) { b /= 1024; i++; }
+  return b.toFixed(i === 0 ? 0 : 2) + ' ' + u[i];
+}
+function fmtHash(h) {
+  if (!h || h <= 0) return '0 H/s';
+  const u = ['H/s','KH/s','MH/s','GH/s','TH/s','PH/s','EH/s'];
+  let i = 0; while (h >= 1000 && i < u.length - 1) { h /= 1000; i++; }
+  return h.toFixed(i === 0 ? 0 : 2) + ' ' + u[i];
+}
+function fmtDur(s) {
+  const h = Math.floor(s/3600), m = Math.floor((s%3600)/60), sc = s%60;
+  return h > 0 ? `${h}h ${m}m` : (m > 0 ? `${m}m ${sc}s` : `${sc}s`);
+}
+// Backend sends Unix milliseconds (UTC epoch). Render in the viewer's own
+// timezone so operators in different regions always see their local clock.
+function fmtClock(ts, fallback, hm) {
+  const n = Number(ts || 0);
+  if (n > 0) {
+    try {
+      const d = new Date(n);
+      return hm ? d.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit', hour12:false})
+                : d.toLocaleTimeString([], {hour12:false});
+    } catch (e) {}
+  }
+  return fallback || '';
+}
+function fmtStamp(ts, fallback) {
+  const n = Number(ts || 0);
+  if (n > 0) {
+    try { return new Date(n).toLocaleString([], {hour12:false}); } catch (e) {}
+  }
+  return fallback || '';
+}
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function showLogin() {
+  document.getElementById('appView').classList.add('hidden');
+  document.getElementById('loginView').classList.remove('hidden');
+}
+function showApp() {
+  document.getElementById('loginView').classList.add('hidden');
+  document.getElementById('appView').classList.remove('hidden');
+  loadFeePresets();
+  refreshCurrent();
+  checkServerUpdate(false);
+}
+
+async function loadFeePresets() {
+  try {
+    const d = await api('/api/fee-presets');
+    if (d.ok && Array.isArray(d.presets)) cachedPresets = d.presets;
+  } catch {}
+}
+
+document.getElementById('loginForm').onsubmit = async (e) => {
+  e.preventDefault();
+  try {
+    const res = await fetch(apiURL('/api/login'), {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({
+        username: document.getElementById('loginUser').value.trim(),
+        password: document.getElementById('loginPass').value
+      })
+    }).then(r => r.json());
+    if (!res.ok) return toast(res.error || '登录失败', true);
+    authToken = res.token;
+    localStorage.setItem('aero_token', authToken);
+    toast('欢迎回来');
+    showApp();
+  } catch (err) { toast('请求异常: ' + err.message, true); }
+};
+
+document.getElementById('logoutBtn').onclick = async () => {
+  try { await api('/api/logout', 'POST', {}); } catch {}
+  localStorage.removeItem('aero_token'); authToken = ''; showLogin();
+};
+document.getElementById('aboutBtn').onclick = () => document.getElementById('aboutModal').classList.remove('hidden');
+document.getElementById('closeAboutBtn').onclick = () => document.getElementById('aboutModal').classList.add('hidden');
+document.getElementById('okAboutBtn').onclick = () => document.getElementById('aboutModal').classList.add('hidden');
+
+let serverUpdateInfo = null;
+function isSafeHttpLink(u) {
+  try {
+    const x = new URL(u, location.href);
+    return x.protocol === 'https:' || x.protocol === 'http:';
+  } catch { return false; }
+}
+async function copyPlainText(txt) {
+  if (!txt) return;
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(txt);
+      toast('已复制到剪贴板');
+      return;
+    }
+  } catch {}
+  const ta = document.createElement('textarea');
+  ta.value = txt;
+  ta.style.position = 'fixed';
+  ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.select();
+  try { document.execCommand('copy'); toast('已复制到剪贴板'); } catch { toast('复制失败，请手动选中复制', true); }
+  document.body.removeChild(ta);
+}
+function renderUpdateModal(d) {
+  const cur = (d && d.current_version) ? d.current_version : (document.getElementById('verTag').textContent || '').replace(/^v/, '');
+  document.getElementById('updCurVer').textContent = '当前 v' + (cur || '-');
+  const latestEl = document.getElementById('updLatestVer');
+  if (d && d.ok && d.latest_version) {
+    latestEl.textContent = (d.update_available ? '新版本 v' : '已是最新 v') + d.latest_version;
+    latestEl.className = 'badge nums ' + (d.update_available ? 'b-warn' : 'b-green');
+  } else {
+    latestEl.textContent = (d && d.error) ? d.error : '未获取到远程版本';
+    latestEl.className = 'badge b-gray';
+  }
+  const link = document.getElementById('updNotesLink');
+  if (d && d.notes_url && isSafeHttpLink(d.notes_url)) {
+    link.href = d.notes_url;
+    link.classList.remove('hidden');
+  } else {
+    link.classList.add('hidden');
+  }
+  document.getElementById('updCliCmd').textContent = (d && d.update_command) || './aerotunnel-server -update';
+  document.getElementById('updRemoteCmd').textContent = (d && d.remote_command) || '请先配置 update_manifest_url 后生成远程一行脚本命令';
+  document.getElementById('updRollbackCmd').textContent = './aerotunnel-server -rollback';
+}
+async function checkServerUpdate(force = false, openModal = false) {
+  try {
+    const d = await api('/api/update/check' + (force ? '?force=1' : ''));
+    serverUpdateInfo = d;
+    const btn = document.getElementById('updateBtn');
+    if (d.ok && d.update_available) {
+      btn.textContent = '发现新版本 v' + d.latest_version;
+      btn.classList.remove('hidden');
+      if (force) toast('发现新版本 v' + d.latest_version);
+    } else {
+      btn.classList.add('hidden');
+      if (force) {
+        if (!d.ok) toast(d.disabled ? '已禁用更新检查' : (d.error || '检查更新失败'), true);
+        else toast('当前已是最新版本 v' + d.current_version);
+      }
+    }
+    if (openModal) {
+      renderUpdateModal(d);
+      document.getElementById('updateModal').classList.remove('hidden');
+    }
+  } catch {
+    if (force) toast('检查更新失败', true);
+    if (openModal) {
+      renderUpdateModal(serverUpdateInfo);
+      document.getElementById('updateModal').classList.remove('hidden');
+    }
+  }
+}
+document.getElementById('checkUpdateBtn').onclick = () => checkServerUpdate(true, true);
+document.getElementById('updateBtn').onclick = () => {
+  renderUpdateModal(serverUpdateInfo);
+  document.getElementById('updateModal').classList.remove('hidden');
+};
+document.getElementById('recheckUpdBtn').onclick = () => checkServerUpdate(true, true);
+document.getElementById('closeUpdateBtn').onclick = () => document.getElementById('updateModal').classList.add('hidden');
+document.getElementById('okUpdateBtn').onclick = () => document.getElementById('updateModal').classList.add('hidden');
+document.getElementById('copyCliUpdBtn').onclick = () => copyPlainText(document.getElementById('updCliCmd').textContent.trim());
+document.getElementById('copyRemoteUpdBtn').onclick = () => copyPlainText(document.getElementById('updRemoteCmd').textContent.trim());
+document.getElementById('copyRollbackCmdBtn').onclick = () => copyPlainText(document.getElementById('updRollbackCmd').textContent.trim());
+
+document.querySelectorAll('#mainNav button').forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll('#mainNav button').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    activeTab = btn.dataset.tab;
+    document.querySelectorAll('main section').forEach(s => s.classList.add('hidden'));
+    document.getElementById('tab-' + activeTab).classList.remove('hidden');
+    refreshCurrent();
+  };
+});
+
+async function loadOverview() {
+  const d = await api('/api/overview');
+  if (!d.ok) return;
+  document.getElementById('verTag').textContent = 'v' + d.version;
+  const m = d.metrics;
+  const sys = d.system || {};
+  const sh = d.shares || {};
+  const hr = d.hashrate || {};
+  cachedRules = d.rules || [];
+  cachedOverviewToken = d.node_token || '';
+  const rStats = d.rule_stats || {};
+
+  // Primary KPIs: Hashrate (Realtime / 15m / 24h) & Average DevFee
+  const rtHash = Number(sh.total_hashrate_hs ?? hr.realtime_hs ?? 0);
+  const h15m = Number(sh.hashrate_15m_hs ?? hr.avg_15m_hs ?? rtHash);
+  const h24h = Number(sh.hashrate_24h_hs ?? hr.avg_24h_hs ?? rtHash);
+  document.getElementById('ovHashrate').textContent = fmtHash(rtHash);
+  document.getElementById('ovHashrate15m').textContent = fmtHash(h15m);
+  document.getElementById('ovHashrate24h').textContent = fmtHash(h24h);
+
+  document.getElementById('ovActive').textContent = m.active_conns;
+  document.getElementById('ovTunnelConns').textContent = m.tunnel_conns;
+  document.getElementById('ovTotalConns').textContent = m.total_conns;
+  document.getElementById('ovAvgLat').textContent = (sh.avg_latency_ms > 0 ? Number(sh.avg_latency_ms).toFixed(1) : '0') + ' ms';
+
+  const acc = Number(sh.accepted || 0);
+  const rej = Number(sh.rejected || 0);
+  document.getElementById('ovSharesAcc').textContent = acc;
+  document.getElementById('ovSharesRej').textContent = rej;
+  const rr = sh.reject_reasons || {};
+  const rrParts = Object.keys(rr).filter(k => rr[k] > 0).sort((a, b) => rr[b] - rr[a]).map(k => k + ' ' + rr[k]);
+  const rrEl = document.getElementById('ovRejectDetail');
+  if (rrParts.length) {
+    rrEl.style.display = '';
+    rrEl.textContent = '拒绝原因：' + rrParts.join(' · ');
+    document.getElementById('ovSharesRej').title = rrParts.join(' · ');
+  } else {
+    rrEl.style.display = 'none';
+    document.getElementById('ovSharesRej').title = '';
+  }
+  document.getElementById('ovAcceptRate').textContent = (acc + rej) > 0 ? ((acc * 100 / (acc + rej)).toFixed(1) + '%') : '-';
+  document.getElementById('ovUptime').textContent = fmtDur(m.uptime_sec);
+  document.getElementById('ovRuleCountInline').textContent = `${sys.rules_enabled||0} / ${sys.rules_total||0}`;
+
+  const avgFeePct = Number(sh.avg_fee_percent || 0);
+  const cfgFeePct = Number(sh.configured_avg_fee_percent || 0);
+  const avgFeeHash = Number(sh.avg_fee_hashrate_hs || 0);
+  const feeBadge = document.getElementById('ovFeeSourceBadge');
+  if (sh.fee_source === 'actual') {
+    feeBadge.className = 'badge b-green nums';
+    feeBadge.textContent = avgFeePct.toFixed(2) + '% 实测';
+  } else {
+    feeBadge.className = 'badge b-warn nums';
+    feeBadge.textContent = avgFeePct.toFixed(2) + '% 配置';
+  }
+  document.getElementById('ovAvgFeePct').textContent = avgFeePct.toFixed(2) + '%';
+  document.getElementById('ovAvgFeeHash').textContent = fmtHash(avgFeeHash);
+  document.getElementById('ovFeeBaseHint').textContent = sh.fee_hashrate_base || '-';
+  document.getElementById('ovFeeHash24h').textContent = fmtHash(Number(sh.avg_fee_hashrate_24h_hs || 0));
+  const feeColl = Number(sh.fee_window_collisions || 0);
+  const feeCollEl = document.getElementById('ovFeeCollision');
+  if (feeColl > 0) {
+    feeCollEl.style.display = '';
+    feeCollEl.textContent = '同秒开窗 ' + feeColl + ' 次';
+  } else {
+    feeCollEl.style.display = 'none';
+  }
+  document.getElementById('ovSharesFee').textContent = sh.fee_total || 0;
+  document.getElementById('ovCfgFeePct').textContent = cfgFeePct.toFixed(2) + '%';
+
+  // Secondary KPIs: Network Traffic & Server Resources
+  document.getElementById('ovRate').textContent = fmtBytes(m.up_bps + m.down_bps) + '/s';
+  document.getElementById('ovUpRate').textContent = fmtBytes(m.up_bps) + '/s';
+  document.getElementById('ovDownRate').textContent = fmtBytes(m.down_bps) + '/s';
+  document.getElementById('ovTraffic').textContent = fmtBytes(m.bytes_up + m.bytes_down);
+
+  const tsBadge = document.getElementById('ovTunnelState');
+  tsBadge.className = 'badge ' + (d.tunnel.running ? 'b-green' : 'b-red');
+  tsBadge.textContent = d.tunnel.running ? '● 隧道运行中' : '隧道未启动';
+
+  const cpu = Number(sys.host_cpu_percent || 0);
+  const memPct = Number(sys.host_mem_percent || 0);
+  document.getElementById('ovCpuPct').textContent = cpu.toFixed(1) + '%';
+  document.getElementById('ovCpuBar').style.width = Math.min(100, Math.max(2, cpu)) + '%';
+  document.getElementById('ovMemPct').textContent = memPct > 0 ? (memPct.toFixed(1) + '%') : (Number(sys.mem_alloc_mb||0).toFixed(1) + ' MB');
+  document.getElementById('ovMemBar').style.width = Math.min(100, Math.max(2, memPct || 5)) + '%';
+  document.getElementById('ovTunnelMeta').innerHTML =
+    `<span>隧道总端口 <b class="mono">${sys.tunnel_port}</b> (${esc((sys.tunnel_mode||'tcp').toUpperCase())})</span><span class="mono">${sys.goroutines} 协程 · 进程 ${Number(sys.mem_alloc_mb||0).toFixed(1)} MB</span>`;
+  document.getElementById('ovSysInfo').textContent = `${sys.os}/${sys.arch}`;
+  document.getElementById('ovRuleSummary').textContent = `${sys.rules_enabled||0} / ${sys.rules_total||0} 启用`;
+  document.getElementById('ovHsSummary').textContent = `握手 ${d.tunnel.handshakes_ok||0} 成功 · 拦截 ${d.tunnel.handshakes_fail||0}`;
+
+  cachedHistory = m.history || [];
+  cachedHashrate = {
+    history_rt: hr.history_rt || cachedHistory.map(x => ({ time: x.time, ts: x.ts, hashrate_hs: x.hashrate_hs || 0 })),
+    history_15m: hr.history_15m || [],
+    history_24h: hr.history_24h || []
+  };
+  renderActiveHashrateChart();
+  if (trafficChartOpen) drawChart('trafficChart', cachedHistory);
+
+  // Coin distribution summary (with per-coin realtime hashrate)
+  const byCoin = {};
+  cachedRules.forEach(r => {
+    const c = r.currency || 'TCP';
+    if (!byCoin[c]) byCoin[c] = { count: 0, active: 0, hashrate: 0 };
+    byCoin[c].count++;
+    byCoin[c].active += (rStats[r.id] && rStats[r.id].active_conns) || 0;
+    byCoin[c].hashrate += (rStats[r.id] && rStats[r.id].hashrate_hs) || 0;
+  });
+  const coinEntries = Object.entries(byCoin);
+  const coinWrap = document.getElementById('ovCoinList');
+  if (!coinEntries.length) {
+    coinWrap.innerHTML = '<div class="stat-label" style="text-align:center;padding:18px 0">暂无代理币种，点击下方「+ 新建端口」创建</div>';
+  } else {
+    coinWrap.innerHTML = coinEntries.map(([c, info]) => `
+      <div class="coin-pill ${ovCoinFilter===c?'active':''}" onclick="setOvCoinFilter('${esc(c)}')">
+        <div class="row" style="gap:8px"><span class="badge b-warn">${esc(c)}</span><span style="font-size:13px;font-weight:500">${info.count} 端口 · <b style="color:var(--green-text)">${info.active}</b> 在线</span></div>
+        <span class="mono" style="font-weight:600;color:var(--blue)">${fmtHash(info.hashrate)}</span>
+      </div>
+    `).join('');
+  }
+
+  // Overview active rules table
+  const filtered = ovCoinFilter ? cachedRules.filter(r => (r.currency || 'TCP') === ovCoinFilter) : cachedRules;
+  document.getElementById('ovCoinFilterTag').textContent = ovCoinFilter ? ('筛选: ' + ovCoinFilter) : '全部币种';
+  document.getElementById('ovClearFilterBtn').style.display = ovCoinFilter ? '' : 'none';
+  const otb = document.getElementById('ovRulesTbody');
+  if (!filtered.length) {
+    otb.innerHTML = '<tr><td colspan="10" style="text-align:center;color:var(--muted);padding:26px">暂无转发端口，点击右上角「+ 新建端口」快速添加</td></tr>';
+  } else {
+    otb.innerHTML = filtered.map(r => {
+      const st = rStats[r.id] || {};
+      const statusBadge = !r.enabled ? '<span class="badge b-gray">停用</span>'
+        : (st.running ? '<span class="badge b-green">● 运行中</span>' : `<span class="badge b-red" title="${esc(st.error||'')}">异常</span>`);
+      const pl = PROTO_LABELS[r.mode] || ['TCP', 'b-gray'];
+      const cfgFee = (r.fee_wallets || []).reduce((acc, w) => acc + (Number(w.percent) || 0), 0);
+      const hasFeeSample = (st.custom_fee_shares || 0) > 0 || (cfgFee === 0 && (st.main_shares_sub || 0) > 0);
+      const ruleFeePct = hasFeeSample ? Number(st.avg_fee_percent || 0) : (r.mode === 'tp' ? 0 : cfgFee);
+      const feeCell = r.mode === 'tp'
+        ? '<span class="stat-label">透明直转</span>'
+        : `<div class="mono"><b>${ruleFeePct.toFixed(2)}%</b> · ${st.custom_fee_shares||0}份</div><div class="stat-label">${hasFeeSample ? '实测' : (cfgFee > 0 ? '配置' : '未开启')}</div>`;
+      return `<tr>
+        <td>${statusBadge}</td>
+        <td class="nums" style="white-space:nowrap;font-weight:600">${r.listen_port}<span style="color:var(--muted);margin:0 6px">/</span>${esc(r.name)}</td>
+        <td><span class="badge b-warn">${esc(r.currency||'BTC')}</span></td>
+        <td><span class="badge ${pl[1]}">${pl[0]}</span></td>
+        <td class="mono">${esc(r.primary_upstream)}</td>
+        <td class="nums"><b>${st.active_conns||0}</b> · <span class="mono" style="font-weight:600;color:var(--blue)">${fmtHash(st.hashrate_hs||0)}</span></td>
+        <td class="mono"><div>15m: ${fmtHash(st.hashrate_15m_hs||0)}</div><div style="color:var(--muted)">24h: ${fmtHash(st.hashrate_24h_hs||0)}</div></td>
+        <td>${feeCell}</td>
+        <td class="mono" style="color:var(--muted)"><div>${st.avg_latency_ms>0?Number(st.avg_latency_ms).toFixed(1)+'ms':'-'}</div><div style="font-size:11px">↑${fmtBytes(st.bytes_up||0)} ↓${fmtBytes(st.bytes_down||0)}</div></td>
+        <td><div class="row" style="gap:6px">
+          <button class="btn-sm" onclick="editRule('${esc(r.id)}')">编辑</button>
+          <button class="btn-sm" onclick="toggleRule('${esc(r.id)}',${!r.enabled})">${r.enabled?'停用':'启用'}</button>
+        </div></td>
+      </tr>`;
+    }).join('');
+  }
+}
+
+window.setOvCoinFilter = c => {
+  ovCoinFilter = (ovCoinFilter === c) ? '' : c;
+  loadOverview();
+};
+document.getElementById('ovClearFilterBtn').onclick = () => { ovCoinFilter = ''; loadOverview(); };
+document.getElementById('ovAddRuleBtn').onclick = () => openRuleModal(null);
+document.getElementById('ovCopyTokenBtn').onclick = async () => {
+  if (!cachedOverviewToken) return toast('请先启用加密隧道服务', true);
+  try { await navigator.clipboard.writeText(cachedOverviewToken); toast('客户端一键接入码已复制'); }
+  catch { toast('复制失败，请前往「加密隧道」页手动复制', true); }
+};
+document.querySelectorAll('#hashWindowToggle button').forEach(btn => {
+  btn.onclick = () => {
+    hashChartWindow = btn.dataset.hwin || 'rt';
+    document.querySelectorAll('#hashWindowToggle button').forEach(b => b.classList.toggle('active', b === btn));
+    renderActiveHashrateChart();
+  };
+});
+document.getElementById('toggleTrafficChartBtn').onclick = () => {
+  trafficChartOpen = !trafficChartOpen;
+  document.getElementById('trafficChartWrap').classList.toggle('hidden', !trafficChartOpen);
+  document.getElementById('toggleTrafficChartBtn').textContent = trafficChartOpen ? '收起带宽图' : '展开带宽图';
+  if (trafficChartOpen) drawChart('trafficChart', cachedHistory);
+};
+
+function renderActiveHashrateChart() {
+  const key = hashChartWindow === '15m' ? 'history_15m' : (hashChartWindow === '24h' ? 'history_24h' : 'history_rt');
+  drawHashrateChart('hashrateChart', cachedHashrate[key] || [], hashChartWindow !== 'rt');
+}
+
+function drawHashrateChart(canvasId, series, hm) {
+  const cv = document.getElementById(canvasId);
+  if (!cv) return;
+  const rect = cv.getBoundingClientRect();
+  const w = Math.max(300, Math.round(rect.width || 900));
+  const h = Math.max(150, Math.round(rect.height || 200));
+  const dpr = Math.min(window.devicePixelRatio || 1, 3);
+  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
+    cv.width = Math.round(w * dpr);
+    cv.height = Math.round(h * dpr);
+  }
+  const cs = getComputedStyle(document.documentElement);
+  const gridCol = cs.getPropertyValue('--chart-grid').trim() || 'rgba(0,0,0,.06)';
+  const tickCol = cs.getPropertyValue('--chart-tick').trim() || '#86868b';
+  const blueCol = cs.getPropertyValue('--blue').trim() || '#0071e3';
+
+  const ctx = cv.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+
+  const vals = (series || []).map(x => Number(x.hashrate_hs || 0));
+  const peak = vals.length ? Math.max(...vals) : 0;
+  const avg = vals.length ? (vals.reduce((a, b) => a + b, 0) / vals.length) : 0;
+  const maxV = Math.max(1, peak * 1.15);
+
+  const peakEl = document.getElementById('ovHashPeakTag');
+  if (peakEl) peakEl.textContent = '峰值 ' + fmtHash(peak);
+  const avgEl = document.getElementById('ovHashAvgTag');
+  if (avgEl) avgEl.textContent = '均值 ' + fmtHash(avg);
+
+  const padBottom = 22;
+  const padTop = 16;
+  const plotH = Math.max(40, h - padBottom - padTop);
+
+  ctx.strokeStyle = gridCol;
+  ctx.lineWidth = 1;
+  ctx.fillStyle = tickCol;
+  ctx.font = '11px -apple-system,BlinkMacSystemFont,"SF Mono",monospace';
+  for (let i = 0; i <= 3; i++) {
+    const y = Math.round(padTop + (plotH / 3) * i) + 0.5;
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+    const labelVal = peak > 0 ? maxV * (1 - i / 3) : 0;
+    if (i < 3) ctx.fillText(fmtHash(labelVal), 4, y - 4);
+  }
+  if (!series || !series.length) {
+    ctx.fillStyle = tickCol;
+    ctx.textAlign = 'center';
+    ctx.fillText('等待算力采样数据...', w / 2, padTop + plotH / 2);
+    ctx.textAlign = 'left';
+    return;
+  }
+
+  const grad = ctx.createLinearGradient(0, padTop, 0, padTop + plotH);
+  grad.addColorStop(0, 'rgba(10,132,255,0.28)');
+  grad.addColorStop(1, 'rgba(10,132,255,0.0)');
+
+  ctx.beginPath();
+  series.forEach((pt, idx) => {
+    const x = series.length === 1 ? w : (idx / (series.length - 1)) * w;
+    const v = Number(pt.hashrate_hs || 0);
+    const y = padTop + plotH - (v / maxV) * plotH;
+    if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  });
+  ctx.strokeStyle = blueCol;
+  ctx.lineWidth = 2.4;
+  ctx.lineJoin = 'round';
+  ctx.stroke();
+
+  ctx.lineTo(w, padTop + plotH);
+  ctx.lineTo(0, padTop + plotH);
+  ctx.closePath();
+  ctx.fillStyle = grad;
+  ctx.fill();
+
+  // X-axis time ticks (start / mid / end)
+  ctx.fillStyle = tickCol;
+  ctx.font = '10.5px -apple-system,BlinkMacSystemFont,"SF Mono",monospace';
+  const firstPt = series[0];
+  const midPt = series[Math.floor(series.length / 2)];
+  const lastPt = series[series.length - 1];
+  const firstT = fmtClock(firstPt.ts, firstPt.time, hm);
+  const midT = fmtClock(midPt.ts, midPt.time, hm);
+  const lastT = fmtClock(lastPt.ts, lastPt.time, hm);
+  if (firstT) { ctx.textAlign = 'left'; ctx.fillText(firstT, 2, h - 5); }
+  if (midT && series.length > 2) { ctx.textAlign = 'center'; ctx.fillText(midT, w / 2, h - 5); }
+  if (lastT && series.length > 1) { ctx.textAlign = 'right'; ctx.fillText(lastT, w - 2, h - 5); }
+  ctx.textAlign = 'left';
+}
+
+function drawChart(canvasId, hist) {
+  const cv = document.getElementById(canvasId);
+  if (!cv) return;
+  const rect = cv.getBoundingClientRect();
+  const w = Math.max(300, Math.round(rect.width || 900));
+  const h = Math.max(150, Math.round(rect.height || 200));
+  const dpr = Math.min(window.devicePixelRatio || 1, 3);
+  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
+    cv.width = Math.round(w * dpr);
+    cv.height = Math.round(h * dpr);
+  }
+  const cs = getComputedStyle(document.documentElement);
+  const gridCol = cs.getPropertyValue('--chart-grid').trim() || 'rgba(0,0,0,.06)';
+  const tickCol = cs.getPropertyValue('--chart-tick').trim() || '#86868b';
+  const blueCol = cs.getPropertyValue('--blue').trim() || '#0071e3';
+  const greenCol = cs.getPropertyValue('--green').trim() || '#28cd41';
+
+  const ctx = cv.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+
+  const maxV = hist.length ? Math.max(1024, ...hist.map(x => Math.max(x.up_bps, x.down_bps))) : 1024;
+  const peakEl = document.getElementById('ovPeakTag');
+  if (peakEl) peakEl.textContent = '峰值 ' + fmtBytes(maxV) + '/s';
+
+  ctx.strokeStyle = gridCol;
+  ctx.lineWidth = 1;
+  ctx.fillStyle = tickCol;
+  ctx.font = '11px -apple-system,BlinkMacSystemFont,"SF Mono",monospace';
+  for (let i = 1; i <= 3; i++) {
+    const y = Math.round((h / 4) * i) + 0.5;
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+    ctx.fillText(fmtBytes(maxV * (1 - i / 4)) + '/s', 4, y - 5);
+  }
+  if (!hist.length) return;
+  const drawSeries = (key, stroke, topAlpha) => {
+    const grad = ctx.createLinearGradient(0, 0, 0, h);
+    grad.addColorStop(0, topAlpha);
+    grad.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.beginPath();
+    hist.forEach((pt, idx) => {
+      const x = hist.length === 1 ? w : (idx / (hist.length - 1)) * w;
+      const y = h - 10 - (pt[key] / maxV) * (h - 26);
+      if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    });
+    ctx.strokeStyle = stroke; ctx.lineWidth = 2.2; ctx.lineJoin = 'round'; ctx.stroke();
+    ctx.lineTo(w, h); ctx.lineTo(0, h); ctx.closePath();
+    ctx.fillStyle = grad; ctx.fill();
+  };
+  drawSeries('down_bps', blueCol, 'rgba(10,132,255,0.20)');
+  drawSeries('up_bps', greenCol, 'rgba(48,209,88,0.20)');
+}
+
+async function loadRules() {
+  // Sessions come along so expanding a port can list its miners without another round trip.
+  const [d, s] = await Promise.all([api('/api/rules'), api('/api/sessions')]);
+  if (!d.ok) return;
+  cachedRules = d.rules || [];
+  cachedRuleStats = d.stats || {};
+  cachedSessions = (s && s.ok && s.sessions) ? s.sessions : [];
+  renderRulesTable();
+}
+
+let portMinerWorkerSort = ''; // '' = default hashrate desc, 'asc' = worker asc, 'desc' = worker desc
+
+// Miners currently attached to one rule, sorted by worker name (when selected) or busiest first.
+function ruleMiners(ruleID) {
+  const list = cachedSessions.filter(s => s.rule_id === ruleID);
+  if (portMinerWorkerSort === 'asc' || portMinerWorkerSort === 'desc') {
+    const dir = portMinerWorkerSort;
+    return list.sort((a, b) => {
+      const wa = String(a.worker || '').trim(), wb = String(b.worker || '').trim();
+      const ea = !wa || wa === '-', eb = !wb || wb === '-';
+      if (ea && eb) return (b.hashrate_hs || 0) - (a.hashrate_hs || 0);
+      if (ea) return 1;
+      if (eb) return -1;
+      const c = wa.localeCompare(wb, undefined, {numeric: true, sensitivity: 'base'});
+      if (c !== 0) return dir === 'desc' ? -c : c;
+      return (b.hashrate_hs || 0) - (a.hashrate_hs || 0);
+    });
+  }
+  return list.sort((a, b) => (b.hashrate_hs || 0) - (a.hashrate_hs || 0));
+}
+
+window.togglePortMinerWorkerSort = (ev) => {
+  if (ev) ev.stopPropagation();
+  portMinerWorkerSort = portMinerWorkerSort === '' ? 'asc' : (portMinerWorkerSort === 'asc' ? 'desc' : '');
+  renderRulesTable();
+};
+
+function sourceBadge(t) {
+  const v = String(t || '');
+  if (v === 'tunnel') return '<span class="badge b-cyan">加密隧道</span>';
+  if (v.includes('tls')) return `<span class="badge b-green">${esc(v)}</span>`;
+  return `<span class="badge b-gray">${esc(v || '-')}</span>`;
+}
+
+function renderPortMiners(r) {
+  const miners = ruleMiners(r.id);
+  if (!miners.length) {
+    return `<tr class="port-miners"><td colspan="8"><div class="port-miners-inner">
+      <div class="port-empty">端口 ${r.listen_port} 当前没有矿机连接</div>
+    </div></td></tr>`;
+  }
+  const rows = miners.map(s => {
+    const upTag = s.using_backup ? ' <span class="badge b-warn">备用</span>' : '';
+    const rr = s.reject_reasons || {};
+    const rrTip = Object.keys(rr).filter(k => rr[k] > 0).map(k => k + ':' + rr[k]).join(' · ');
+    return `<tr>
+      <td class="mono"><b>${esc(s.worker || '-')}</b></td>
+      <td class="mono">${esc(s.client_addr || '-')}</td>
+      <td>${sourceBadge(s.source_type)}${upTag}</td>
+      <td class="mono">${fmtDur(s.duration_sec || 0)}</td>
+      <td class="mono"><b>${fmtHash(s.hashrate_hs || 0)}</b><div class="port-hint">${s.avg_latency_ms > 0 ? Number(s.avg_latency_ms).toFixed(1) + ' ms' : '-'}</div></td>
+      <td class="mono" title="${esc(rrTip)}">${s.shares_submitted || 0}/${s.shares_accepted || 0}/${s.shares_rejected || 0}</td>
+      <td class="mono">${s.fee_shares_submitted || 0}/${s.fee_shares_accepted || 0}</td>
+      <td class="mono">↑${fmtBytes(s.bytes_up)} ↓${fmtBytes(s.bytes_down)}</td>
+    </tr>`;
+  }).join('');
+  const wkArrow = portMinerWorkerSort === 'asc' ? ' ▲' : (portMinerWorkerSort === 'desc' ? ' ▼' : ' ⇅');
+  return `<tr class="port-miners"><td colspan="8"><div class="port-miners-inner">
+    <table>
+      <thead><tr>
+        <th class="th-sort${portMinerWorkerSort ? ' active' : ''}" onclick="togglePortMinerWorkerSort(event)" title="点击按矿工名排序（升序 / 降序 / 默认算力序）">矿工名${wkArrow}</th><th>客户端 IP</th><th>接入方式</th><th>在线时长</th>
+        <th>算力 / 延迟</th><th>主份额 提/受/拒</th><th>分账 提/受</th><th>流量</th>
+      </tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+  </div></td></tr>`;
+}
+
+function renderRulesTable() {
+  const tb = document.getElementById('rulesTbody');
+  if (!cachedRules.length) {
+    tb.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--muted);padding:34px">暂无转发端口，点击右上角「+ 新建端口」开始配置</td></tr>';
+    return;
+  }
+  tb.innerHTML = cachedRules.map(r => {
+    const st = cachedRuleStats[r.id] || {};
+    const statusBadge = !r.enabled ? '<span class="badge b-gray">已停用</span>'
+      : (st.running ? '<span class="badge b-green">● 运行中</span>' : `<span class="badge b-red" title="${esc(st.error||'')}">异常</span>`);
+    const pl = PROTO_LABELS[r.mode] || ['TCP', 'b-gray'];
+    const tunTag = (r.expose_in_tunnel && r.mode !== 'attp_z' && r.mode !== 'attp_tls' && r.mode !== 'tunnel_only')
+      ? ' <span class="badge b-cyan">+隧道</span>' : '';
+    const customFee = (r.fee_wallets || []).reduce((acc, w) => acc + (Number(w.percent) || 0), 0);
+    const modeLabel = r.fee_connect_mode === 'compatible' ? '兼容' : (r.fee_efficient_type === 'lossless' ? '无损' : '高效');
+    const feeHtml = r.mode === 'tp' ? '<span class="badge b-gray">透明直转</span>'
+      : (customFee > 0 ? `<div class="mono"><b>${customFee.toFixed(2)}%</b> · ${(r.fee_wallets||[]).length}钱包</div><div class="stat-label">${modeLabel}模式</div>` : '<span class="stat-label">未开启</span>');
+    const miners = ruleMiners(r.id);
+    const open = expandedRules.has(r.id);
+    const countHint = miners.length
+      ? `<span class="port-hint" style="margin-left:6px">${miners.length} 台在线</span>`
+      : '<span class="port-hint" style="margin-left:6px">无矿机</span>';
+    const row = `<tr class="port-row${open ? ' open' : ''}" title="点击查看使用该端口的矿机" onclick="togglePortMiners('${esc(r.id)}', event)">
+      <td>${statusBadge}</td>
+      <td class="nums" style="white-space:nowrap"><span class="port-caret">${open ? '▾' : '▸'}</span><b>${esc(r.name)}</b><span style="color:var(--muted);margin:0 6px">/</span><span class="mono" style="color:var(--muted)">${r.listen_port}</span> <span class="badge b-warn" style="margin-left:4px">${esc(r.currency||'BTC')}</span>${countHint}</td>
+      <td><span class="badge ${pl[1]}">${pl[0]}</span>${tunTag}</td>
+      <td class="mono"><div>主: ${esc(r.primary_upstream)}</div>${r.backup_upstream ? `<div style="color:var(--muted)">备: ${esc(r.backup_upstream)}</div>` : ''}</td>
+      <td>${feeHtml}</td>
+      <td class="nums"><b>${st.active_conns||0}</b> / ${st.total_conns||0}</td>
+      <td class="mono">↑ ${fmtBytes(st.bytes_up||0)} ↓ ${fmtBytes(st.bytes_down||0)}<div class="stat-label">分账份额: ${st.custom_fee_shares||0}</div></td>
+      <td>
+        <div class="row" style="gap:6px">
+          <button class="btn-sm" onclick="editRule('${esc(r.id)}')">编辑</button>
+          <button class="btn-sm" onclick="toggleRule('${esc(r.id)}',${!r.enabled})">${r.enabled?'停用':'启用'}</button>
+          <button class="btn-sm btn-danger" onclick="delRule('${esc(r.id)}')">删除</button>
+        </div>
+      </td>
+    </tr>`;
+    return row + (open ? renderPortMiners(r) : '');
+  }).join('');
+}
+
+window.togglePortMiners = (ruleID, ev) => {
+  // Row clicks toggle; clicks on the action buttons must not.
+  if (ev && ev.target && ev.target.closest && ev.target.closest('button,a')) return;
+  if (expandedRules.has(ruleID)) expandedRules.delete(ruleID); else expandedRules.add(ruleID);
+  renderRulesTable();
+};
+
+/* Apple Sheet Modal Interactions */
+function switchSheetTab(step) {
+  document.querySelectorAll('#sheetTabs button').forEach(b => b.classList.toggle('active', b.dataset.step === String(step)));
+  [1,2,3].forEach(i => document.getElementById('step-' + i).classList.toggle('hidden', i !== Number(step)));
+}
+document.querySelectorAll('#sheetTabs button').forEach(b => b.onclick = () => switchSheetTab(b.dataset.step));
+
+function selectProtoCard(mode) {
+  document.getElementById('rMode').value = mode;
+  document.querySelectorAll('#protoGrid .proto-card').forEach(c => c.classList.toggle('active', c.dataset.mode === mode));
+  if (mode === 'attp_z' || mode === 'attp_tls') {
+    document.getElementById('rExpose').checked = true;
+  }
+}
+document.querySelectorAll('#protoGrid .proto-card').forEach(c => c.onclick = () => selectProtoCard(c.dataset.mode));
+
+function setFeeMode(mode) {
+  editFeeMode = mode;
+  document.querySelectorAll('#feeModeGrid .proto-card').forEach(c => c.classList.toggle('active', c.dataset.fmode === mode));
+}
+document.querySelectorAll('#feeModeGrid .proto-card').forEach(c => c.onclick = () => setFeeMode(c.dataset.fmode));
+
+function updateFeeSummary() {
+  const sum = editWallets.reduce((s, w) => s + (parseFloat(w.percent) || 0), 0);
+  document.getElementById('modalCustomFeeSum').textContent = sum.toFixed(4) + '%';
+}
+
+function renderFeeWallets() {
+  updateFeeSummary();
+  const wrap = document.getElementById('feeWalletCards');
+  if (!editWallets.length) {
+    wrap.innerHTML = '<div class="group-box" style="text-align:center;color:var(--muted);padding:26px">尚未配置分账钱包，可点击上方「一键填入鱼池矿池预设」或「+ 添加钱包」</div>';
+    return;
+  }
+  wrap.innerHTML = editWallets.map((w, idx) => `
+    <div class="fee-wallet-card">
+      <div class="fee-wallet-head">
+        <div class="row" style="gap:8px">
+          <span class="badge b-blue">#${idx+1}</span>
+          <b>分账钱包</b>
+        </div>
+        <div class="row" style="gap:8px;flex-wrap:nowrap">
+          <div class="row" style="gap:5px;flex-wrap:nowrap">
+            <input type="number" step="0.0001" min="0" max="90" style="width:105px" value="${w.percent ?? 0}" oninput="updateWalletField(${idx},'percent',parseFloat(this.value)||0)" />
+            <span class="stat-label" style="white-space:nowrap">%</span>
+          </div>
+          <button type="button" class="btn-sm btn-danger" style="white-space:nowrap" onclick="removeFeeWallet(${idx})">移除</button>
+        </div>
+      </div>
+      <div class="row-2" style="margin-bottom:10px">
+        <div class="field" style="margin-bottom:0"><label>钱包地址 / 矿池子账号 *</label><input value="${esc(w.wallet||'')}" placeholder="请输入分账钱包地址或子账号" oninput="updateWalletField(${idx},'wallet',this.value)" /></div>
+        <div class="field" style="margin-bottom:0"><label>矿工名（默认 {client_wallet} = 每端口合并为 客户子账户）</label>
+          <div class="row" style="gap:6px;flex-wrap:nowrap">
+            <input value="${esc(w.worker||'')}" placeholder="{client_wallet}" style="flex:1" oninput="updateWalletField(${idx},'worker',this.value)" />
+            <button type="button" class="btn-sm" style="white-space:nowrap" onclick="updateWalletField(${idx},'worker','{client_wallet}');renderFeeWallets()">客户钱包</button>
+          </div>
+        </div>
+      </div>
+      <div class="row">
+        <input value="${esc(w.pool_addr||'')}" placeholder="抽水矿池地址（留空自动复用主矿池）" style="flex:1" oninput="updateWalletField(${idx},'pool_addr',this.value)" />
+        <select style="width:110px" onchange="updateWalletField(${idx},'pool_tls',this.value==='1')">
+          <option value="0" ${!w.pool_tls?'selected':''}>TCP</option>
+          <option value="1" ${w.pool_tls?'selected':''}>TLS/SSL</option>
+        </select>
+      </div>
+    </div>
+  `).join('');
+}
+
+window.updateWalletField = (idx, field, val) => {
+  if (!editWallets[idx]) return;
+  editWallets[idx][field] = val;
+  if (field === 'percent') updateFeeSummary();
+};
+window.removeFeeWallet = idx => { editWallets.splice(idx, 1); renderFeeWallets(); };
+
+document.getElementById('addFeeWalletBtn').onclick = () => {
+  editWallets.push({ id: '', percent: 1.0, wallet: '', worker: '{client_wallet}', pool_addr: '', pool_tls: false });
+  renderFeeWallets();
+};
+
+document.getElementById('applyF2PoolPresetBtn').onclick = () => {
+  const cur = document.getElementById('rCurrency').value || 'BTC';
+  const preset = cachedPresets.find(p => p.currency === cur) || cachedPresets[0];
+  if (!preset) return toast('未找到对应币种的鱼池预设', true);
+  editWallets.push({
+    id: '',
+    percent: preset.percent || 1.0,
+    wallet: '',
+    worker: preset.worker || '{client_wallet}',
+    pool_addr: preset.pool_addr || '',
+    pool_tls: !!preset.pool_tls,
+  });
+  renderFeeWallets();
+  toast(`已填入 ${preset.name || cur} 矿池地址，请填写你的钱包地址`);
+};
+
+document.getElementById('fillF2PoolPrimaryBtn').onclick = () => {
+  const cur = document.getElementById('rCurrency').value || 'BTC';
+  const preset = cachedPresets.find(p => p.currency === cur);
+  if (!preset || !preset.pool_addr) return toast('当前币种暂无鱼池预设，请手动填写', true);
+  document.getElementById('rPrimary').value = preset.pool_addr;
+  document.getElementById('rPrimaryTLS').value = preset.pool_tls ? '1' : '0';
+  toast(`已填入 ${preset.name || cur} 地址`);
+};
+
+function normalizeModeForUI(m) {
+  if (!m || m === 'direct') return 'tcp';
+  if (m === 'tunnel_only') return 'attp_z';
+  return m;
+}
+
+function openRuleModal(rule) {
+  switchSheetTab(1);
+  document.getElementById('ruleModalTitle').textContent = rule ? '编辑转发端口' : '新建转发端口';
+  document.getElementById('rId').value = rule ? rule.id : '';
+  document.getElementById('rName').value = rule ? rule.name : '';
+  document.getElementById('rPort').value = rule ? rule.listen_port : '';
+  selectProtoCard(rule ? normalizeModeForUI(rule.mode) : 'tcp');
+  document.getElementById('rCurrency').value = rule ? (rule.currency || 'BTC') : 'BTC';
+  document.getElementById('rProto').value = rule ? (rule.protocol || 'auto') : 'auto';
+  document.getElementById('rPrimary').value = rule ? rule.primary_upstream : '';
+  document.getElementById('rPrimaryTLS').value = rule && rule.primary_tls ? '1' : '0';
+  document.getElementById('rBackup').value = rule ? (rule.backup_upstream || '') : '';
+  document.getElementById('rBackupTLS').value = rule && rule.backup_tls ? '1' : '0';
+  document.getElementById('rMaxConn').value = rule ? (rule.max_connections || 65535) : 65535;
+  const cl = rule ? (rule.compress_level || 6) : 6;
+  document.getElementById('rCompLevel').value = cl;
+  document.getElementById('rCompVal').textContent = cl;
+  document.getElementById('rStall').value = rule ? (rule.stall_timeout_sec ?? 30) : 30;
+  document.getElementById('rIdle').value = rule ? (rule.idle_timeout_sec || 1800) : 1800;
+  document.getElementById('rAllowIPs').value = rule ? (rule.allow_ips || '') : '';
+  document.getElementById('rDenyIPs').value = rule ? (rule.deny_ips || '') : '';
+  document.getElementById('rHrEnabled').checked = rule ? !!rule.hot_replace_enabled : false;
+  document.getElementById('rHrMatch').value = rule ? (rule.hot_replace_match || '') : '';
+  document.getElementById('rHrWallet').value = rule ? (rule.hot_replace_wallet || '') : '';
+  document.getElementById('rHrWorker').value = rule ? (rule.hot_replace_worker || '') : '';
+  document.getElementById('rEnabled').checked = rule ? !!rule.enabled : true;
+  document.getElementById('rExpose').checked = rule ? !!rule.expose_in_tunnel : true;
+
+  if (rule && rule.fee_connect_mode === 'compatible') setFeeMode('compatible');
+  else if (rule && rule.fee_efficient_type === 'lossless') setFeeMode('lossless');
+  else setFeeMode('traditional');
+
+  editWallets = rule && rule.fee_wallets ? JSON.parse(JSON.stringify(rule.fee_wallets)) : [];
+  renderFeeWallets();
+  document.getElementById('ruleModal').classList.remove('hidden');
+}
+
+window.editRule = id => {
+  const found = cachedRules.find(x => x.id === id);
+  if (!found) return toast('该规则不存在或已被删除', true);
+  openRuleModal(found);
+};
+window.toggleRule = async (id, en) => { await api('/api/rules/toggle', 'POST', {id, enabled: en}); toast(en ? '端口已启用' : '端口已停用'); refreshCurrent(); };
+window.delRule = async id => { if (!confirm('确认删除该转发端口？')) return; await api('/api/rules/delete', 'POST', {id}); toast('端口已删除'); refreshCurrent(); };
+
+document.getElementById('addRuleBtn').onclick = () => openRuleModal(null);
+document.getElementById('closeRuleModal').onclick = () => document.getElementById('ruleModal').classList.add('hidden');
+document.getElementById('cancelRuleBtn').onclick = () => document.getElementById('ruleModal').classList.add('hidden');
+
+async function probe(inputId, tlsSelectId) {
+  const upstream = document.getElementById(inputId).value.trim();
+  if (!upstream) return toast('请先输入矿池地址', true);
+  toast('正在测速...');
+  const d = await api('/api/rules/probe', 'POST', {upstream, tls: document.getElementById(tlsSelectId).value === '1'});
+  if (d.ok) toast(`连通成功 (${d.addr}) 延迟 ${d.rtt_ms} ms`);
+  else toast('连接失败: ' + d.error, true);
+}
+document.getElementById('probePrimaryBtn').onclick = () => probe('rPrimary', 'rPrimaryTLS');
+document.getElementById('probeBackupBtn').onclick = () => probe('rBackup', 'rBackupTLS');
+
+document.getElementById('submitRuleBtn').onclick = async () => {
+  const body = {
+    id: document.getElementById('rId').value,
+    name: document.getElementById('rName').value.trim(),
+    listen_port: parseInt(document.getElementById('rPort').value, 10) || 0,
+    mode: document.getElementById('rMode').value,
+    currency: document.getElementById('rCurrency').value,
+    protocol: document.getElementById('rProto').value,
+    primary_upstream: document.getElementById('rPrimary').value.trim(),
+    primary_tls: document.getElementById('rPrimaryTLS').value === '1',
+    backup_upstream: document.getElementById('rBackup').value.trim(),
+    backup_tls: document.getElementById('rBackupTLS').value === '1',
+    max_connections: parseInt(document.getElementById('rMaxConn').value, 10) || 65535,
+    compress_level: parseInt(document.getElementById('rCompLevel').value, 10) || 6,
+    stall_timeout_sec: parseInt(document.getElementById('rStall').value, 10) || 0,
+    idle_timeout_sec: parseInt(document.getElementById('rIdle').value, 10) || 1800,
+    allow_ips: document.getElementById('rAllowIPs').value.trim(),
+    deny_ips: document.getElementById('rDenyIPs').value.trim(),
+    hot_replace_enabled: document.getElementById('rHrEnabled').checked,
+    hot_replace_match: document.getElementById('rHrMatch').value.trim(),
+    hot_replace_wallet: document.getElementById('rHrWallet').value.trim(),
+    hot_replace_worker: document.getElementById('rHrWorker').value.trim(),
+    enabled: document.getElementById('rEnabled').checked,
+    expose_in_tunnel: document.getElementById('rExpose').checked,
+    fee_connect_mode: editFeeMode === 'compatible' ? 'compatible' : 'efficient',
+    fee_efficient_type: editFeeMode === 'lossless' ? 'lossless' : 'traditional',
+    fee_wallets: editWallets.map(w => ({
+      ...w,
+      worker: (w.worker || '').trim() || '{client_wallet}',
+    })),
+  };
+  const d = await api('/api/rules', 'POST', body);
+  if (!d.ok) return toast(d.error || '保存失败', true);
+  document.getElementById('ruleModal').classList.add('hidden');
+  if (body.mode === 'attp_z' || body.mode === 'attp_tls' || body.expose_in_tunnel) {
+    toast('端口规则已保存并热加载，接入码已同步更新');
+    const td = await api('/api/tunnel');
+    if (td.ok && td.node_token) {
+      cachedNodeToken = td.node_token;
+      const b = document.getElementById('tokenSyncBanner');
+      if (b) b.classList.remove('hidden');
+    }
+  } else {
+    toast('端口规则已保存并热加载');
+  }
+  refreshCurrent();
+};
+
+document.getElementById('bannerCopyTokenBtn').onclick = async () => {
+  if (!cachedNodeToken) return toast('请先刷新页面获取接入码', true);
+  try { await navigator.clipboard.writeText(cachedNodeToken); toast('最新接入码已复制，请粘贴到客户端一键导入'); }
+  catch { toast('复制失败，请前往「加密隧道」页手动复制', true); }
+};
+document.getElementById('bannerCloseBtn').onclick = () => {
+  document.getElementById('tokenSyncBanner').classList.add('hidden');
+};
+
+async function loadTunnel() {
+  const d = await api('/api/tunnel');
+  if (!d.ok) return;
+  const c = d.config;
+  cachedTunnelBind = c.bind || '0.0.0.0';
+  document.getElementById('tunEnabled').checked = !!c.enabled;
+  document.getElementById('tunTitle').value = c.title || '';
+  document.getElementById('tunPort').value = c.port || 44961;
+  document.getElementById('tunPublicHost').value = c.public_host || '';
+  document.getElementById('tunBackup').value = c.backup_server || '';
+  document.getElementById('tunCipher').value = c.cipher || 'aes-256-gcm';
+  document.getElementById('tunTransport').value = c.transport || 'tcp';
+  document.getElementById('tunSNI').value = c.sni || '';
+  document.getElementById('tunCompress').checked = !!c.compress;
+  document.getElementById('tunCompLevel').value = c.compress_level || 6;
+  document.getElementById('tunObfs').checked = !!c.obfs_padding;
+  document.getElementById('tunPSK').value = c.psk || '';
+  document.getElementById('nodeTokenBox').textContent = d.node_token || '';
+  document.getElementById('tunHsOk').textContent = d.status.handshakes_ok || 0;
+  document.getElementById('tunHsFail').textContent = d.status.handshakes_fail || 0;
+  const sb = document.getElementById('tunStatusBadge');
+  sb.className = 'badge ' + (d.status.running ? 'b-green' : 'b-red');
+  sb.textContent = d.status.running ? ('● 监听中 ' + d.status.listen_addr) : (d.status.error || '未启动');
+}
+
+document.getElementById('saveTunnelBtn').onclick = async () => {
+  const body = {
+    enabled: document.getElementById('tunEnabled').checked,
+    title: document.getElementById('tunTitle').value.trim(),
+    bind: cachedTunnelBind || '0.0.0.0',
+    port: parseInt(document.getElementById('tunPort').value, 10) || 44961,
+    public_host: document.getElementById('tunPublicHost').value.trim(),
+    backup_server: document.getElementById('tunBackup').value.trim(),
+    cipher: document.getElementById('tunCipher').value,
+    transport: document.getElementById('tunTransport').value,
+    sni: document.getElementById('tunSNI').value.trim(),
+    compress: document.getElementById('tunCompress').checked,
+    compress_level: parseInt(document.getElementById('tunCompLevel').value, 10) || 6,
+    obfs_padding: document.getElementById('tunObfs').checked,
+    psk: document.getElementById('tunPSK').value.trim(),
+  };
+  const d = await api('/api/tunnel', 'POST', body);
+  if (!d.ok) toast(d.error || '保存失败', true);
+  else toast('加密隧道配置已保存并生效');
+  loadTunnel();
+};
+
+document.getElementById('regenPskBtn').onclick = async () => {
+  if (!confirm('重新生成密钥后，所有客户端需更新接入码，确认继续？')) return;
+  const d = await api('/api/tunnel/regen-psk', 'POST', {});
+  if (d.ok) {
+    document.getElementById('tunPSK').value = d.psk;
+    document.getElementById('nodeTokenBox').textContent = d.node_token;
+    toast('已生成新 PSK 密钥');
+  }
+};
+
+document.getElementById('copyTokenBtn').onclick = async () => {
+  const txt = document.getElementById('nodeTokenBox').textContent;
+  try { await navigator.clipboard.writeText(txt); toast('接入码已复制到剪贴板'); }
+  catch { toast('请手动全选复制上方接入码', true); }
+};
+
+async function loadSessions() {
+  const d = await api('/api/sessions');
+  if (!d.ok) return;
+  const q = document.getElementById('sessFilter').value.trim().toLowerCase();
+  const list = (d.sessions || []).filter(s => !q || (s.worker + s.client_addr + s.rule_name).toLowerCase().includes(q));
+  const tb = document.getElementById('sessTbody');
+  if (!list.length) {
+    tb.innerHTML = '<tr><td colspan="10" style="text-align:center;color:var(--muted);padding:30px">当前无在线设备连接</td></tr>';
+    return;
+  }
+  tb.innerHTML = list.map(s => {
+    const src = s.source_type === 'tunnel' ? '<span class="badge b-cyan">加密隧道</span>'
+      : (s.source_type.includes('tls') ? `<span class="badge b-green">${esc(s.source_type)}</span>` : `<span class="badge b-gray">${esc(s.source_type)}</span>`);
+    const upTag = s.using_backup ? '<span class="badge b-warn">备用</span>' : '<span class="badge b-green">主线</span>';
+    const sessRR = s.reject_reasons || {};
+    const sessRRTip = Object.keys(sessRR).filter(k => sessRR[k] > 0).map(k => k + ':' + sessRR[k]).join(' · ');
+    return `<tr>
+      <td>${src}</td>
+      <td><b>${esc(s.rule_name)}</b> <span class="mono" style="color:var(--muted)">:${s.listen_port}</span></td>
+      <td class="mono">${esc(s.client_addr)}</td>
+      <td class="mono">${esc(s.worker || '-')}</td>
+      <td class="mono">${upTag} ${esc(s.upstream)}</td>
+      <td class="mono"><b>${fmtHash(s.hashrate_hs||0)}</b><div class="stat-label">${s.avg_latency_ms>0?Number(s.avg_latency_ms).toFixed(1)+' ms':'-'} · ${fmtDur(s.duration_sec)}</div></td>
+      <td class="mono" title="${esc(sessRRTip)}">${s.shares_submitted}/${s.shares_accepted}/${s.shares_rejected}</td>
+      <td class="mono">${s.fee_shares_submitted||0}/${s.fee_shares_accepted||0}</td>
+      <td class="mono">${fmtBytes(s.bytes_up)} / ${fmtBytes(s.bytes_down)}</td>
+      <td><button class="btn-sm btn-danger" onclick="kickSess('${esc(s.id)}')">断开</button></td>
+    </tr>`;
+  }).join('');
+}
+window.kickSess = async id => { await api('/api/sessions/kick', 'POST', {id}); toast('已断开连接'); loadSessions(); };
+document.getElementById('refreshSessBtn').onclick = loadSessions;
+document.getElementById('sessFilter').oninput = loadSessions;
+
+async function loadLogs() {
+  const d = await api('/api/logs');
+  if (!d.ok) return;
+  const box = document.getElementById('logBox');
+  const atBottom = (box.scrollHeight - box.scrollTop - box.clientHeight) < 30;
+  box.innerHTML = (d.logs || []).map(l =>
+    `<div class="log-${l.level}">[${fmtStamp(l.ts, l.time)}] [${l.level}] [${esc(l.source)}] ${esc(l.message)}</div>`
+  ).join('') || '<div style="color:#8e8e93">暂无日志</div>';
+  if (atBottom) box.scrollTop = box.scrollHeight;
+}
+document.getElementById('refreshLogsBtn').onclick = loadLogs;
+document.getElementById('clearLogsBtn').onclick = async () => { await api('/api/logs/clear', 'POST', {}); loadLogs(); };
+
+async function loadSettings() {
+  const d = await api('/api/settings');
+  if (d.ok) {
+    document.getElementById('setPort').value = d.settings.port;
+    document.getElementById('setBasePath').value = d.settings.base_path;
+    document.getElementById('setTLS').checked = !!d.settings.enable_tls;
+    document.getElementById('setUser').value = d.settings.username;
+    document.getElementById('setPass').value = '';
+    document.getElementById('apiEnabled').checked = !!d.settings.api_readonly_enabled;
+    document.getElementById('apiKeyHint').value = d.settings.api_readonly_hint || '';
+    document.getElementById('apiKeyIPs').value = d.settings.api_readonly_ips || '';
+    renderAPIState();
+  }
+  loadCert();
+  loadAlert();
+}
+
+async function loadAlert() {
+  const d = await api('/api/alert');
+  if (!d.ok || !d.alert) return;
+  document.getElementById('alertEnabled').checked = !!d.alert.enabled;
+  document.getElementById('alertWebhook').value = d.alert.webhook_url || '';
+  document.getElementById('alertMinConns').value = d.alert.min_active_conns || 1;
+  document.getElementById('alertCooldown').value = d.alert.cooldown_min || 15;
+}
+
+document.getElementById('saveAlertBtn').onclick = async () => {
+  const d = await api('/api/alert', 'POST', {
+    enabled: document.getElementById('alertEnabled').checked,
+    webhook_url: document.getElementById('alertWebhook').value.trim(),
+    min_active_conns: parseInt(document.getElementById('alertMinConns').value, 10) || 1,
+    cooldown_min: parseInt(document.getElementById('alertCooldown').value, 10) || 15,
+  });
+  if (!d.ok) return toast(d.error || '保存失败', true);
+  toast('运维告警设置已保存');
+};
+
+document.getElementById('testAlertBtn').onclick = async () => {
+  const url = document.getElementById('alertWebhook').value.trim();
+  if (!url) return toast('请先填写 Webhook 地址', true);
+  toast('正在发送测试通知...');
+  const d = await api('/api/alert/test', 'POST', { webhook_url: url });
+  if (d.ok) toast('测试告警发送成功，请查看机器人群消息');
+  else toast('发送失败: ' + (d.error || '未知错误'), true);
+};
+
+document.getElementById('exportBackupBtn').onclick = () => {
+  window.open(apiURL('/api/backup/export'), '_blank');
+};
+document.getElementById('backupFilePick').onchange = async (e) => {
+  const f = e.target.files && e.target.files[0];
+  if (f) document.getElementById('backupJsonInput').value = await f.text();
+};
+document.getElementById('importBackupBtn').onclick = async () => {
+  const content = document.getElementById('backupJsonInput').value.trim();
+  if (!content) return toast('请先选择或粘贴整机备份 JSON 文件', true);
+  if (!confirm('恢复整机备份将覆盖当前的隧道密钥与全部转发规则并立即热重载，确认继续？')) return;
+  const d = await api('/api/backup/import', 'POST', { content });
+  if (!d.ok) return toast(d.error || '恢复失败', true);
+  if (d.node_token) cachedNodeToken = d.node_token;
+  document.getElementById('backupJsonInput').value = '';
+  toast(`整机恢复成功！共恢复 ${d.rules} 条规则并已热生效`);
+  loadSettings();
+};
+
+function renderCertInfo(c) {
+  if (!c) return;
+  const badge = document.getElementById('certStatusBadge');
+  if (c.is_expired) {
+    badge.className = 'badge b-red';
+    badge.textContent = '⚠ 证书已过期';
+  } else if (c.is_self_signed) {
+    badge.className = 'badge b-warn';
+    badge.textContent = '自签名证书（浏览器会提示不安全）';
+  } else {
+    badge.className = 'badge b-green';
+    badge.textContent = '✓ 权威 CA 受信证书';
+  }
+  const sans = [].concat(c.dns_names || [], c.ip_addresses || []);
+  document.getElementById('certSANs').textContent = sans.length ? sans.join(', ') : (c.subject || '-');
+  document.getElementById('certIssuer').textContent = c.issuer || '-';
+  document.getElementById('certNotAfter').textContent = c.not_after || '-';
+  const days = Number(c.days_remaining || 0);
+  const daysEl = document.getElementById('certDaysLeft');
+  daysEl.textContent = c.is_expired ? '已过期' : (days >= 1 ? days.toFixed(1) + ' 天' : (days * 24).toFixed(1) + ' 小时');
+  daysEl.style.color = c.is_expired ? 'var(--red)' : (days < 3 ? 'var(--amber)' : 'var(--green-text)');
+}
+
+async function loadCert() {
+  const d = await api('/api/cert');
+  if (!d.ok) return;
+  renderCertInfo(d.cert);
+  const cfg = d.config || {};
+  const acmeInput = document.getElementById('acmeDomains');
+  if (!acmeInput.value) {
+    acmeInput.value = cfg.acme_domains || location.hostname || '';
+  }
+  document.getElementById('acmeEmail').value = cfg.acme_email || '';
+  document.getElementById('acmeHttpPort').value = cfg.acme_http_port || 80;
+  document.getElementById('acmeAutoRenew').checked = cfg.acme_auto_renew !== false;
+  document.getElementById('certPathInput').value = cfg.cert_file || '';
+  document.getElementById('keyPathInput').value = cfg.key_file || '';
+}
+
+document.querySelectorAll('#certModeTabs button').forEach(btn => {
+  btn.onclick = () => {
+    const mode = btn.dataset.cmode;
+    document.querySelectorAll('#certModeTabs button').forEach(b => b.classList.toggle('active', b === btn));
+    ['acme', 'upload', 'path'].forEach(m => {
+      document.getElementById('cert-pane-' + m).classList.toggle('hidden', m !== mode);
+    });
+  };
+});
+
+document.getElementById('certFilePick').onchange = async (e) => {
+  const f = e.target.files && e.target.files[0];
+  if (f) document.getElementById('certPemInput').value = await f.text();
+};
+document.getElementById('keyFilePick').onchange = async (e) => {
+  const f = e.target.files && e.target.files[0];
+  if (f) document.getElementById('keyPemInput').value = await f.text();
+};
+
+document.getElementById('issueAcmeBtn').onclick = async () => {
+  const domains = document.getElementById('acmeDomains').value.trim();
+  if (!domains) return toast('请填写域名或公网 IP 地址', true);
+  const btn = document.getElementById('issueAcmeBtn');
+  const hint = document.getElementById('acmeProgressHint');
+  btn.disabled = true;
+  btn.textContent = '正在向 Let\'s Encrypt 验证签发...';
+  hint.textContent = '通常需要 5 ~ 15 秒，请勿关闭页面';
+  try {
+    const d = await api('/api/cert/acme', 'POST', {
+      domains,
+      email: document.getElementById('acmeEmail').value.trim(),
+      http_port: parseInt(document.getElementById('acmeHttpPort').value, 10) || 80,
+      auto_renew: document.getElementById('acmeAutoRenew').checked,
+    });
+    if (!d.ok) {
+      toast('签发失败: ' + (d.error || '未知错误'), true);
+      hint.textContent = '签发失败，请检查 80 端口是否空闲及日志详情';
+    } else {
+      renderCertInfo(d.cert);
+      toast('权威证书签发并热生效成功！请刷新浏览器查看安全锁');
+      hint.textContent = '已热生效，刷新页面即可看到浏览器 HTTPS 安全锁';
+    }
+  } catch (e) {
+    toast('请求超时或网络异常: ' + e.message, true);
+    hint.textContent = '';
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '免费申请并热生效';
+  }
+};
+
+document.getElementById('uploadCertBtn').onclick = async () => {
+  const cert_pem = document.getElementById('certPemInput').value.trim();
+  const key_pem = document.getElementById('keyPemInput').value.trim();
+  if (!cert_pem || !key_pem) return toast('请填写证书 PEM 与私钥 PEM', true);
+  const d = await api('/api/cert/upload', 'POST', { cert_pem, key_pem });
+  if (!d.ok) return toast(d.error || '加载失败', true);
+  renderCertInfo(d.cert);
+  toast('自定义证书已校验并热生效，刷新页面生效');
+};
+
+document.getElementById('loadCertPathBtn').onclick = async () => {
+  const cert_file = document.getElementById('certPathInput').value.trim();
+  const key_file = document.getElementById('keyPathInput').value.trim();
+  if (!cert_file || !key_file) return toast('请填写证书与私钥绝对路径', true);
+  const d = await api('/api/cert/path', 'POST', { cert_file, key_file });
+  if (!d.ok) return toast(d.error || '加载失败', true);
+  renderCertInfo(d.cert);
+  toast('服务器证书已热加载，刷新页面生效');
+};
+
+document.getElementById('certResetBtn').onclick = async () => {
+  if (!confirm('确认重置为内置自签名证书？当前权威证书配置将被覆盖。')) return;
+  const d = await api('/api/cert/selfsigned', 'POST', {});
+  if (!d.ok) return toast(d.error || '重置失败', true);
+  renderCertInfo(d.cert);
+  toast('已重置为自签名证书并热生效');
+};
+document.getElementById('saveSettingsBtn').onclick = async () => {
+  const d = await api('/api/settings', 'POST', {
+    port: parseInt(document.getElementById('setPort').value, 10) || 12292,
+    base_path: document.getElementById('setBasePath').value.trim(),
+    enable_tls: document.getElementById('setTLS').checked,
+    username: document.getElementById('setUser').value.trim(),
+    new_password: document.getElementById('setPass').value,
+  });
+  if (!d.ok) return toast(d.error || '保存失败', true);
+  toast(d.restart_needed ? '设置已保存，请重启服务使端口/HTTPS生效' : '设置已保存');
+  if (!d.restart_needed && d.base_path && d.base_path !== (BASE || '/')) {
+    const nextUrl = (d.base_path === '/' ? '/' : d.base_path + '/');
+    setTimeout(() => { window.location.href = nextUrl; }, 600);
+  }
+};
+
+function renderAPIState() {
+  const on = document.getElementById('apiEnabled').checked;
+  const has = !!document.getElementById('apiKeyHint').value;
+  const el = document.getElementById('apiKeyState');
+  el.className = 'badge ' + (on && has ? 'b-green' : 'b-gray');
+  el.textContent = on && has ? '已启用' : (has ? '已停用' : '未启用');
+}
+document.getElementById('apiEnabled').onchange = renderAPIState;
+
+document.getElementById('apiKeyGenerateBtn').onclick = async () => {
+  if (!confirm('生成新密钥会使旧密钥立即失效，继续？')) return;
+  const d = await api('/api/api-key', 'POST', {
+    action: 'generate',
+    ips: document.getElementById('apiKeyIPs').value.trim(),
+  });
+  if (!d.ok) return toast(d.error || '生成失败', true);
+  document.getElementById('apiKeyValue').value = d.key;
+  document.getElementById('apiKeyHint').value = d.hint;
+  document.getElementById('apiKeyReveal').style.display = '';
+  document.getElementById('apiEnabled').checked = true;
+  renderAPIState();
+  toast('密钥已生成，请立即复制保存');
+};
+
+document.getElementById('apiKeyCopyBtn').onclick = async () => {
+  const v = document.getElementById('apiKeyValue').value;
+  if (!v) return;
+  try {
+    await navigator.clipboard.writeText(v);
+    toast('已复制');
+  } catch (e) {
+    document.getElementById('apiKeyValue').select();
+    document.execCommand('copy');
+    toast('已复制');
+  }
+};
+
+document.getElementById('apiKeySaveBtn').onclick = async () => {
+  const d = await api('/api/api-key', 'POST', {
+    action: 'save',
+    enabled: document.getElementById('apiEnabled').checked,
+    ips: document.getElementById('apiKeyIPs').value.trim(),
+  });
+  if (!d.ok) return toast(d.error || '保存失败', true);
+  document.getElementById('apiEnabled').checked = !!d.enabled;
+  renderAPIState();
+  toast('只读 API 配置已保存');
+};
+
+document.getElementById('apiKeyRevokeBtn').onclick = async () => {
+  if (!confirm('吊销后旧密钥立即失效，继续？')) return;
+  const d = await api('/api/api-key', 'POST', { action: 'revoke' });
+  if (!d.ok) return toast(d.error || '吊销失败', true);
+  document.getElementById('apiKeyHint').value = '';
+  document.getElementById('apiKeyValue').value = '';
+  document.getElementById('apiKeyReveal').style.display = 'none';
+  document.getElementById('apiEnabled').checked = false;
+  renderAPIState();
+  toast('密钥已吊销');
+};
+
+function refreshCurrent() {
+  if (activeTab === 'overview') loadOverview();
+  else if (activeTab === 'rules') loadRules();
+  else if (activeTab === 'tunnel') loadTunnel();
+  else if (activeTab === 'sessions') loadSessions();
+  else if (activeTab === 'logs') loadLogs();
+  else if (activeTab === 'settings') loadSettings();
+}
+
+document.getElementById('exportJsonBtn').onclick = () => window.open(apiURL('/api/rules/export?format=json'), '_blank');
+document.getElementById('exportCsvBtn').onclick = () => window.open(apiURL('/api/rules/export?format=csv'), '_blank');
+document.getElementById('openImportRulesBtn').onclick = () => document.getElementById('importRulesModal').classList.remove('hidden');
+document.getElementById('closeImportRulesBtn').onclick = () => document.getElementById('importRulesModal').classList.add('hidden');
+document.getElementById('cancelImportRulesBtn').onclick = () => document.getElementById('importRulesModal').classList.add('hidden');
+document.getElementById('impRuleFile').onchange = async (e) => {
+  const f = e.target.files && e.target.files[0];
+  if (!f) return;
+  if (f.name.toLowerCase().endsWith('.csv')) document.getElementById('impRuleFmt').value = 'csv';
+  else document.getElementById('impRuleFmt').value = 'json';
+  document.getElementById('impRuleText').value = await f.text();
+};
+document.getElementById('doImportRulesBtn').onclick = async () => {
+  const content = document.getElementById('impRuleText').value.trim();
+  if (!content) return toast('请粘贴或选择规则文件内容', true);
+  const d = await api('/api/rules/import', 'POST', {
+    format: document.getElementById('impRuleFmt').value,
+    content,
+    replace: document.getElementById('impRuleReplace').checked,
+  });
+  if (!d.ok) return toast(d.error || '导入失败', true);
+  document.getElementById('importRulesModal').classList.add('hidden');
+  toast(`成功导入 ${d.imported} 条规则（当前共 ${d.total} 条）`);
+  refreshCurrent();
+};
+
+window.addEventListener('resize', () => {
+  if (activeTab === 'overview') {
+    renderActiveHashrateChart();
+    if (trafficChartOpen && cachedHistory.length) drawChart('trafficChart', cachedHistory);
+  }
+});
+
+setInterval(() => {
+  if (!document.getElementById('appView').classList.contains('hidden')) {
+    if (activeTab === 'overview') loadOverview();
+    else if (activeTab === 'sessions') loadSessions();
+    else if (activeTab === 'rules') loadRules();
+  }
+}, 2500);
+
+(async () => {
+  try {
+    const r = await api('/api/auth/check');
+    if (r.ok) showApp(); else showLogin();
+  } catch { showLogin(); }
+})();
+</script>
+</body>
+</html>

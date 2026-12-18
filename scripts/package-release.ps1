@@ -1,0 +1,209 @@
+﻿param(
+    [string]$Version = "",
+    [string]$Repo = "https://github.com/jet55555/AeroTunnel",
+    [string]$GoBin = "",
+    [string]$Cache = "",
+    [switch]$SkipBuild
+)
+
+$ErrorActionPreference = "Stop"
+$Root = Split-Path -Parent $PSScriptRoot
+$Dist = Join-Path $Root "dist"
+$ReleaseDir = Join-Path $Root "release"
+
+# cmd.exe does not strip a UTF-8 BOM: a .bat starting with EF BB BF fails its first line
+# ("'﻿@echo' is not recognized"). Write UTF-8 without BOM and keep CRLF as required.
+function Write-TextNoBom([string]$Path, [string]$Text) {
+    $Text = $Text -replace "`r`n", "`n" -replace "`n", "`r`n"
+    $Enc = New-Object System.Text.UTF8Encoding($false)
+    [System.IO.File]::WriteAllText($Path, $Text, $Enc)
+}
+
+function Write-TextLf([string]$Path, [string]$Text) {
+    $Text = $Text -replace "`r`n", "`n"
+    $Enc = New-Object System.Text.UTF8Encoding($false)
+    [System.IO.File]::WriteAllText($Path, $Text, $Enc)
+}
+
+function Write-TextUtf8Bom([string]$Path, [string]$Text) {
+    $Text = $Text -replace "`r`n", "`n" -replace "`n", "`r`n"
+    $Enc = New-Object System.Text.UTF8Encoding($true)
+    [System.IO.File]::WriteAllText($Path, $Text, $Enc)
+}
+
+# 1. Build all 8 platform binaries
+if (-not $SkipBuild) {
+    $buildArgs = @("-ExecutionPolicy", "Bypass", "-File", (Join-Path $PSScriptRoot "build.ps1"))
+    if ($GoBin -ne "") { $buildArgs += @("-GoBin", $GoBin) }
+    if ($Cache -ne "") { $buildArgs += @("-Cache", $Cache) }
+    if ($Version -ne "") { $buildArgs += @("-Version", $Version) }
+    $manifestURL = "$($Repo.TrimEnd('/'))/releases/latest/download/latest.json"
+    $buildArgs += @("-UpdateManifestURL", $manifestURL)
+    & powershell @buildArgs
+    if ($LASTEXITCODE -ne 0) { throw "build.ps1 failed with exit code $LASTEXITCODE" }
+}
+
+$CliVer = ((& (Join-Path $Dist "aerotunnel-client-windows-amd64.exe") -version) -join ' ').Trim()
+if ($CliVer -match 'v([0-9]+\.[0-9]+\.[0-9]+)') { $CliVerNum = $Matches[1] } else { $CliVerNum = 'unknown' }
+
+if (Test-Path $ReleaseDir) {
+    Remove-Item $ReleaseDir -Recurse -Force
+}
+New-Item -ItemType Directory -Path $ReleaseDir | Out-Null
+
+# 2. Package Windows Client Green Commercial Bundle (.zip)
+$WinCliStage = Join-Path $ReleaseDir "AeroTunnel-Client-Windows-x64-v$CliVerNum"
+New-Item -ItemType Directory -Path $WinCliStage | Out-Null
+Copy-Item (Join-Path $Dist "aerotunnel-client-windows-amd64.exe") (Join-Path $WinCliStage "aerotunnel-client.exe")
+Copy-Item (Join-Path $PSScriptRoot "install-client-windows.ps1") (Join-Path $WinCliStage "install-client-windows.ps1")
+
+# Client upgrade helpers (stop / replace / rollback). Canonical copies live in
+# scripts\client-tools so the repository builds without the private workspace.
+$ClientTools = Join-Path $PSScriptRoot "client-tools"
+if (-not (Test-Path $ClientTools)) { $ClientTools = $PSScriptRoot }
+foreach ($tool in @("update-client.ps1", "update-client.bat", "stop-client.ps1", "stop-client.bat")) {
+    $src = Join-Path $ClientTools $tool
+    if (Test-Path $src) { Copy-Item $src $WinCliStage }
+}
+
+$guideSrc = Join-Path $PSScriptRoot "client-upgrade-guide.txt"
+if (Test-Path $guideSrc) {
+    $guideText = (Get-Content -LiteralPath $guideSrc -Raw -Encoding UTF8).Replace("__VERSION__", $CliVerNum)
+    Set-Content -LiteralPath (Join-Path $WinCliStage "升级说明.txt") -Value $guideText -Encoding UTF8
+}
+
+Write-TextNoBom (Join-Path $WinCliStage "双击启动客户端.bat") @"
+@echo off
+chcp 65001 >nul
+title AeroTunnel 本地加密隧道客户端
+cd /d "%~dp0"
+start "" "http://127.0.0.1:43000/"
+"%~dp0aerotunnel-client.exe" -config "%~dp0data\client-config.json" -log-file "%~dp0data\client.log"
+"@
+
+Write-TextNoBom (Join-Path $WinCliStage "安装开机无黑框后台自启.bat") @"
+@echo off
+chcp 65001 >nul
+powershell -ExecutionPolicy Bypass -File "%~dp0install-client-windows.ps1" -InstallDir "%~dp0."
+pause
+"@
+
+Write-TextNoBom (Join-Path $WinCliStage "卸载开机自启.bat") @"
+@echo off
+chcp 65001 >nul
+powershell -ExecutionPolicy Bypass -File "%~dp0install-client-windows.ps1" -Uninstall
+pause
+"@
+
+Write-TextNoBom (Join-Path $WinCliStage "更新客户端.bat") @"
+@echo off
+chcp 65001 >nul
+powershell -ExecutionPolicy Bypass -File "%~dp0update-client.ps1" -InstallDir "%~dp0."
+pause
+"@
+
+Write-TextNoBom (Join-Path $WinCliStage "停止客户端.bat") @"
+@echo off
+chcp 65001 >nul
+powershell -ExecutionPolicy Bypass -File "%~dp0stop-client.ps1" -InstallDir "%~dp0."
+pause
+"@
+
+@"
+AeroTunnel 本地加密客户端（Windows 商用绿色版）
+================================================
+1. 首次使用：双击【双击启动客户端.bat】（或【安装开机无黑框后台自启.bat】），如遇防火墙弹窗请勾选允许访问。
+2. 浏览器会自动打开 http://127.0.0.1:43000/ 。
+3. 在首页顶部【快速导入服务端接入码】粘贴服务端复制的 AT1.xxx 接入码，点击【一键导入并测速】。
+4. 矿机 / HiveOS 飞行表矿池地址填写：本机局域网IP:映射端口（无需在矿机开启 SSL）。
+5. 升级客户端：先阅读《升级说明.txt》。把新版本 aerotunnel-client.exe 复制到旧客户端目录并改名为
+   aerotunnel-client-windows-amd64.exe，双击【更新客户端.bat】；脚本会自动停止、备份旧版本、替换并重启，
+   最后显示新版本号。data 目录不会被改动。重启会短暂断开矿机，通常几秒内自动重连；
+   如需回滚执行 update-client.ps1 -Rollback。
+6. 反馈问题：请附上【版本信息.txt】与 data\client.log（仅运行日志，不含密钥）。
+"@ | Set-Content -Path (Join-Path $WinCliStage "使用说明.txt") -Encoding UTF8
+
+# Version stamp so a customer can quote it verbatim when reporting an issue.
+Write-TextNoBom (Join-Path $WinCliStage "版本信息.txt") @"
+$CliVer
+客户端版本号: $CliVerNum
+包名: AeroTunnel-Client-Windows-x64-v$CliVerNum.zip
+打包时间: $(Get-Date -Format 'yyyy-MM-dd HH:mm')
+运行环境: Windows 10 / 11 / Server 2016 及以上（x64）
+首次运行会自动创建 data 目录（配置、日志），请勿手工删除。
+升级说明: 见 升级说明.txt；升级不会改动 data 目录，重启会短暂断开矿机并自动重连。
+"@
+
+Compress-Archive -Path "$WinCliStage\*" -DestinationPath (Join-Path $ReleaseDir "AeroTunnel-Client-Windows-x64-v$CliVerNum.zip") -Force
+Remove-Item $WinCliStage -Recurse -Force
+
+# 3. Package Linux Server Commercial Bundle (.zip for easy Windows upload to VPS)
+$LinSrvStage = Join-Path $ReleaseDir "AeroTunnel-Server-Linux"
+New-Item -ItemType Directory -Path $LinSrvStage | Out-Null
+Copy-Item (Join-Path $Dist "aerotunnel-server-linux-amd64") $LinSrvStage
+Copy-Item (Join-Path $Dist "aerotunnel-server-linux-arm64") $LinSrvStage
+Copy-Item (Join-Path $PSScriptRoot "install-server.sh") $LinSrvStage
+Copy-Item (Join-Path $Root "README.md") $LinSrvStage
+Compress-Archive -Path "$LinSrvStage\*" -DestinationPath (Join-Path $ReleaseDir "AeroTunnel-Server-Linux-v$CliVerNum.zip") -Force
+Remove-Item $LinSrvStage -Recurse -Force
+
+# 4. Package Linux / OpenWrt Client Commercial Bundle (.zip)
+$LinCliStage = Join-Path $ReleaseDir "AeroTunnel-Client-Linux"
+New-Item -ItemType Directory -Path $LinCliStage | Out-Null
+Copy-Item (Join-Path $Dist "aerotunnel-client-linux-amd64") $LinCliStage
+Copy-Item (Join-Path $Dist "aerotunnel-client-linux-arm64") $LinCliStage
+Copy-Item (Join-Path $Dist "aerotunnel-client-linux-armv7") $LinCliStage
+Copy-Item (Join-Path $PSScriptRoot "install-client.sh") $LinCliStage
+Compress-Archive -Path "$LinCliStage\*" -DestinationPath (Join-Path $ReleaseDir "AeroTunnel-Client-Linux-v$CliVerNum.zip") -Force
+Remove-Item $LinCliStage -Recurse -Force
+
+# 5. Checksums and update manifest
+$WinZip = "AeroTunnel-Client-Windows-x64-v$CliVerNum.zip"
+$LinCliZip = "AeroTunnel-Client-Linux-v$CliVerNum.zip"
+$LinSrvZip = "AeroTunnel-Server-Linux-v$CliVerNum.zip"
+
+$sumLines = @()
+foreach ($name in @($WinZip, $LinCliZip, $LinSrvZip)) {
+    $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $ReleaseDir $name)).Hash.ToLowerInvariant()
+    $sumLines += "$hash  $name"
+}
+Write-TextLf (Join-Path $ReleaseDir "SHA256SUMS") ($sumLines -join "`n")
+
+$baseUrl = "$($Repo.TrimEnd('/'))/releases/download/v$CliVerNum"
+$manifest = [ordered]@{
+    version      = $CliVerNum
+    published_at = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+    notes_url    = "$($Repo.TrimEnd('/'))/releases/tag/v$CliVerNum"
+    assets       = [ordered]@{
+        "windows-client-amd64" = [ordered]@{
+            url    = "$baseUrl/$WinZip"
+            sha256 = ($sumLines | Where-Object { $_ -like "*  $WinZip" } | ForEach-Object { ($_ -split '\s+')[0] })
+        }
+        "linux-client" = [ordered]@{
+            url    = "$baseUrl/$LinCliZip"
+            sha256 = ($sumLines | Where-Object { $_ -like "*  $LinCliZip" } | ForEach-Object { ($_ -split '\s+')[0] })
+        }
+        "server-linux" = [ordered]@{
+            url    = "$baseUrl/$LinSrvZip"
+            sha256 = ($sumLines | Where-Object { $_ -like "*  $LinSrvZip" } | ForEach-Object { ($_ -split '\s+')[0] })
+        }
+    }
+}
+$manifestJson = $manifest | ConvertTo-Json -Depth 5
+Write-TextLf (Join-Path $ReleaseDir "latest.json") $manifestJson
+
+# 6. Emit ready-to-use one-line update scripts bound to this release repository
+$releaseManifestUrl = "$($Repo.TrimEnd('/'))/releases/latest/download/latest.json"
+$updateShSrc = Join-Path $PSScriptRoot "update.sh"
+if (Test-Path -LiteralPath $updateShSrc) {
+    $shText = (Get-Content -LiteralPath $updateShSrc -Raw -Encoding UTF8).Replace("__DEFAULT_MANIFEST_URL__", $releaseManifestUrl)
+    Write-TextLf (Join-Path $ReleaseDir "update.sh") $shText
+}
+$updatePsSrc = Join-Path $PSScriptRoot "update.ps1"
+if (Test-Path -LiteralPath $updatePsSrc) {
+    $psText = (Get-Content -LiteralPath $updatePsSrc -Raw -Encoding UTF8).Replace("__DEFAULT_MANIFEST_URL__", $releaseManifestUrl)
+    Write-TextUtf8Bom (Join-Path $ReleaseDir "update.ps1") $psText
+}
+
+Write-Host "`nCommercial release packages generated in: $ReleaseDir" -ForegroundColor Green
+Get-ChildItem $ReleaseDir | Select-Object Name, @{N='Size(MB)';E={[math]::Round($_.Length/1MB,2)}}, LastWriteTime | Format-Table -AutoSize

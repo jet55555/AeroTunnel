@@ -1,0 +1,27 @@
+# Build outputs
+/dist/
+/release/
+*.exe
+*.zip
+
+# Runtime data and secrets
+data/
+*.log
+*.db
+*.key
+*.pem
+*.crt
+config.json
+client-config.json
+server-config.json
+
+# Local/editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+
+# Internal AI workflow files (not part of the public repo)
+.context-archive/
+.task-context.md
