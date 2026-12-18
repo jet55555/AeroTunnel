@@ -121,6 +121,7 @@ AeroTunnel 本地加密客户端（Windows 商用绿色版）
    最后显示新版本号。data 目录不会被改动。重启会短暂断开矿机，通常几秒内自动重连；
    如需回滚执行 update-client.ps1 -Rollback。
 6. 反馈问题：请附上【版本信息.txt】与 data\client.log（仅运行日志，不含密钥）。
+7. 技术支持与商用授权：联系 QQ 3440413。
 "@ | Set-Content -Path (Join-Path $WinCliStage "使用说明.txt") -Encoding UTF8
 
 # Version stamp so a customer can quote it verbatim when reporting an issue.

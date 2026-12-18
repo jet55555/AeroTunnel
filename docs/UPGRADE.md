@@ -99,5 +99,9 @@ systemctl start aerotunnel
 - `"update_check_disabled": true`：关闭更新检查；
 - `"update_manifest_url": "https://.../latest.json"`：使用自定义更新清单地址。
 
+## 联系与支持
+
+- 技术支持与商用授权联系 QQ：**3440413**
+
 升级仍需手动下载对应平台的新包并按上文步骤操作。发布页同时提供
 `latest.json` 和 `SHA256SUMS`，下载后建议先校验 SHA-256，不要运行来源不明的更新包。

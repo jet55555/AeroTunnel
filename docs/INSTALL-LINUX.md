@@ -41,3 +41,7 @@ logread | grep aerotunnel
 将新版本二进制放到安装脚本同目录，执行 `sudo bash install-client.sh`，选择
 “升级客户端（保留 data）”。脚本会备份旧二进制并重启服务，`data/` 不会改动。
 详细说明见 [UPGRADE.md](UPGRADE.md)。
+
+## 联系与支持
+
+- 技术支持与商用授权联系 QQ：**3440413**
