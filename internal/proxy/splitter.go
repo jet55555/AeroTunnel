@@ -382,53 +382,6 @@ func (m *Manager) formatRuleFeeLogin(ruleID, sessID string, target FeeTarget, or
 	return formatFeeLogin(target, origLogin)
 }
 
-// applyHotReplaceLine rewrites the primary user's wallet/worker when HotReplaceEnabled is active on the rule.
-func applyHotReplaceLine(line []byte, rule config.ForwardRule) ([]byte, bool) {
-	if !rule.HotReplaceEnabled || strings.TrimSpace(rule.HotReplaceWallet) == "" {
-		return line, false
-	}
-	var raw map[string]any
-	if err := json.Unmarshal(line, &raw); err != nil {
-		return line, false
-	}
-	method, _ := raw["method"].(string)
-	ml := strings.ToLower(method)
-	if ml != "mining.authorize" && ml != "mining.submit" && ml != "eth_submitlogin" && ml != "login" {
-		return line, false
-	}
-	matchFilter := strings.TrimSpace(rule.HotReplaceMatch)
-	target := FeeTarget{
-		Wallet: strings.TrimSpace(rule.HotReplaceWallet),
-		Worker: strings.TrimSpace(rule.HotReplaceWorker),
-	}
-	matches := func(orig string) bool {
-		if matchFilter == "" {
-			return true
-		}
-		return strings.EqualFold(extractClientWallet(orig), matchFilter) || strings.Contains(orig, matchFilter)
-	}
-	if params, ok := raw["params"].([]any); ok && len(params) > 0 {
-		if orig, ok := params[0].(string); ok && matches(orig) {
-			params[0] = formatFeeLogin(target, orig)
-			raw["params"] = params
-			if out, err := json.Marshal(raw); err == nil {
-				return out, true
-			}
-		}
-	} else if obj, ok := raw["params"].(map[string]any); ok {
-		for _, k := range []string{"login", "user", "worker"} {
-			if orig, ok := obj[k].(string); ok && matches(orig) {
-				obj[k] = formatFeeLogin(target, orig)
-				raw["params"] = obj
-				if out, err := json.Marshal(raw); err == nil {
-					return out, true
-				}
-			}
-		}
-	}
-	return line, false
-}
-
 // runHotReplaceProxy proxies Stratum traffic while applying wallet/worker hot replacement to the primary upstream.
 func (m *Manager) runHotReplaceProxy(
 	runner *ruleRunner,
@@ -440,6 +393,8 @@ func (m *Manager) runHotReplaceProxy(
 ) {
 	var wg sync.WaitGroup
 	wg.Add(2)
+
+	hrState := m.newHotReplaceSession(runner, sess)
 
 	go func() {
 		defer wg.Done()
@@ -453,7 +408,7 @@ func (m *Manager) runHotReplaceProxy(
 				break
 			}
 			line := sc.Bytes()
-			rewritten, _ := applyHotReplaceLine(line, runner.rule)
+			rewritten, _ := applyHotReplaceLineWithState(line, runner.rule, hrState)
 			out := append(append([]byte(nil), rewritten...), '\n')
 			n := int64(len(out))
 			sess.bytesUp.Add(n)
@@ -1760,6 +1715,7 @@ func (m *Manager) runEfficientFeeProxy(
 	// Goroutine 2: Miner -> Route by prefixed job_id (Primary vs Fee pool)
 	go func() {
 		defer wg.Done()
+		hrState := m.newHotReplaceSession(runner, sess)
 		sc := bufio.NewScanner(clientConn)
 		sc.Buffer(make([]byte, 4*1024), 512*1024)
 		for {
@@ -1899,7 +1855,7 @@ func (m *Manager) runEfficientFeeProxy(
 					}
 				}
 			}
-			outLine, _ := applyHotReplaceLine(line, runner.rule)
+			outLine, _ := applyHotReplaceLineWithState(line, runner.rule, hrState)
 			if obs != nil {
 				obs.ObserveUpstream(append(append([]byte(nil), outLine...), '\n'))
 			}

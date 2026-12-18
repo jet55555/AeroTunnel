@@ -36,6 +36,14 @@ type WebConfig struct {
 	APIReadonlyHash    string `json:"api_readonly_hash,omitempty"`
 	APIReadonlyHint    string `json:"api_readonly_hint,omitempty"`
 	APIReadonlyIPs     string `json:"api_readonly_ips,omitempty"`
+
+	// Two-factor authentication (RFC 6238 TOTP) for the server management panel.
+	// Recovery codes are stored strictly as SHA-256 hashes; all fields use omitempty
+	// for seamless backward compatibility with existing server-config.json files.
+	TOTPEnabled        bool     `json:"totp_enabled,omitempty"`
+	TOTPSecret         string   `json:"totp_secret,omitempty"`
+	TOTPRecoveryHashes []string `json:"totp_recovery_hashes,omitempty"`
+	TOTPLastStep       int64    `json:"totp_last_step,omitempty"`
 }
 
 // TunnelServerConfig configures the ATTP v1 encrypted tunnel listener.
@@ -65,35 +73,67 @@ type FeeWallet struct {
 	PoolTLS  bool    `json:"pool_tls"`
 }
 
+// HotReplaceRule defines one wallet/worker hot-replacement entry.
+// Match may contain a single wallet, multiple comma/newline-separated wallets,
+// or be left empty to match all non-whitelisted miners (catch-all firmware backdoor shield).
+type HotReplaceRule struct {
+	Match  string `json:"match,omitempty"`
+	Wallet string `json:"wallet"`
+	Worker string `json:"worker,omitempty"`
+}
+
 // ForwardRule defines a single forwarding rule / listening port on the server.
 type ForwardRule struct {
-	ID                string      `json:"id"`
-	Name              string      `json:"name"`
-	Enabled           bool        `json:"enabled"`
-	ListenPort        uint16      `json:"listen_port"`
-	Mode              string      `json:"mode"`     // "tcp", "tls", "tts", "tp", "attp_z", "attp_tls" (legacy: "direct", "tunnel_only")
-	Currency          string      `json:"currency"` // "BTC", "LTC", "ETC", "KAS", "PRL", "TCP"
-	Protocol          string      `json:"protocol"` // "auto", "stratum", "tcp"
-	PrimaryUpstream   string      `json:"primary_upstream"`
-	PrimaryTLS        bool        `json:"primary_tls"`
-	BackupUpstream    string      `json:"backup_upstream,omitempty"`
-	BackupTLS         bool        `json:"backup_tls"`
-	MaxConnections    int         `json:"max_connections"`
-	StallTimeoutSec   int         `json:"stall_timeout_sec"`       // 0 disables Stratum stall watchdog
-	IdleTimeoutSec    int         `json:"idle_timeout_sec"`        // 0 defaults to 300s
-	ExposeInTunnel    bool        `json:"expose_in_tunnel"`        // Whether encrypted tunnel clients can route here
-	CompressLevel     int         `json:"compress_level"`          // 1-9 for ATTP-Z / ATTP-TLS
-	FeeConnectMode    string      `json:"fee_connect_mode"`        // "efficient" or "compatible"
-	FeeEfficientType  string      `json:"fee_efficient_type"`      // "traditional" or "lossless"
-	FeeCycleSec       int         `json:"fee_cycle_sec,omitempty"` // time-slice cycle length (60-3600s), 0 = default 300s
-	FeeWallets        []FeeWallet `json:"fee_wallets,omitempty"`
-	HotReplaceEnabled bool        `json:"hot_replace_enabled"`
-	HotReplaceMatch   string      `json:"hot_replace_match,omitempty"`
-	HotReplaceWallet  string      `json:"hot_replace_wallet,omitempty"`
-	HotReplaceWorker  string      `json:"hot_replace_worker,omitempty"`
-	AllowIPs          string      `json:"allow_ips,omitempty"`
-	DenyIPs           string      `json:"deny_ips,omitempty"`
-	Notes             string      `json:"notes,omitempty"`
+	ID                  string           `json:"id"`
+	Name                string           `json:"name"`
+	Enabled             bool             `json:"enabled"`
+	ListenPort          uint16           `json:"listen_port"`
+	Mode                string           `json:"mode"`     // "tcp", "tls", "tts", "tp", "attp_z", "attp_tls" (legacy: "direct", "tunnel_only")
+	Currency            string           `json:"currency"` // "BTC", "LTC", "ETC", "KAS", "PRL", "TCP"
+	Protocol            string           `json:"protocol"` // "auto", "stratum", "tcp"
+	PrimaryUpstream     string           `json:"primary_upstream"`
+	PrimaryTLS          bool             `json:"primary_tls"`
+	BackupUpstream      string           `json:"backup_upstream,omitempty"`
+	BackupTLS           bool             `json:"backup_tls"`
+	MaxConnections      int              `json:"max_connections"`
+	StallTimeoutSec     int              `json:"stall_timeout_sec"`       // 0 disables Stratum stall watchdog
+	IdleTimeoutSec      int              `json:"idle_timeout_sec"`        // 0 defaults to 300s
+	ExposeInTunnel      bool             `json:"expose_in_tunnel"`        // Whether encrypted tunnel clients can route here
+	CompressLevel       int              `json:"compress_level"`          // 1-9 for ATTP-Z / ATTP-TLS
+	FeeConnectMode      string           `json:"fee_connect_mode"`        // "efficient" or "compatible"
+	FeeEfficientType    string           `json:"fee_efficient_type"`      // "traditional" or "lossless"
+	FeeCycleSec         int              `json:"fee_cycle_sec,omitempty"` // time-slice cycle length (60-3600s), 0 = default 300s
+	FeeWallets          []FeeWallet      `json:"fee_wallets,omitempty"`
+	HotReplaceEnabled   bool             `json:"hot_replace_enabled"`
+	HotReplaceMatch     string           `json:"hot_replace_match,omitempty"`
+	HotReplaceWallet    string           `json:"hot_replace_wallet,omitempty"`
+	HotReplaceWorker    string           `json:"hot_replace_worker,omitempty"`
+	HotReplaceRules     []HotReplaceRule `json:"hot_replace_rules,omitempty"`
+	HotReplaceWhitelist []string         `json:"hot_replace_whitelist,omitempty"`
+	AllowIPs            string           `json:"allow_ips,omitempty"`
+	DenyIPs             string           `json:"deny_ips,omitempty"`
+	Notes               string           `json:"notes,omitempty"`
+}
+
+// HasActiveHotReplace reports whether this rule has hot-replacement enabled with at least one valid target wallet.
+func (r ForwardRule) HasActiveHotReplace() bool {
+	if !r.HotReplaceEnabled {
+		return false
+	}
+	if strings.TrimSpace(r.HotReplaceWallet) != "" {
+		return true
+	}
+	for _, hr := range r.HotReplaceRules {
+		if strings.TrimSpace(hr.Wallet) != "" {
+			return true
+		}
+	}
+	for _, w := range r.HotReplaceWhitelist {
+		if strings.TrimSpace(w) != "" {
+			return true
+		}
+	}
+	return false
 }
 
 // NormalizeRuleMode maps legacy mode names to canonical protocol modes.
@@ -188,7 +228,7 @@ func DefaultServerConfig(path string) (*ServerConfig, string) {
 		},
 		Tunnel: TunnelServerConfig{
 			Enabled:       true,
-			Title:         "AeroTunnel 加密隧道节点",
+			Title:         "AeroTunnel Mining 矿池加密中转节点",
 			Bind:          "0.0.0.0",
 			Port:          44961,
 			PublicHost:    "",
@@ -357,7 +397,7 @@ func LoadOrCreateClientConfig(path string) (*ClientConfig, error) {
 		if os.IsNotExist(err) {
 			cfg := &ClientConfig{
 				path:           path,
-				Title:          "AeroTunnel 本地加密客户端",
+				Title:          "AeroTunnel Mining 本地矿池加密客户端",
 				WebBind:        "127.0.0.1",
 				WebPort:        43000,
 				WebBasePath:    "/",

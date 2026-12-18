@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1.0" />
 <meta name="robots" content="noindex,nofollow" />
-<title>AeroTunnel — 加密隧道与中转控制台</title>
+<title>AeroTunnel Mining — 加密货币矿池加密中转控制台</title>
 <link rel="icon" type="image/x-icon" href="favicon.ico?v=1" />
 <style>
 :root, [data-theme="light"]{
@@ -314,6 +314,36 @@ canvas{width:100%;height:200px;display:block}
 .cert-meta-item .k{font-size:11px;color:var(--muted);margin-bottom:4px}
 .cert-meta-item .v{font-size:12.5px;font-weight:600;word-break:break-all}
 
+.totp-setup-layout{display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap}
+.totp-qr-box{
+  width:196px;height:196px;padding:10px;border-radius:14px;background:#ffffff;
+  border:1px solid var(--border-strong);box-shadow:var(--shadow-sm);
+  display:flex;align-items:center;justify-content:center;flex-shrink:0;
+}
+.totp-qr-box svg{width:100%;height:100%;display:block}
+.totp-setup-right{flex:1;min-width:240px}
+.totp-recovery-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:8px;margin:10px 0 12px}
+.totp-recovery-item{
+  background:var(--surface-solid);border:1px solid var(--border-strong);border-radius:9px;
+  padding:7px 10px;text-align:center;font-family:ui-monospace,"SF Mono",Consolas,monospace;
+  font-size:13px;font-weight:650;letter-spacing:.6px;user-select:all;
+}
+.hr-tag-list{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.hr-tag{
+  display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;
+  background:var(--green-soft);color:var(--green-text);font-size:12px;font-weight:600;
+  font-family:ui-monospace,"SF Mono",Consolas,monospace;
+}
+.hr-tag button{
+  border:none;background:transparent;color:inherit;padding:0 2px;font-size:13px;line-height:1;
+  cursor:pointer;opacity:.75;border-radius:50%;
+}
+.hr-tag button:hover{opacity:1;background:rgba(0,0,0,.08)}
+.hr-rule-card{
+  background:var(--surface-solid);border:1px solid var(--border);border-radius:12px;
+  padding:11px 13px;margin-bottom:8px;
+}
+
 @media (max-width:740px){
   .proto-grid,.row-2,.row-3,.grid-bento,.grid-2{grid-template-columns:1fr}
   .topbar{padding:10px 14px;gap:10px}
@@ -339,12 +369,20 @@ canvas{width:100%;height:200px;display:block}
     <div class="app-icon">
       <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
     </div>
-    <div class="login-title">AeroTunnel</div>
-    <div class="login-sub">高性能加密隧道与多协议中转控制台</div>
+    <div class="login-title">AeroTunnel Mining</div>
+    <div class="login-sub">加密货币矿池加密中转 · 屏蔽矿机固件抽水后门<br/><span style="font-size:11.5px;opacity:.85">支持 BTC · LTC · DOGE · ETC · KAS · BCH · ZEC · DASH · ALPH 等主流币种</span></div>
     <form id="loginForm">
       <div class="field"><label>管理员账号</label><input id="loginUser" value="admin" required autocomplete="username" /></div>
       <div class="field"><label>登录密码</label><input id="loginPass" type="password" required autocomplete="current-password" /></div>
-      <button type="submit" class="btn-primary" style="width:100%;padding:11px;margin-top:4px;font-size:14px">登录控制台</button>
+      <div class="field hidden" id="login2FAWrap">
+        <label style="display:flex;justify-content:space-between;align-items:center">
+          <span>二次验证动态码 / 恢复码</span>
+          <span style="font-size:11px;color:var(--blue);font-weight:600">已开启 2FA</span>
+        </label>
+        <input id="loginTOTP" type="text" autocomplete="one-time-code" placeholder="输入 6 位动态码或 8 位一次性恢复码" class="mono" style="letter-spacing:1.4px;text-align:center;font-size:15px" />
+        <div class="stat-label" style="margin-top:5px">打开身份验证器查看 6 位动态数字，或输入备用一次性恢复码（如 XXXX-XXXX）</div>
+      </div>
+      <button type="submit" id="loginSubmitBtn" class="btn-primary" style="width:100%;padding:11px;margin-top:4px;font-size:14px">登录控制台</button>
     </form>
   </div>
 </div>
@@ -356,7 +394,7 @@ canvas{width:100%;height:200px;display:block}
       <div class="brand-mark">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
       </div>
-      <span>AeroTunnel</span>
+      <span>AeroTunnel Mining</span>
       <span id="verTag" class="badge b-blue">v1.0.0</span>
     </div>
 
@@ -751,6 +789,94 @@ canvas{width:100%;height:200px;display:block}
         </div>
       </div>
 
+      <!-- TWO-FACTOR AUTHENTICATION (2FA / TOTP) -->
+      <div class="card" style="margin-top:16px">
+        <div class="card-head">
+          <div>
+            <div class="row" style="gap:8px">
+              <div class="card-title">二次验证（2FA / TOTP）</div>
+              <span class="badge b-gray" id="totpStateBadge">未启用</span>
+            </div>
+            <div class="stat-label" style="margin-top:3px">标准 RFC 6238 动态口令保护（30 秒周期、±1 窗口容错、单码防重放），离线内嵌 SVG 二维码零外联</div>
+          </div>
+          <span class="stat-label nums" id="totpRecoveryMeta"></span>
+        </div>
+
+        <div id="totpDisabledBox">
+          <div class="group-box" style="margin-bottom:12px">
+            <div class="stat-label" style="line-height:1.7">启用后，登录管理后台除账号密码外，还需输入手机验证器（Google Authenticator、Microsoft Authenticator、Apple 密码、1Password 等）生成的 6 位动态码，同时一次性签发 8 组应急恢复码（仅存 SHA-256 哈希）。</div>
+          </div>
+          <button type="button" class="btn-primary" id="totpStartSetupBtn">开启二次验证（绑定验证器）</button>
+        </div>
+
+        <div id="totpSetupBox" class="hidden">
+          <div class="group-box" style="margin-bottom:12px">
+            <div class="group-label"><span>步骤 1：使用身份验证器扫描离线二维码（或手动录入密钥）</span></div>
+            <div class="totp-setup-layout">
+              <div class="totp-qr-box" id="totpQRContainer" aria-label="2FA 二维码"></div>
+              <div class="totp-setup-right">
+                <div class="field">
+                  <label>手动录入密钥（Base32，SHA-1 / 6 位 / 30 秒）</label>
+                  <div class="row">
+                    <input id="totpManualSecret" class="mono" readonly style="flex:1;letter-spacing:1px" />
+                    <button type="button" class="btn-soft btn-sm" id="totpCopySecretBtn">复制密钥</button>
+                  </div>
+                </div>
+                <div class="row-2">
+                  <div class="field" style="margin-bottom:0">
+                    <label>当前管理员密码 *</label>
+                    <input id="totpEnablePass" type="password" autocomplete="current-password" placeholder="验证当前密码" />
+                  </div>
+                  <div class="field" style="margin-bottom:0">
+                    <label>验证器 6 位动态码 *</label>
+                    <input id="totpEnableCode" type="text" inputmode="numeric" maxlength="8" autocomplete="one-time-code" class="mono" placeholder="例如 123456" />
+                  </div>
+                </div>
+                <div class="row" style="margin-top:12px">
+                  <button type="button" class="btn-primary" id="totpConfirmEnableBtn">验证并启用 2FA</button>
+                  <button type="button" class="btn-soft btn-sm" id="totpRegenSetupBtn">刷新密钥</button>
+                  <button type="button" class="btn-sm" id="totpCancelSetupBtn">取消</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="totpRecoveryReveal" class="group-box hidden" style="margin-bottom:12px;border-color:var(--amber)">
+          <div class="group-label">
+            <span style="color:var(--amber)">⚠ 请立即保存以下 8 组一次性恢复码（仅显示这一次！）</span>
+            <span class="badge b-warn">每组限用 1 次</span>
+          </div>
+          <div class="stat-label">服务端仅持久化恢复码的 SHA-256 哈希，关闭或刷新页面后将无法再次查看明文。手机丢失时可用任意未使用的恢复码登录或解绑。</div>
+          <div class="totp-recovery-grid" id="totpRecoveryGrid"></div>
+          <div class="row">
+            <button type="button" class="btn-primary btn-sm" id="totpCopyRecoveryBtn">复制全部恢复码</button>
+            <button type="button" class="btn-soft btn-sm" id="totpDownloadRecoveryBtn">下载 .txt 存档</button>
+            <button type="button" class="btn-sm" id="totpAckRecoveryBtn">我已妥善保存</button>
+          </div>
+        </div>
+
+        <div id="totpEnabledBox" class="hidden">
+          <div class="group-box" style="margin-bottom:12px">
+            <div class="group-label"><span>解绑 / 关闭二次验证</span><span class="badge b-green">保护生效中</span></div>
+            <div class="row-2" style="margin-bottom:12px">
+              <div class="field" style="margin-bottom:0">
+                <label>当前管理员密码 *</label>
+                <input id="totpDisablePass" type="password" autocomplete="current-password" placeholder="输入当前登录密码" />
+              </div>
+              <div class="field" style="margin-bottom:0">
+                <label>当前 6 位动态码或一次性恢复码 *</label>
+                <input id="totpDisableCode" type="text" autocomplete="one-time-code" class="mono" placeholder="输入动态码或 XXXX-XXXX" />
+              </div>
+            </div>
+            <div class="row" style="justify-content:space-between">
+              <button type="button" class="btn-danger" id="totpDisableBtn">关闭二次验证</button>
+              <span class="stat-label">终端应急解绑：<span class="mono">./aerotunnel-server -config data/server-config.json -reset-2fa</span></span>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <!-- SSL / HTTPS CERTIFICATE CENTER -->
       <div class="card" style="margin-top:16px">
         <div class="card-head">
@@ -975,14 +1101,14 @@ canvas{width:100%;height:200px;display:block}
     </div>
 
     <input type="hidden" id="rId" />
-    <input type="hidden" id="rMode" value="tcp" />
+    <input type="hidden" id="rMode" value="attp_z" />
 
     <div class="sheet-body">
       <!-- TAB 1: BASIC -->
       <div id="step-1">
         <div class="group-label">选择监听协议</div>
         <div class="proto-grid" id="protoGrid">
-          <div class="proto-card active" data-mode="tcp">
+          <div class="proto-card" data-mode="tcp">
             <div class="proto-top"><span class="proto-name">TCP 直连</span><span class="proto-check">✓</span></div>
             <div class="proto-desc">明文低延迟直连，兼容全部矿机与软件</div>
           </div>
@@ -994,9 +1120,9 @@ canvas{width:100%;height:200px;display:block}
             <div class="proto-top"><span class="proto-name">TLS / SSL</span><span class="proto-check">✓</span></div>
             <div class="proto-desc">标准加密端口，防中间人窃听与篡改</div>
           </div>
-          <div class="proto-card" data-mode="attp_z">
+          <div class="proto-card active" data-mode="attp_z">
             <div class="proto-top"><span class="proto-name">ATTP-Z 压缩隧道</span><span class="proto-check">✓</span></div>
-            <div class="proto-desc">AEAD 强加密 + 帧级压缩，不暴露公网端口</div>
+            <div class="proto-desc">AEAD 强加密 + 帧级压缩，不暴露公网端口（默认推荐）</div>
           </div>
           <div class="proto-card" data-mode="attp_tls">
             <div class="proto-top"><span class="proto-name">ATTP-TLS 双重加密</span><span class="proto-check">✓</span></div>
@@ -1125,16 +1251,32 @@ canvas{width:100%;height:200px;display:block}
         </div>
 
         <div class="group-box">
-          <div class="group-label">钱包 / 矿工名在线热替换（无需修改矿机配置）</div>
-          <div class="switch-row" style="margin-bottom:10px">
-            <div class="switch-meta"><div class="switch-title">启用主矿池钱包热替换</div><div class="switch-sub">将命中条件的矿机登录钱包/矿工名透明替换为目标地址</div></div>
+          <div class="group-label">
+            <span>钱包 / 矿工名在线热替换 · 屏蔽矿机固件抽水后门</span>
+            <span class="badge b-green">防固件暗抽护盾</span>
+          </div>
+          <div class="switch-row" style="margin-bottom:12px">
+            <div class="switch-meta">
+              <div class="switch-title">启用钱包热替换与固件抽水后门屏蔽</div>
+              <div class="switch-sub">合法钱包白名单放行 + 自动记忆矿机归属：拦截到第三方固件暗抽钱包时，优先按同连接/矿机真实 IP 自动精准返还给原客户自己的钱包，查不到再落下方兜底钱包</div>
+            </div>
             <label class="ios-switch"><input type="checkbox" id="rHrEnabled" /><span class="ios-slider"></span></label>
           </div>
-          <div class="row-3">
-            <div class="field" style="margin-bottom:0"><label>匹配原钱包（留空匹配全部）</label><input id="rHrMatch" placeholder="留空则替换该端口全部矿机" /></div>
-            <div class="field" style="margin-bottom:0"><label>替换目标钱包 *</label><input id="rHrWallet" placeholder="新钱包地址或子账号" /></div>
-            <div class="field" style="margin-bottom:0"><label>替换矿工名（支持 {client_worker}）</label><input id="rHrWorker" placeholder="留空沿用原矿工名" /></div>
+
+          <div class="field" style="margin-bottom:12px">
+            <label>合法钱包白名单（防固件抽水后门：可添加多个，命中原样放行并记忆矿机归属；固件偷切未知后门钱包时自动返还回原客户钱包）</label>
+            <div class="row">
+              <input id="rHrWlInput" class="mono" placeholder="输入合法钱包名（支持逗号一次添加多个），回车或点击添加" style="flex:1" />
+              <button type="button" class="btn-soft btn-sm" id="addHrWlBtn">+ 添加合法钱包</button>
+            </div>
+            <div id="hrWhitelistTags" class="hr-tag-list"></div>
           </div>
+
+          <div class="group-label" style="margin-bottom:8px">
+            <span>热替换映射规则（支持添加多条，按顺序首条命中生效；匹配留空 = 兜底接管全部非白名单/固件后门钱包）</span>
+            <button type="button" class="btn-soft btn-sm" id="addHrRuleBtn">+ 添加替换规则</button>
+          </div>
+          <div id="hrRuleCards"></div>
         </div>
 
         <div class="group-box">
@@ -1206,8 +1348,8 @@ canvas{width:100%;height:200px;display:block}
   <div class="sheet" style="max-width:620px">
     <div class="sheet-head">
       <div class="sheet-title-wrap">
-        <h3>关于 AeroTunnel</h3>
-        <p>产品定位、透明软件服务费率与合规使用声明</p>
+        <h3>关于 AeroTunnel Mining</h3>
+        <p>加密货币矿池加密中转系统 · 透明软件服务费率与合规声明</p>
       </div>
       <button type="button" class="btn-icon" id="closeAboutBtn" aria-label="关闭">✕</button>
     </div>
@@ -1234,7 +1376,7 @@ canvas{width:100%;height:200px;display:block}
       <div class="group-box" style="margin-bottom:0">
         <div class="group-label">使用与合规声明</div>
         <div class="stat-label" style="line-height:1.75">
-          1. AeroTunnel 面向矿机、矿场与边缘节点提供加密传输、多路复用压缩与矿池容灾运维能力，并非通用翻墙或绕过地域访问限制的工具。<br/>
+          1. AeroTunnel Mining 专为加密货币挖矿与矿场运维打造，提供 Stratum 矿池加密中转、<b>屏蔽矿机固件抽水后门（合法钱包白名单护盾 + 多钱包在线热替换）</b>、抗 DPI 多路复用压缩、精准算力分账与主备矿池容灾，支持比特币 (BTC)、莱特币 (LTC)、狗狗币 (DOGE)、以太经典 (ETC)、Kaspa (KAS)、比特现金 (BCH)、大零币 (ZEC)、达世币 (DASH)、Alephium (ALPH)、Pearl (PRL)、Quantus (QTC) 等主流 PoW 币种，并非通用翻墙或绕过地域访问限制的工具。<br/>
           2. 请在部署与使用前确认符合所在国家或地区的法律法规及电力、网络合规要求。
         </div>
       </div>
@@ -1308,6 +1450,8 @@ const expandedRules = new Set();
 
 let editWallets = [];
 let editFeeMode = 'traditional'; // 'traditional' | 'lossless' | 'compatible'
+let editHrWhitelist = [];
+let editHrRules = [];
 
 const PROTO_LABELS = {
   tcp: ['TCP', 'b-gray'],
@@ -1408,6 +1552,9 @@ function esc(s) {
 function showLogin() {
   document.getElementById('appView').classList.add('hidden');
   document.getElementById('loginView').classList.remove('hidden');
+  document.getElementById('login2FAWrap').classList.add('hidden');
+  document.getElementById('loginTOTP').value = '';
+  document.getElementById('loginSubmitBtn').textContent = '登录控制台';
 }
 function showApp() {
   document.getElementById('loginView').classList.add('hidden');
@@ -1426,18 +1573,39 @@ async function loadFeePresets() {
 
 document.getElementById('loginForm').onsubmit = async (e) => {
   e.preventDefault();
+  const wrap2FA = document.getElementById('login2FAWrap');
+  const totpInput = document.getElementById('loginTOTP');
+  const submitBtn = document.getElementById('loginSubmitBtn');
+  const was2FAVisible = !wrap2FA.classList.contains('hidden');
   try {
     const res = await fetch(apiURL('/api/login'), {
       method: 'POST', headers: {'Content-Type':'application/json'},
       body: JSON.stringify({
         username: document.getElementById('loginUser').value.trim(),
-        password: document.getElementById('loginPass').value
+        password: document.getElementById('loginPass').value,
+        totp_code: totpInput.value.trim()
       })
     }).then(r => r.json());
-    if (!res.ok) return toast(res.error || '登录失败', true);
+    if (!res.ok) {
+      if (res.require_2fa) {
+        wrap2FA.classList.remove('hidden');
+        submitBtn.textContent = '验证并登录';
+        totpInput.focus();
+        if (was2FAVisible) totpInput.select();
+        return toast(res.error || '请输入二次验证动态码或恢复码', was2FAVisible);
+      }
+      return toast(res.error || '登录失败', true);
+    }
+    totpInput.value = '';
+    wrap2FA.classList.add('hidden');
+    submitBtn.textContent = '登录控制台';
     authToken = res.token;
     localStorage.setItem('aero_token', authToken);
-    toast('欢迎回来');
+    if (res.used_recovery) {
+      toast(`已使用恢复码登录，剩余 ${Number(res.recovery_remaining || 0)} 组恢复码`);
+    } else {
+      toast('欢迎回来');
+    }
     showApp();
   } catch (err) { toast('请求异常: ' + err.message, true); }
 };
@@ -2100,6 +2268,76 @@ window.updateWalletField = (idx, field, val) => {
 };
 window.removeFeeWallet = idx => { editWallets.splice(idx, 1); renderFeeWallets(); };
 
+function renderHotReplaceWhitelist() {
+  const wrap = document.getElementById('hrWhitelistTags');
+  if (!editHrWhitelist.length) {
+    wrap.innerHTML = '<span class="stat-label">未配置白名单（将直接按下方替换规则匹配全部矿机）</span>';
+    return;
+  }
+  wrap.innerHTML = editHrWhitelist.map((w, idx) =>
+    `<span class="hr-tag">${esc(w)}<button type="button" title="移除" onclick="removeHrWhitelist(${idx})">×</button></span>`
+  ).join('');
+}
+function addHotReplaceWhitelistFromInput() {
+  const inp = document.getElementById('rHrWlInput');
+  const raw = (inp.value || '').trim();
+  if (!raw) return;
+  const parts = raw.split(/[,，;\r\n]+/).map(s => s.trim()).filter(Boolean);
+  const existing = new Set(editHrWhitelist.map(x => x.toLowerCase()));
+  parts.forEach(p => {
+    if (!existing.has(p.toLowerCase())) {
+      editHrWhitelist.push(p);
+      existing.add(p.toLowerCase());
+    }
+  });
+  inp.value = '';
+  renderHotReplaceWhitelist();
+}
+window.removeHrWhitelist = idx => { editHrWhitelist.splice(idx, 1); renderHotReplaceWhitelist(); };
+document.getElementById('addHrWlBtn').onclick = addHotReplaceWhitelistFromInput;
+document.getElementById('rHrWlInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); addHotReplaceWhitelistFromInput(); }
+});
+
+function renderHotReplaceRules() {
+  const wrap = document.getElementById('hrRuleCards');
+  if (!editHrRules.length) {
+    wrap.innerHTML = '<div class="stat-label" style="text-align:center;padding:12px;border:1px dashed var(--border-strong);border-radius:10px">尚未添加替换规则，点击上方「+ 添加替换规则」（留空匹配原钱包可一键屏蔽全部固件抽水后门到你的目标钱包）</div>';
+    return;
+  }
+  wrap.innerHTML = editHrRules.map((r, idx) => `
+    <div class="hr-rule-card">
+      <div class="row" style="justify-content:space-between;margin-bottom:8px">
+        <span class="badge b-blue">规则 #${idx + 1}${!(r.match || '').trim() ? ' · 兜底接管全部非白名单' : ''}</span>
+        <button type="button" class="btn-sm btn-danger" onclick="removeHrRule(${idx})">移除</button>
+      </div>
+      <div class="row-3">
+        <div class="field" style="margin-bottom:0">
+          <label>匹配原钱包（逗号分隔多个，留空=兜底全接管）</label>
+          <input class="mono" value="${esc(r.match || '')}" placeholder="留空接管全部未知/固件后门钱包" oninput="updateHrRuleField(${idx},'match',this.value)" />
+        </div>
+        <div class="field" style="margin-bottom:0">
+          <label>替换目标钱包 *</label>
+          <input class="mono" value="${esc(r.wallet || '')}" placeholder="你的矿池钱包或子账号" oninput="updateHrRuleField(${idx},'wallet',this.value)" />
+        </div>
+        <div class="field" style="margin-bottom:0">
+          <label>替换矿工名（留空或 {client_worker} 沿用原名）</label>
+          <input class="mono" value="${esc(r.worker || '')}" placeholder="{client_worker}" oninput="updateHrRuleField(${idx},'worker',this.value)" />
+        </div>
+      </div>
+    </div>
+  `).join('');
+}
+window.updateHrRuleField = (idx, field, val) => {
+  if (!editHrRules[idx]) return;
+  editHrRules[idx][field] = val;
+};
+window.removeHrRule = idx => { editHrRules.splice(idx, 1); renderHotReplaceRules(); };
+document.getElementById('addHrRuleBtn').onclick = () => {
+  editHrRules.push({ match: '', wallet: '', worker: '{client_worker}' });
+  renderHotReplaceRules();
+};
+
 document.getElementById('addFeeWalletBtn').onclick = () => {
   editWallets.push({ id: '', percent: 1.0, wallet: '', worker: '{client_wallet}', pool_addr: '', pool_tls: false });
   renderFeeWallets();
@@ -2142,7 +2380,7 @@ function openRuleModal(rule) {
   document.getElementById('rId').value = rule ? rule.id : '';
   document.getElementById('rName').value = rule ? rule.name : '';
   document.getElementById('rPort').value = rule ? rule.listen_port : '';
-  selectProtoCard(rule ? normalizeModeForUI(rule.mode) : 'tcp');
+  selectProtoCard(rule ? normalizeModeForUI(rule.mode) : 'attp_z');
   document.getElementById('rCurrency').value = rule ? (rule.currency || 'BTC') : 'BTC';
   document.getElementById('rProto').value = rule ? (rule.protocol || 'auto') : 'auto';
   document.getElementById('rPrimary').value = rule ? rule.primary_upstream : '';
@@ -2158,9 +2396,26 @@ function openRuleModal(rule) {
   document.getElementById('rAllowIPs').value = rule ? (rule.allow_ips || '') : '';
   document.getElementById('rDenyIPs').value = rule ? (rule.deny_ips || '') : '';
   document.getElementById('rHrEnabled').checked = rule ? !!rule.hot_replace_enabled : false;
-  document.getElementById('rHrMatch').value = rule ? (rule.hot_replace_match || '') : '';
-  document.getElementById('rHrWallet').value = rule ? (rule.hot_replace_wallet || '') : '';
-  document.getElementById('rHrWorker').value = rule ? (rule.hot_replace_worker || '') : '';
+  document.getElementById('rHrWlInput').value = '';
+  editHrWhitelist = (rule && Array.isArray(rule.hot_replace_whitelist)) ? rule.hot_replace_whitelist.slice() : [];
+  if (rule && Array.isArray(rule.hot_replace_rules) && rule.hot_replace_rules.length) {
+    editHrRules = rule.hot_replace_rules.map(r => ({
+      match: r.match || '',
+      wallet: r.wallet || '',
+      worker: r.worker || '',
+    }));
+  } else if (rule && (rule.hot_replace_wallet || '').trim()) {
+    // Hydrate legacy single hot-replace fields seamlessly into editable list.
+    editHrRules = [{
+      match: rule.hot_replace_match || '',
+      wallet: rule.hot_replace_wallet || '',
+      worker: rule.hot_replace_worker || '',
+    }];
+  } else {
+    editHrRules = [];
+  }
+  renderHotReplaceWhitelist();
+  renderHotReplaceRules();
   document.getElementById('rEnabled').checked = rule ? !!rule.enabled : true;
   document.getElementById('rExpose').checked = rule ? !!rule.expose_in_tunnel : true;
 
@@ -2197,6 +2452,7 @@ document.getElementById('probePrimaryBtn').onclick = () => probe('rPrimary', 'rP
 document.getElementById('probeBackupBtn').onclick = () => probe('rBackup', 'rBackupTLS');
 
 document.getElementById('submitRuleBtn').onclick = async () => {
+  addHotReplaceWhitelistFromInput();
   const body = {
     id: document.getElementById('rId').value,
     name: document.getElementById('rName').value.trim(),
@@ -2215,9 +2471,14 @@ document.getElementById('submitRuleBtn').onclick = async () => {
     allow_ips: document.getElementById('rAllowIPs').value.trim(),
     deny_ips: document.getElementById('rDenyIPs').value.trim(),
     hot_replace_enabled: document.getElementById('rHrEnabled').checked,
-    hot_replace_match: document.getElementById('rHrMatch').value.trim(),
-    hot_replace_wallet: document.getElementById('rHrWallet').value.trim(),
-    hot_replace_worker: document.getElementById('rHrWorker').value.trim(),
+    hot_replace_whitelist: editHrWhitelist.slice(),
+    hot_replace_rules: editHrRules
+      .map(r => ({
+        match: (r.match || '').trim(),
+        wallet: (r.wallet || '').trim(),
+        worker: (r.worker || '').trim(),
+      }))
+      .filter(r => r.wallet !== ''),
     enabled: document.getElementById('rEnabled').checked,
     expose_in_tunnel: document.getElementById('rExpose').checked,
     fee_connect_mode: editFeeMode === 'compatible' ? 'compatible' : 'efficient',
@@ -2401,6 +2662,7 @@ async function loadSettings() {
     document.getElementById('apiKeyHint').value = d.settings.api_readonly_hint || '';
     document.getElementById('apiKeyIPs').value = d.settings.api_readonly_ips || '';
     renderAPIState();
+    renderTOTPState(!!d.settings.totp_enabled, Number(d.settings.totp_recovery_remaining || 0));
   }
   loadCert();
   loadAlert();
@@ -2646,6 +2908,128 @@ document.getElementById('apiKeyRevokeBtn').onclick = async () => {
   document.getElementById('apiEnabled').checked = false;
   renderAPIState();
   toast('密钥已吊销');
+};
+
+let lastGeneratedRecoveryCodes = [];
+function renderTOTPState(enabled, recoveryRem) {
+  const badge = document.getElementById('totpStateBadge');
+  const meta = document.getElementById('totpRecoveryMeta');
+  badge.className = 'badge ' + (enabled ? 'b-green' : 'b-gray');
+  badge.textContent = enabled ? '已启用' : '未启用';
+  meta.textContent = enabled ? `剩余一次性恢复码：${recoveryRem} / 8 组` : '';
+  document.getElementById('totpDisabledBox').classList.toggle('hidden', enabled);
+  document.getElementById('totpEnabledBox').classList.toggle('hidden', !enabled);
+  if (enabled) {
+    document.getElementById('totpSetupBox').classList.add('hidden');
+  }
+}
+
+function renderSafeQRSVG(container, svgMarkup) {
+  container.textContent = '';
+  try {
+    const doc = new DOMParser().parseFromString(String(svgMarkup || ''), 'image/svg+xml');
+    const svgEl = doc && doc.documentElement;
+    if (svgEl && svgEl.tagName.toLowerCase() === 'svg') {
+      container.appendChild(document.importNode(svgEl, true));
+      return;
+    }
+  } catch {}
+  container.textContent = '二维码渲染失败，请使用右侧密钥手动绑定';
+}
+
+async function startTOTPSetup() {
+  const d = await api('/api/2fa/setup', 'POST', {});
+  if (!d.ok) return toast(d.error || '初始化 2FA 失败', true);
+  renderSafeQRSVG(document.getElementById('totpQRContainer'), d.qr_svg);
+  document.getElementById('totpManualSecret').value = d.secret || '';
+  document.getElementById('totpEnablePass').value = '';
+  document.getElementById('totpEnableCode').value = '';
+  document.getElementById('totpDisabledBox').classList.add('hidden');
+  document.getElementById('totpSetupBox').classList.remove('hidden');
+  document.getElementById('totpEnableCode').focus();
+}
+
+document.getElementById('totpStartSetupBtn').onclick = startTOTPSetup;
+document.getElementById('totpRegenSetupBtn').onclick = startTOTPSetup;
+document.getElementById('totpCancelSetupBtn').onclick = () => {
+  document.getElementById('totpSetupBox').classList.add('hidden');
+  document.getElementById('totpDisabledBox').classList.remove('hidden');
+};
+document.getElementById('totpCopySecretBtn').onclick = () => {
+  copyPlainText(document.getElementById('totpManualSecret').value);
+};
+
+document.getElementById('totpConfirmEnableBtn').onclick = async () => {
+  const password = document.getElementById('totpEnablePass').value;
+  const code = document.getElementById('totpEnableCode').value.trim();
+  if (!password) return toast('请输入当前管理员密码', true);
+  if (!code) return toast('请输入验证器显示的 6 位动态码', true);
+  const btn = document.getElementById('totpConfirmEnableBtn');
+  btn.disabled = true;
+  try {
+    const d = await api('/api/2fa/enable', 'POST', { password, code });
+    if (!d.ok) return toast(d.error || '启用失败', true);
+    lastGeneratedRecoveryCodes = Array.isArray(d.recovery_codes) ? d.recovery_codes : [];
+    document.getElementById('totpRecoveryGrid').innerHTML = lastGeneratedRecoveryCodes
+      .map(c => `<div class="totp-recovery-item">${esc(c)}</div>`)
+      .join('');
+    document.getElementById('totpRecoveryReveal').classList.remove('hidden');
+    document.getElementById('totpEnablePass').value = '';
+    document.getElementById('totpEnableCode').value = '';
+    renderTOTPState(true, Number(d.recovery_remaining || lastGeneratedRecoveryCodes.length));
+    toast('二次验证（2FA）已成功启用！请立即保存 8 组一次性恢复码');
+  } finally {
+    btn.disabled = false;
+  }
+};
+
+document.getElementById('totpCopyRecoveryBtn').onclick = () => {
+  if (!lastGeneratedRecoveryCodes.length) return;
+  copyPlainText(lastGeneratedRecoveryCodes.join('\n'));
+};
+document.getElementById('totpDownloadRecoveryBtn').onclick = () => {
+  if (!lastGeneratedRecoveryCodes.length) return;
+  const text = [
+    'AeroTunnel Mining 管理后台 2FA 一次性恢复码（请离线妥善保管）',
+    '说明：每组恢复码仅可使用一次，服务端仅保存其 SHA-256 哈希。',
+    '',
+    ...lastGeneratedRecoveryCodes,
+    '',
+  ].join('\r\n');
+  const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'aerotunnel-2fa-recovery-codes.txt';
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 200);
+};
+document.getElementById('totpAckRecoveryBtn').onclick = () => {
+  lastGeneratedRecoveryCodes = [];
+  document.getElementById('totpRecoveryGrid').textContent = '';
+  document.getElementById('totpRecoveryReveal').classList.add('hidden');
+};
+
+document.getElementById('totpDisableBtn').onclick = async () => {
+  const password = document.getElementById('totpDisablePass').value;
+  const code = document.getElementById('totpDisableCode').value.trim();
+  if (!password) return toast('请输入当前管理员密码', true);
+  if (!code) return toast('请输入当前 6 位动态码或恢复码', true);
+  if (!confirm('关闭二次验证后，登录管理后台将不再校验动态口令，确认继续？')) return;
+  const btn = document.getElementById('totpDisableBtn');
+  btn.disabled = true;
+  try {
+    const d = await api('/api/2fa/disable', 'POST', { password, code });
+    if (!d.ok) return toast(d.error || '关闭失败', true);
+    document.getElementById('totpDisablePass').value = '';
+    document.getElementById('totpDisableCode').value = '';
+    document.getElementById('totpRecoveryReveal').classList.add('hidden');
+    lastGeneratedRecoveryCodes = [];
+    renderTOTPState(false, 0);
+    toast('二次验证已关闭');
+  } finally {
+    btn.disabled = false;
+  }
 };
 
 function refreshCurrent() {

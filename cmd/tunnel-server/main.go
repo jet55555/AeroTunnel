@@ -24,12 +24,13 @@ import (
 )
 
 // AppVersion can be overridden at build time with -ldflags "-X main.AppVersion=x.y.z".
-var AppVersion = "1.0.14"
+var AppVersion = "1.0.15"
 
 func main() {
 	cfgPath := flag.String("config", "data/server-config.json", "服务端配置文件路径")
 	logFile := flag.String("log-file", "", "可选: 自动按大小轮转的日志文件路径 (20MB x 3)")
 	resetPwd := flag.Bool("reset-password", false, "重置管理员密码为随机新密码并退出")
+	reset2FA := flag.Bool("reset-2fa", false, "紧急关闭管理后台二次验证（2FA / TOTP）并退出")
 	showVer := flag.Bool("version", false, "显示版本号")
 	doUpdate := flag.Bool("update", false, "一行自更新至最新版本（校验 SHA-256、备份旧版、替换并重启服务，不动 data/）")
 	doRollback := flag.Bool("rollback", false, "回滚至最近一次更新前的备份版本并重启服务")
@@ -98,6 +99,25 @@ func main() {
 			log.Fatalf("保存重置密码失败: %v", err)
 		}
 		fmt.Printf("管理员账号已重置:\n  用户名: admin\n  新密码: %s\n", newPass)
+		return
+	}
+
+	if *reset2FA {
+		cfg.Lock()
+		wasEnabled := cfg.Web.TOTPEnabled
+		cfg.Web.TOTPEnabled = false
+		cfg.Web.TOTPSecret = ""
+		cfg.Web.TOTPRecoveryHashes = nil
+		cfg.Web.TOTPLastStep = 0
+		cfg.Unlock()
+		if err := cfg.Save(); err != nil {
+			log.Fatalf("保存重置 2FA 配置失败: %v", err)
+		}
+		if wasEnabled {
+			fmt.Println("管理后台二次验证（2FA / TOTP）已紧急关闭并清空密钥与恢复码。若服务正在运行，请重启 aerotunnel-server 使配置生效。")
+		} else {
+			fmt.Println("当前配置未启用二次验证（2FA），已确保 2FA 字段清空。")
+		}
 		return
 	}
 

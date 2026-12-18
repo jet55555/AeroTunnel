@@ -24,7 +24,7 @@ import (
 )
 
 // AppVersion can be overridden at build time with -ldflags "-X main.AppVersion=x.y.z".
-var AppVersion = "1.0.14"
+var AppVersion = "1.0.15"
 
 func main() {
 	cfgPath := flag.String("config", "data/client-config.json", "客户端配置文件路径")

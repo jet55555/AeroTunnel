@@ -1,6 +1,13 @@
-# AeroTunnel — 自主可控双端加密隧道与高性能中转系统
+# AeroTunnel Mining — 加密货币矿池加密中转与算力运维系统
 
-AeroTunnel 是一套完全自主研发、**零外部依赖**（纯 Go 标准库实现）的双端加密隧道与 TCP/Stratum 中转加速程序，采用单文件静态编译，支持跨平台部署（Linux `x86_64` / `ARM64` / `ARMv7 OpenWrt` 及 Windows）。
+**AeroTunnel Mining** 是一套专为 **加密货币挖矿与矿场运维** 打造、**零外部依赖**（纯 Go 标准库实现）的双端**矿池加密中转**与 Stratum 代理加速系统，单文件静态编译，支持跨平台部署（Linux `x86_64` / `ARM64` / `ARMv7 OpenWrt` 及 Windows）。
+
+- **核心场景**：矿机 / 矿场局域网 → 抗 DPI 双端加密压缩隧道（`ATTP-Z` / `ATTP-TLS`）→ 全球矿池，支持**屏蔽矿机固件抽水后门（合法钱包白名单护盾 + 多钱包在线热替换）**、多路复用收敛、主备矿池无缝容灾、精准时间片算力分账与 5,000+ 矿机高并发稳定运行。
+- **屏蔽矿机固件抽水后门**：针对第三方超频/改版矿机固件暗藏的抽水后门钱包，支持在服务端配置**多个合法钱包白名单**与**多条热替换规则**——合法矿机钱包原样放行并自动记忆每台矿机的真实 IP 归属；当固件偷切未知后门钱包时，优先按同连接/矿机真实 IP **自动精准返还回原客户自己的钱包**（共享 NAT 冲突或冷启动则回退兜底钱包），无需刷回原厂固件即可保护客户算力不流失。
+- **支持主流加密货币（PoW 挖矿币种）**：
+  - **比特币 (BTC)**（SHA-256）、**莱特币 (LTC) + 狗狗币 (DOGE)**（Scrypt 合并挖矿）、**以太经典 (ETC)**（Etchash）
+  - **Kaspa (KAS)**（kHeavyHash）、**比特现金 (BCH)**（SHA-256）、**大零币 (ZEC)**（Equihash）
+  - **达世币 (DASH)**（X11）、**Alephium (ALPH)**（Blake3）、**Pearl (PRL)**（PearlHash）、**Quantus (QTC)**（Poseidon2），以及任意标准 Stratum / 通用 TCP 矿池协议。
 
 > **源码可见、非开源**：本项目采用 [AeroTunnel Source-Available License 1.0](LICENSE)，允许查看、构建和自用；禁止去除 0.2% 软件服务费率，禁止未经授权的分发、转售或托管服务。商用授权请联系维护者。
 
@@ -51,9 +58,10 @@ AeroTunnel 是一套完全自主研发、**零外部依赖**（纯 Go 标准库�
 ## 二、功能清单
 
 - **服务端管理后台**：
-  - 隐蔽自定义路径（如 `/a1b2c3/`）+ 自动生成 ECDSA P-256 自签名 HTTPS 证书 + PBKDF2-HMAC-SHA256 加盐密码哈希
+  - 隐蔽自定义路径（如 `/a1b2c3/`）+ 自动生成 ECDSA P-256 自签名 HTTPS 证书 + PBKDF2-HMAC-SHA256 加盐密码哈希 + 可选 **2FA / TOTP 二次验证**（RFC 6238、8 组一次性 SHA-256 恢复码、纯 Go 离线 SVG 二维码）
   - 实时总览仪表盘 + 60 秒上下行实时波形图
   - 多端口转发规则管理：支持 `TCP直连`、`TLS监听`、`仅加密隧道（不暴露公网端口）` 三种模式；支持主备上游自动切换与一键测速
+  - **屏蔽矿机固件抽水后门 & 多钱包在线热替换**：支持配置多个合法钱包白名单放行与多条「匹配 → 目标钱包」映射规则，自动拦截并将第三方固件暗藏的抽水后门钱包透明热替换回自有钱包
   - 非侵入式 Stratum 协议增强：被动识别矿机 Worker 名称、统计份额（提交/接受/拒绝），上游响应僵死时仅断开受影响单条会话
   - 一键生成/复制 `AT1.xxx` 客户端接入码（含 SHA-256 完整性校验）
 - **客户端本地控制台**：
@@ -104,6 +112,7 @@ AeroTunnel 是一套完全自主研发、**零外部依赖**（纯 Go 标准库�
 - 客户端一行更新 / 回滚：`.\aerotunnel-client.exe -update`（Linux: `sudo ./aerotunnel-client -update`）/ `-rollback`
 - 自定义源与镜像加速：追加 `-update-url <latest.json地址>` 或 `-update-proxy <镜像前缀>`
 - 服务端重置管理员密码：`./aerotunnel-server -config data/server-config.json -reset-password`
+- 服务端终端应急关闭 2FA：`./aerotunnel-server -config data/server-config.json -reset-2fa`
 - 客户端启动时直接导入接入码：`./aerotunnel-client -token "AT1.xxxx..."`
 
 

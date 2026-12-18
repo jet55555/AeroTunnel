@@ -162,6 +162,7 @@ type ruleRunner struct {
 	compatSelector      *CompatibleFeeSelector
 	feeSched            feeSchedulerRegistry
 	feeCredit           feeCreditBank
+	ownerWallets        ownerWalletCache
 }
 
 func atomicAddFloat64(addr *atomic.Uint64, delta float64) {
@@ -676,7 +677,7 @@ func (m *Manager) handleConn(runner *ruleRunner, clientConn net.Conn, sourceType
 		m.runEfficientFeeProxy(runner, sess, clientConn, upstreamConn, feeTargets, lossless, idleTimeout, obs, closeBoth)
 		return
 	}
-	if !isTransparent && runner.rule.HotReplaceEnabled && runner.rule.HotReplaceWallet != "" {
+	if !isTransparent && runner.rule.HasActiveHotReplace() {
 		m.runHotReplaceProxy(runner, sess, clientConn, upstreamConn, idleTimeout, obs, closeBoth)
 		return
 	}

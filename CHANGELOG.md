@@ -3,6 +3,36 @@
 All notable changes to AeroTunnel are documented here.
 The project uses a unified product version for server and client releases.
 
+## v1.0.15
+
+- Added zero-dependency two-factor authentication (2FA / RFC 6238 TOTP) for the server
+  management panel:
+  - Implemented standard RFC 6238 TOTP (`internal/crypto/totp.go`: HMAC-SHA1, 30s period,
+    6-digit codes, ±1 time-step tolerance, constant-time comparison, and single-code
+    anti-replay via persisted `totp_last_step`), 8 one-time recovery codes stored strictly
+    as SHA-256 hashes, and a pure Go offline ISO/IEC 18004 SVG QR code encoder
+    (`internal/crypto/qrcode.go`, zero external CDN or third-party dependencies).
+  - Added backward-compatible `omitempty` 2FA fields to `WebConfig`, protected setup/enable/
+    disable endpoints (`/api/2fa/setup`, `/api/2fa/enable`, `/api/2fa/disable`), and two-step
+    2FA/recovery login verification integrated with `LoginLimiter` brute-force lockout.
+  - Added 2FA dynamic code input to the server login view and a 2FA management card
+    (offline QR binding, one-time recovery code copy/download, and disable flow) to the
+    server settings page (`internal/web/server.html`).
+  - Added `-reset-2fa` emergency CLI flag to `aerotunnel-server` to disable 2FA locally
+    when an authenticator device is lost.
+- Upgraded wallet/worker hot-replacement into a multi-rule + legitimate wallet whitelist
+  shield (`hot_replace_rules`, `hot_replace_whitelist` with full legacy compatibility) to
+  block hidden devfee backdoors in third-party miner firmware: whitelisted wallets pass
+  through untouched while recording per-connection and per-miner-IP ownership (with shared
+  NAT ambiguity protection), automatically returning intercepted firmware backdoor logins
+  directly back to the affected customer's own wallet (or fallback rule when unknown).
+- Updated new forwarding rule default protocol in `server.html` to `ATTP-Z` compressed
+  encrypted tunnel (`attp_z`), while keeping legacy config compatibility intact.
+- Refined product branding and descriptions to **AeroTunnel Mining** across Web consoles,
+  default config titles, and `README.md`, highlighting encrypted mining-pool relay,
+  miner firmware backdoor shielding, and supported PoW coins (BTC, LTC, DOGE, ETC, KAS,
+  BCH, ZEC, DASH, ALPH, PRL, QTC).
+
 ## v1.0.14
 
 - High-concurrency memory and CPU optimizations for 5,000+ miner deployments:

@@ -26,16 +26,20 @@ import (
 
 // PanelServer serves the embedded Web UI and REST control API for tunnel-server.
 type PanelServer struct {
-	cfg          *config.ServerConfig
-	manager      *proxy.Manager
-	tunnel       *TunnelServer
-	logger       *proxy.LogBuffer
-	certHolder   *atcrypto.CertHolder
-	loginLimiter *atcrypto.LoginLimiter
-	dataDir      string
-	acmeMu       sync.Mutex
-	updater      *updateChecker
-	version      string
+	cfg               *config.ServerConfig
+	manager           *proxy.Manager
+	tunnel            *TunnelServer
+	logger            *proxy.LogBuffer
+	certHolder        *atcrypto.CertHolder
+	loginLimiter      *atcrypto.LoginLimiter
+	dataDir           string
+	acmeMu            sync.Mutex
+	totpMu            sync.Mutex
+	pendingTOTPSecret string
+	pendingTOTPExp    time.Time
+	nowFn             func() time.Time
+	updater           *updateChecker
+	version           string
 }
 
 func NewPanelServer(cfg *config.ServerConfig, manager *proxy.Manager, tunnel *TunnelServer, logger *proxy.LogBuffer, tlsCert tls.Certificate, version string) *PanelServer {
@@ -267,6 +271,12 @@ func (p *PanelServer) route(w http.ResponseWriter, r *http.Request) {
 		p.handleSaveSettings(w, r)
 	case path == "/api/api-key" && r.Method == http.MethodPost:
 		p.handleReadonlyAPIKey(w, r)
+	case path == "/api/2fa/setup" && r.Method == http.MethodPost:
+		p.handle2FASetup(w, r)
+	case path == "/api/2fa/enable" && r.Method == http.MethodPost:
+		p.handle2FAEnable(w, r)
+	case path == "/api/2fa/disable" && r.Method == http.MethodPost:
+		p.handle2FADisable(w, r)
 	case path == "/api/cert" && r.Method == http.MethodGet:
 		p.handleGetCert(w, r)
 	case path == "/api/cert/acme" && r.Method == http.MethodPost:
@@ -329,6 +339,7 @@ func (p *PanelServer) handleLogin(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Username string `json:"username"`
 		Password string `json:"password"`
+		TOTPCode string `json:"totp_code"`
 	}
 	if err := decodeJSON(r, &req); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "请求格式错误"})
@@ -339,6 +350,7 @@ func (p *PanelServer) handleLogin(w http.ResponseWriter, r *http.Request) {
 	validHash := p.cfg.Web.PasswordHash
 	secret := p.cfg.Web.JWTSecret
 	enableTLS := p.cfg.Web.EnableTLS
+	totpEnabled := p.cfg.Web.TOTPEnabled
 	p.cfg.RUnlock()
 
 	if req.Username != validUser || !atcrypto.VerifyPassword(req.Password, validHash) {
@@ -355,6 +367,44 @@ func (p *PanelServer) handleLogin(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusUnauthorized, map[string]any{"ok": false, "error": "用户名或密码错误"})
 		return
 	}
+
+	var totpRes totpVerifyResult
+	if totpEnabled {
+		code := strings.TrimSpace(req.TOTPCode)
+		if code == "" {
+			writeJSON(w, http.StatusUnauthorized, map[string]any{
+				"ok":          false,
+				"require_2fa": true,
+				"error":       "请输入 6 位动态验证码或恢复码",
+			})
+			return
+		}
+		var err error
+		totpRes, err = p.verifyAndConsumeSecondFactor(code, p.now())
+		if err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]any{"ok": false, "error": "二次验证状态持久化失败"})
+			return
+		}
+		if !totpRes.OK {
+			locked, lockSec := p.loginLimiter.RecordFailure(r.RemoteAddr)
+			if locked {
+				p.logger.Warn("auth", "二次验证连续失败触发防爆破保护，已临时封禁 IP (%s) %d 秒", r.RemoteAddr, lockSec)
+				writeJSON(w, http.StatusTooManyRequests, map[string]any{
+					"ok":          false,
+					"require_2fa": true,
+					"error":       fmt.Sprintf("连续验证失败次数过多，已锁定 %d 分钟", lockSec/60),
+				})
+				return
+			}
+			p.logger.Warn("auth", "管理后台二次验证失败: user=%s ip=%s", req.Username, r.RemoteAddr)
+			writeJSON(w, http.StatusUnauthorized, map[string]any{
+				"ok":          false,
+				"require_2fa": true,
+				"error":       "动态验证码或恢复码无效（或已使用），请重试",
+			})
+			return
+		}
+	}
 	p.loginLimiter.RecordSuccess(r.RemoteAddr)
 
 	tok := atcrypto.SignSession(secret, validUser, 24*time.Hour)
@@ -367,8 +417,15 @@ func (p *PanelServer) handleLogin(w http.ResponseWriter, r *http.Request) {
 		SameSite: http.SameSiteLaxMode,
 		MaxAge:   86400,
 	})
-	p.logger.Info("auth", "管理员 %s 登录成功 (%s)", validUser, r.RemoteAddr)
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "token": tok, "username": validUser})
+	resp := map[string]any{"ok": true, "token": tok, "username": validUser}
+	if totpRes.UsedRecovery {
+		p.logger.Warn("auth", "管理员 %s 使用一次性恢复码登录成功 (%s)，剩余 %d 组恢复码", validUser, r.RemoteAddr, totpRes.RecoveryRemaining)
+		resp["used_recovery"] = true
+		resp["recovery_remaining"] = totpRes.RecoveryRemaining
+	} else {
+		p.logger.Info("auth", "管理员 %s 登录成功 (%s)", validUser, r.RemoteAddr)
+	}
+	writeJSON(w, http.StatusOK, resp)
 }
 
 func (p *PanelServer) handleLogout(w http.ResponseWriter, r *http.Request) {
@@ -652,6 +709,44 @@ func (p *PanelServer) handleSaveRule(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.IdleTimeoutSec <= 0 {
 		req.IdleTimeoutSec = 300
+	}
+
+	// Normalize multi-wallet hot-replace rules and legitimate wallet whitelist.
+	if len(req.HotReplaceRules) > 0 {
+		cleanHR := make([]config.HotReplaceRule, 0, len(req.HotReplaceRules))
+		for _, hr := range req.HotReplaceRules {
+			w := strings.TrimSpace(hr.Wallet)
+			if w == "" {
+				continue
+			}
+			cleanHR = append(cleanHR, config.HotReplaceRule{
+				Match:  strings.TrimSpace(hr.Match),
+				Wallet: w,
+				Worker: strings.TrimSpace(hr.Worker),
+			})
+		}
+		req.HotReplaceRules = cleanHR
+		// Avoid stale legacy single-rule values overriding edited multi-rule lists.
+		req.HotReplaceMatch = ""
+		req.HotReplaceWallet = ""
+		req.HotReplaceWorker = ""
+	}
+	if len(req.HotReplaceWhitelist) > 0 {
+		seenWL := make(map[string]struct{}, len(req.HotReplaceWhitelist))
+		cleanWL := make([]string, 0, len(req.HotReplaceWhitelist))
+		for _, w := range req.HotReplaceWhitelist {
+			w = strings.TrimSpace(w)
+			if w == "" {
+				continue
+			}
+			key := strings.ToLower(w)
+			if _, dup := seenWL[key]; dup {
+				continue
+			}
+			seenWL[key] = struct{}{}
+			cleanWL = append(cleanWL, w)
+		}
+		req.HotReplaceWhitelist = cleanWL
 	}
 
 	p.cfg.Lock()
@@ -1172,6 +1267,9 @@ func (p *PanelServer) handleGetSettings(w http.ResponseWriter, r *http.Request) 
 			"api_readonly_enabled": wcfg.APIReadonlyEnabled,
 			"api_readonly_hint":    wcfg.APIReadonlyHint,
 			"api_readonly_ips":     wcfg.APIReadonlyIPs,
+
+			"totp_enabled":            wcfg.TOTPEnabled,
+			"totp_recovery_remaining": len(wcfg.TOTPRecoveryHashes),
 		},
 	})
 }
