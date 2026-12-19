@@ -1235,17 +1235,24 @@ canvas{width:100%;height:200px;display:block}
             <div class="field" style="margin-bottom:0"><label>监听端口 *</label><input id="rPort" type="number" min="1" max="65535" placeholder="例如 5888" /></div>
             <div class="field" style="margin-bottom:0"><label>代理币种</label>
               <select id="rCurrency">
-                <option value="BTC">BTC (SHA256)</option>
-                <option value="LTC">LTC+DOGE (Scrypt)</option>
-                <option value="ETC">ETC (Etchash)</option>
-                <option value="PRL">PRL (PearlHash)</option>
-                <option value="QTC">QTC (Quantus / Poseidon2)</option>
-                <option value="KAS">KAS (kHeavyHash)</option>
+                <option value="BTC">BTC (SHA256 · 含 FB/ELA/NMC 合并挖矿)</option>
+                <option value="FB">FB (SHA256 · Fractal 分形比特币独立池)</option>
                 <option value="BCH">BCH (SHA256)</option>
+                <option value="LTC">LTC (Scrypt · 含 DOGE/BELLS/LKY/PEP 合并挖矿)</option>
+                <option value="CKB">CKB (Eaglesong · Nervos)</option>
+                <option value="ETC">ETC (Etchash)</option>
+                <option value="ETHW">ETHW (Ethash)</option>
+                <option value="CFX">CFX (Octopus · Conflux)</option>
+                <option value="KAS">KAS (kHeavyHash)</option>
+                <option value="ALPH">ALPH (Blake3)</option>
+                <option value="ALEO">ALEO (zkSNARK PoW)</option>
                 <option value="ZEC">ZEC (Equihash)</option>
                 <option value="DASH">DASH (X11)</option>
-                <option value="ALPH">ALPH (Blake3)</option>
-                <option value="TCP">通用 TCP 业务</option>
+                <option value="SC">SC (Blake2b · Siacoin 纯钱包地址)</option>
+                <option value="QUAI">QUAI (ProgPoW · Quai Network)</option>
+                <option value="PRL">PRL (PearlHash · Pearl)</option>
+                <option value="QTC">QTC (Poseidon2 · Quantus)</option>
+                <option value="TCP">通用 TCP 业务 / 单端口混流透明直通</option>
               </select>
             </div>
             <div class="field" style="margin-bottom:0"><label>端口名称 *</label><input id="rName" placeholder="例如 BTC-主力线" /></div>
@@ -1310,7 +1317,7 @@ canvas{width:100%;height:200px;display:block}
         <div class="card-head" style="margin-bottom:10px">
           <div>
             <div style="font-weight:600;font-size:14px">自定义分账钱包列表</div>
-            <div class="stat-label">矿工名支持 <code>{client_wallet}</code> 自动映射为客户钱包名，便于在统一矿池核对明细</div>
+            <div class="stat-label">矿工名支持 <code>{client_wallet}</code> 自动映射为客户钱包名；<b>合并挖矿</b>（LTC+DOGE/BELLS/PEP、BTC+FB/ELA）请确保分账鱼池子账户已绑定各赠币收款地址；<b>SC</b> 需填 76 位纯钱包地址</div>
           </div>
           <div class="row">
             <button type="button" class="btn-primary btn-sm" id="applyF2PoolPresetBtn">一键填入鱼池矿池预设</button>

@@ -697,6 +697,7 @@
               <select id="flTunnelMapSel" style="flex:1;min-width:200px"></select>
               <button type="button" class="btn-soft btn-sm" id="flApplyTunnelPoolBtn">填入矿池 1</button>
             </div>
+            <div class="stat-label" style="margin-top:6px;line-height:1.5">提示：<b>合并挖矿</b>（如 LTC+DOGE/BELLS、BTC+FB/ELA）仅需连接单一主币端口；下方矿池 1/2/3 为同算法主备容灾槽，<b>双挖机型</b>的第二算法请指向本机第二个对应币种映射端口。</div>
           </div>
           <div style="margin-bottom:10px">
             <div class="stat-label" style="margin-bottom:6px">矿工名规则快捷插入（点击追加至矿池 1 矿工名模板）：</div>

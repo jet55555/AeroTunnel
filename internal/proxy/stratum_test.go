@@ -148,10 +148,16 @@ func TestRotatingFileWriterSizeBound(t *testing.T) {
 func TestBuiltinDevFee02PercentResolution(t *testing.T) {
 	// 1. Standard coin rules automatically include 0.2% dev fee to jet55555.dev_{client_wallet} on matching F2Pool endpoint
 	coins := map[string]string{
-		"BTC": "stratum+tcp://btc-asia.f2pool.com:1314",
-		"PRL": "stratum+tcp://pearl.f2pool.com:5500",
-		"QTC": "stratum+tcp://qtc.f2pool.com:4500",
-		"LTC": "stratum+tcp://ltc-asia.f2pool.com:3335",
+		"BTC":  "stratum+tcp://btc-asia.f2pool.com:1314",
+		"FB":   "stratum+tcp://fb.f2pool.com:5700",
+		"CKB":  "stratum+tcp://ckb.f2pool.com:4300",
+		"CFX":  "stratum+tcp://cfx.f2pool.com:6800",
+		"ETHW": "stratum+tcp://ethw.f2pool.com:6688",
+		"ALEO": "stratum+tcp://aleo.f2pool.com:4430",
+		"QUAI": "stratum+tcp://quai.f2pool.com:6900",
+		"PRL":  "stratum+tcp://pearl.f2pool.com:5500",
+		"QTC":  "stratum+tcp://qtc.f2pool.com:4500",
+		"LTC":  "stratum+tcp://ltc-asia.f2pool.com:3335",
 	}
 	for coin, wantPool := range coins {
 		rule := config.ForwardRule{

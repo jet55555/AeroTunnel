@@ -3,6 +3,17 @@
 All notable changes to AeroTunnel are documented here.
 The project uses a unified product version for server and client releases.
 
+## v1.1.1
+
+- Highlighted the core 2-in-1 product positioning (**"Encrypted Tunnel + Multi-Brand LAN Miner Fleet in One ~7 MB Zero-Dependency Binary"**) in `README.md`, adding a head-to-head comparison table against fragmented multi-tool setups and a complete Merged Mining (`AuxPoW`) & Dual Mining architecture and configuration guide.
+- Expanded built-in F2Pool active PoW mainchain presets from 10 to **17 coins** (`BTC`, `FB`, `BCH`, `LTC`, `CKB`, `ETC`, `ETHW`, `CFX`, `KAS`, `ALPH`, `ALEO`, `ZEC`, `DASH`, `SC`, `QUAI`, `PRL`, `QTC`), excluding delisted F2Pool pools (`RVN`, `HNS`, `IRON`, `ZEN`, `KDA`, `SPACE`, `NEXA`):
+  - Added Fractal Bitcoin (`FB`) standalone SHA-256d pool to dynamic `mining.suggest_difficulty` high-difficulty alignment in `internal/proxy/splitter.go` alongside `BTC` and `BCH`.
+  - Automatically exempted pure wallet-address mining coin Siacoin (`SC`) from account-based built-in service fee resolution in `internal/config/devfee.go` so `sc.f2pool.com` never receives an F2Pool account username.
+  - Updated `server.html` currency selector with merged-mining ecosystem annotations (`LTC + DOGE/BELLS/LKY/PEP/JKC`, `BTC + FB/ELA/NMC`) and F2Pool subaccount bonus-coin payout address reminders.
+- Natural local LAN IP integration for client port mappings (`internal/miner/types.go`, `internal/client/http_api.go`, `internal/web/client.html`, `internal/web/client_fleet.js`):
+  - Upgraded `DetectLocalLANIP()` / `DetectLocalLANIPs()` to prioritize the kernel's primary outbound private IPv4 route ahead of WSL / Hyper-V / Docker / VMware virtual adapters and exposed them in `/api/status`.
+  - Pre-filled the detected local LAN IP automatically when adding a new local port mapping in `client.html` with one-click NIC / `0.0.0.0` selector chips, live `stratum+tcp://<LAN_IP>:<Port>` preview, and direct `<LAN_IP>:<Port>` display + one-click copy in the mappings table.
+
 ## v1.1.0
 
 - Added zero-dependency multi-brand LAN miner fleet management (`internal/miner`, integrated into `tunnel-client` and `internal/web/client_fleet.js`):

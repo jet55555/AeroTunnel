@@ -1,19 +1,27 @@
-# AeroTunnel Mining — 加密货币矿池加密中转与算力运维系统
+# AeroTunnel Mining — 加密隧道 + 矿机群控二合一矿场运维系统
 
-**AeroTunnel Mining** 是一套专为 **加密货币挖矿与矿场运维** 打造、**零外部依赖**（纯 Go 标准库实现）的双端**矿池加密中转**与 Stratum 代理加速系统，单文件静态编译，支持跨平台部署（Linux `x86_64` / `ARM64` / `ARMv7 OpenWrt` 及 Windows）。
+> **核心定位：加密隧道 + 矿机群控，一个软件全搞定** —— 独创「抗 DPI 双端矿池加密中转」与「跨品牌局域网矿机群控 + 免密进后台」深度融合的零依赖（~7 MB 单文件）矿场运维系统。
 
-- **核心场景**：矿机 / 矿场局域网 → 抗 DPI 双端加密压缩隧道（`ATTP-Z` / `ATTP-TLS`）→ 全球矿池，支持**屏蔽矿机固件抽水后门（合法钱包白名单护盾 + 多钱包在线热替换）**、多路复用收敛、主备矿池无缝容灾、精准时间片算力分账与 5,000+ 矿机高并发稳定运行。
-- **屏蔽矿机固件抽水后门**：针对第三方超频/改版矿机固件暗藏的抽水后门钱包，支持在服务端配置**多个合法钱包白名单**与**多条热替换规则**——合法矿机钱包原样放行并自动记忆每台矿机的真实 IP 归属；当固件偷切未知后门钱包时，优先按同连接/矿机真实 IP **自动精准返还回原客户自己的钱包**（共享 NAT 冲突或冷启动则回退兜底钱包），无需刷回原厂固件即可保护客户算力不流失。
-- **支持主流加密货币（PoW 挖矿币种）**：
-  - **比特币 (BTC)**（SHA-256）、**莱特币 (LTC) + 狗狗币 (DOGE)**（Scrypt 合并挖矿）、**以太经典 (ETC)**（Etchash）
-  - **Kaspa (KAS)**（kHeavyHash）、**比特现金 (BCH)**（SHA-256）、**大零币 (ZEC)**（Equihash）
-  - **达世币 (DASH)**（X11）、**Alephium (ALPH)**（Blake3）、**Pearl (PRL)**（PearlHash）、**Quantus (QTC)**（Poseidon2），以及任意标准 Stratum / 通用 TCP 矿池协议。
+**AeroTunnel Mining** 采用**纯 Go 标准库、零第三方依赖**构建，单文件静态编译，跨平台覆盖 Windows（原生无黑框系统托盘）、Linux `x86_64` / `ARM64` 及 `ARMv7 OpenWrt` 软路由，彻底终结矿场「装一套中转代理 + 再装两三套品牌群控工具」的割裂运维历史：
+
+- **为什么与众不同（二合一闭环）**：客户端既是**抗 DPI 双端加密多路复用网关（`ATTP-Z` / `ATTP-TLS` + `Mux`）**，又是**全品牌局域网矿机群控中心（蚂蚁 / 神马 / 阿瓦隆 / 通用 4028 + 本地免密进后台）**。粘贴服务端 `AT1.xxx` 接入码自动建好带本机局域网 IP 的加密端口 → 同界面扫出全网段矿机 → **批量改池一键指向本机加密端口下发** → 隧道延迟、算力、功耗、水冷温度、免密进矿机后台同屏闭环管理。
+- **屏蔽矿机固件抽水后门**：针对第三方超频/改版矿机固件暗藏的抽水后门钱包，支持在服务端配置**多个合法钱包白名单**与**多条热替换规则**——合法矿机钱包原样放行并自动记忆每台矿机的真实 IP 归属；当固件偷切未知后门钱包时，优先按同连接/矿机真实 IP **自动精准返还回原客户自己的钱包**（共享 NAT 冲突或冷启动则回退兜底钱包），无需刷回原厂固件即可保护算力不流失。
+- **完整覆盖鱼池（F2Pool）全量 17 大在运 PoW 主链 + 10+ 合并挖矿赠币**：原生内置 `BTC`、`FB`（分形比特币独立池）、`BCH`、`LTC`、`CKB`、`ETC`、`ETHW`、`CFX`、`KAS`、`ALPH`、`ALEO`、`ZEC`、`DASH`、`SC`、`QUAI`、`PRL`、`QTC` 官方预设与分账支持，无缝兼容 **LTC 一机多挖（DOGE/BELLS/LKY/PEP/JKC 等）**、**BTC 合并挖矿（FB/ELA/NMC 等）** 与**双挖（Dual Mining）**，并兼容任意标准 Stratum / 通用 TCP 矿池。
+
+### 二合一架构 vs 传统矿场割裂方案
+
+| 运维维度 | 传统方案（2～4 套软件拼凑） | AeroTunnel Mining（加密 + 群控二合一） |
+|---|---|---|
+| **软件数量与体积** | 中转代理 1 套 + 蚂蚁/神马/阿瓦隆官方群控各 1 套（或臃肿数据库监控平台） | **1 个 ~7 MB 单文件客户端**，零外部依赖、解压即用、Windows 无黑框常驻托盘 |
+| **加密接入工作流** | 配好中转后查本机 IP → 切到各品牌群控软件重新扫网段 → 手工填本地代理 IP:端口 | 导入接入码或新增映射**自动带入本机局域网 IP** → 同界面扫全品牌矿机 → **批量改池一键关联本机加密端口** |
+| **日常巡检与进后台** | 中转软件只见连接数，不见矿机高温/掉板/功耗；打开矿机网页每次都要查密码表弹窗输入 | **隧道流量/RTT + 算力/功耗/水冷均温峰值 + 点击 IP 本地免密反代直达矿机后台**同屏完成 |
+| **多品牌混跑支持** | 蚂蚁、神马、阿瓦隆混跑需同时开 3 个窗口来回切 | 一个表格统一纳管 **蚂蚁 + 神马（含 API 2.2.3 水冷）+ 阿瓦隆（水冷校准）+ 通用 4028** |
 
 > **源码可见、非开源**：本项目采用 [AeroTunnel Source-Available License 1.0](LICENSE)，允许查看、构建和自用；禁止去除 0.2% 软件服务费率，禁止未经授权的分发、转售或托管服务。商用授权与技术支持请联系 QQ：**3440413**。
 
 ---
 
-## 界面预览与核心卖点（v1.1.0）
+## 界面预览与核心卖点（v1.1.1）
 
 ### 1. 全品牌矿机局域网群控（蚂蚁 / 神马 / 阿瓦隆 / 通用 4028 · 莫兰迪深色）
 - 纯 Go 零依赖本地网段并发扫描与自动巡检，完整适配**蚂蚁 Antminer**（含 S21e Hyd / S21 Pro / L9 实测与能效估算功耗）、**神马 WhatsMiner**（含 API 2.2.3 / M63S++ 水冷采集）与**阿瓦隆 Avalon**（含 1566HA / 15xHY 水冷均温与峰值阈值校准）。
@@ -55,7 +63,7 @@
 
 1. **服务端**：Linux VPS 上解压服务端包，执行 `bash install-server.sh`，按提示完成安装并记录后台地址、密码和 `AT1.xxx` 接入码。
 2. **客户端**：解压客户端包，Windows 直接双击 `aerotunnel-client.exe` 或 `双击启动客户端.bat`（无黑框自动驻留右下角托盘）；Linux 执行 `sudo bash install-client.sh` 选择安装。
-3. **接入**：打开客户端控制台，粘贴 `AT1.xxx` 接入码完成导入；矿机矿池地址填写 `客户端局域网IP:映射端口`。
+3. **接入**：打开客户端控制台，粘贴 `AT1.xxx` 接入码完成导入（映射列表与新增映射均自动识别并展示 `本机局域网IP:端口` 可一键复制）；直接在「矿机群控」页扫描局域网并一键将矿池指向本机加密映射端口。
 
 更多文档：
 
@@ -97,7 +105,55 @@
   - **本地免密后台反代 & 默认密码管理（v1.1.0）**：支持点击矿机 IP 通过本机反代免密直达矿机 Web 后台（蚂蚁 HTTP Digest 零弹窗直通，神马/阿瓦隆自动填充，私网防 SSRF 护栏），支持「品牌默认 + 型号/网段覆盖」分级凭证
   - **Windows 无黑框原生系统托盘（v1.1.0）**：纯 Go Win32 API 零依赖实现，高清绿蓝 Logo 图标、单实例防重复、左键打开控制台、右键查看日志/数据目录/优雅退出
   - **统一三皮肤宽屏控制台（v1.1.0）**：双端顶栏一体外观胶囊，支持浅色/深色 × 清透莫兰迪 / 苹果霜白 / 钛金工业主题实时切换
-  - 一键导入 `AT1.xxx` 接入码自动同步密钥与端口映射表，一键测试加密隧道真实 RTT 延迟，支持主备隧道故障切换、实时流量监控与运行日志
+  - 一键导入 `AT1.xxx` 接入码自动同步密钥与端口映射表；手动新增本地监听映射时**自动识别并带入本机真实局域网 IP**（智能过滤虚拟网卡，支持多网卡点选与一键复制矿机接入地址）
+
+---
+
+## 二（附）、支持币种全景矩阵 & 合并挖矿 / 双挖处理机制
+
+### 1. 鱼池（F2Pool）全量 17 大在运 PoW 主链内置支持表
+
+系统已同步鱼池最新在运 PoW 矿池清单（已自动剔除鱼池已关停的 RVN / HNS / IRON / ZEN / KDA / SPACE / NEXA 失效矿池），开箱提供官方 Stratum 预设与精准时间片分账支持：
+
+| 币种代号 | 名称与算法 | 内置鱼池官方预设地址 | 挖矿账户模式 & 合并挖矿生态说明 |
+|---|---|---|---|
+| **BTC** | Bitcoin (`SHA-256d`) | `stratum+tcp://btc-asia.f2pool.com:1314` | 鱼池账户名 · **自动合并挖矿 `FB` + `ELA` + `NMC` + `HTR`**（高难度 `suggest_difficulty` 自适应对齐） |
+| **FB** | Fractal Bitcoin (`SHA-256d`) | `stratum+tcp://fb.f2pool.com:5700` | 鱼池账户名 · 分形比特币无许可独立算力池（已启用 SHA-256 高难度自适应对齐） |
+| **BCH** | Bitcoin Cash (`SHA-256d`) | `stratum+tcp://b4c.f2pool.com:1228` | 鱼池账户名 · 已启用 SHA-256 高难度自适应对齐 |
+| **LTC** | Litecoin (`Scrypt`) | `stratum+tcp://ltc-asia.f2pool.com:3335` | 鱼池账户名 · **自动合并挖矿 `DOGE` + `BELLS` + `LKY` + `PEP` + `JKC` + `DINGO` + `SHIC`** |
+| **CKB** | Nervos Network (`Eaglesong`) | `stratum+tcp://ckb.f2pool.com:4300` | 鱼池账户名 · 蚂蚁 K7 / 金贝 CK 系列主力币种 |
+| **ETC** | Ethereum Classic (`Etchash`) | `stratum+tcp://etc-asia.f2pool.com:8008` | 鱼池账户名 · 兼容 Stratum 与 `eth_submitLogin` / `eth_submitWork` |
+| **ETHW** | EthereumPoW (`Ethash`) | `stratum+tcp://ethw.f2pool.com:6688` | 鱼池账户名 · 蚂蚁 E9 Pro / 茉莉 X16 系列直连 |
+| **CFX** | Conflux (`Octopus`) | `stratum+tcp://cfx.f2pool.com:6800` | 鱼池账户名 · 标准 / Eth 系 Stratum 兼容 |
+| **KAS** | Kaspa (`kHeavyHash`) | `stratum+tcp://kas.f2pool.com:1430` | 鱼池账户名 · 蚂蚁 KS 系列 / 冰河 KS 系列直连 |
+| **ALPH** | Alephium (`Blake3`) | `stratum+tcp://alph-asia.f2pool.com:5630` | 鱼池账户名 · 蚂蚁 AL1 / 金贝 AL 系列 / 冰河 AL 系列直连 |
+| **ALEO** | Aleo (`zkSNARK PoW`) | `stratum+tcp://aleo.f2pool.com:4430` | 鱼池账户名 · 标准 TCP Stratum（SSL 端口为 `aleo.f2pool.com:4420`） |
+| **ZEC** | Zcash (`Equihash`) | `stratum+tcp://zec.f2pool.com:3357` | 鱼池账户名 · 蚂蚁 Z15 Pro 等 Equihash ASIC 直连 |
+| **DASH** | Dash (`X11`) | `stratum+tcp://dash.f2pool.com:5588` | 鱼池账户名 · 蚂蚁 D9 / D7 等 X11 ASIC 直连 |
+| **SC** | Siacoin (`Blake2b-Sia`) | `stratum+tcp://sc.f2pool.com:7788` | **免登录纯 76 位钱包地址挖矿**（系统自动豁免账户名内置服务费，自定义分账需填 SC 钱包地址） |
+| **QUAI** | Quai Network (`ProgPoW`) | `stratum+tcp://quai.f2pool.com:6900` | 鱼池账户名 · 标准 Stratum 直连 |
+| **PRL** | Pearl (`PearlHash`) | `stratum+tcp://pearl.f2pool.com:5500` | 鱼池账户名 · 原生支持对象式 `mining.notify` / `target` 难度解析 |
+| **QTC** | Quantus (`Poseidon2`) | `stratum+tcp://qtc.f2pool.com:4500` | 鱼池账户名 · 标准 Stratum 直连 |
+
+> 除以上 17 大鱼池预设币种外，AeroTunnel 同样支持接入 ViaBTC、AntPool、SpiderPool、Binance Pool、2Miners、WoolyPooly 等任意全球矿池，或使用 **`TP 透明直转 / 通用 TCP`** 模式承载任意私有协议流量。
+
+### 2. 合并挖矿（Merged Mining）与双挖（Dual Mining）处理机制
+
+AeroTunnel 针对**合并挖矿（单连接一机多收）**与**双挖（单机双算法双连接）**两种完全不同的底层协议模型做了原生适配：
+
+1. **合并挖矿（Merged Mining / AuxPoW）—— 如 `LTC + DOGE/BELLS/LKY/PEP/JKC`、`BTC + FB/ELA/NMC`**
+   - **协议原理**：矿机（如蚂蚁 L9 / L7、S21）全程**只建立 1 条 Stratum 连接、只提交 1 份主链 Share**，所有赠币均由矿池服务端按接收该份额的**子账户**自动同步核算派发，无需开启第二个端口，也不增加任何网络带宽。
+   - **转发与分账归属**：
+     - 正常挖矿窗口：份额以客户矿工号送达矿池，客户子账户自动获得 100% 主币 + 全部合并赠币收益；
+     - 分账时间窗口：时间片切至分账子账户时，矿池按时间片比例将主币**连同全部合并赠币（DOGE / BELLS / PEP / FB / ELA 等）**自动结算至分账鱼池子账户。
+   - **运维必读提醒**：使用合并挖矿分账时，**请务必提前在鱼池后台为你的分账收款子账户绑定好 DOGE、BELLS、LKY、PEP、FB、ELA 等全部赠币的收款钱包地址**，避免因未绑定地址导致矿池无法派发赠币。
+
+2. **双挖（Dual Mining）—— 如 `ETC + KAS`、`ETC + ALPH`、`CFX + KAS` 或 `+ ZIL`**
+   - **主流独立双连接双挖**：双挖矿机/内核会同时向 **2 个不同矿池端口** 发起 2 条独立 Stratum 连接。
+     - **标准配法**：在服务端分别创建主币规则（如 `15801` 选 `ETC`）与副币规则（如 `15802` 选 `KAS`）→ 复制**同一个 `AT1.xxx` 接入码**导入客户端，客户端自动在本地同时监听 `<本机局域网IP>:15801` 与 `<本机局域网IP>:15802` → 矿机主算法填 `:15801`、副算法（Dual Pool）填 `:15802`。
+     - **底层优势**：两条算法流在客户端自动汇入**同一个 `ATTP / Mux` 加密连接池**出境（无需部署两套客户端），在服务端按各自币种**独立统计算力曲线、独立按时间片分账到对应币种鱼池预设**（ETC 进 ETC 池，KAS 进 KAS 池，绝不跨币种串流）。
+   - **单端口分时混流代理（如部分第三方 `+ ZIL` 单端口切换池）**：若上游矿池本身在单条 TCP 连接内混发两种异构协议报文，建议将该服务端端口设为 `TP 透明直转` 或 `通用 TCP` 模式走纯加密隧道直通，避免单币种分账状态机干扰切币帧。
+   - **群控批量改池防呆**：标准 ASIC 矿机的 `矿池 1 / 矿池 2 / 矿池 3` 均为**同一算法的主备容灾槽位**；合并挖矿机型只需填主币端口，双挖机型的第二算法请配置到其专属副币矿池栏位。
 
 ---
 
@@ -125,7 +181,7 @@
 - **客户端**：将对应架构的 `aerotunnel-client-linux-*` 与 `scripts/install-client.sh` 上传到 Linux/OpenWrt，执行 `bash install-client.sh` 即可完成部署；升级时选择 `6. 升级客户端（保留 data）`。
 
 ### 4. Windows 客户端升级（配置不动，矿机自动重连）
-新版包文件名带版本号，例如 `AeroTunnel-Client-Windows-x64-v1.1.0.zip`，包内附 **《升级说明.txt》**。
+新版包文件名带版本号，例如 `AeroTunnel-Client-Windows-x64-v1.1.1.zip`，包内附 **《升级说明.txt》**。
 
 1. 把新版 `aerotunnel-client.exe` 复制到旧客户端目录，并改名为 `aerotunnel-client-windows-amd64.exe`（不要直接覆盖正在运行的 exe）。
 2. 把包内 `update-client.ps1`、`update-client.bat`、`stop-client.ps1`、`stop-client.bat` 复制到旧目录（旧目录已有可跳过）。

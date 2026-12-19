@@ -446,12 +446,46 @@ func DetectLocalSubnets() []string {
 	return out
 }
 
-// DetectLocalLANIP returns the preferred non-loopback private IPv4 of this client host.
-func DetectLocalLANIP() string {
+// isVirtualAdapterName identifies Hyper-V / WSL / Docker / VMware / VPN virtual NIC names
+// so physical LAN interfaces are preferred when pre-filling local listening IPs.
+func isVirtualAdapterName(name string) bool {
+	n := strings.ToLower(strings.TrimSpace(name))
+	for _, kw := range []string{"vethernet", "wsl", "docker", "vmware", "virtualbox", "vbox", "loopback", "tailscale", "zerotier", "wireguard", "tun", "tap"} {
+		if strings.Contains(n, kw) {
+			return true
+		}
+	}
+	return false
+}
+
+// DetectLocalLANIPs returns all active non-loopback private IPv4 addresses on this host,
+// ordered with the kernel's primary outbound LAN interface first and virtual adapters last.
+func DetectLocalLANIPs() []string {
+	primaryOutbound := ""
+	if conn, err := net.Dial("udp4", "223.5.5.5:53"); err == nil {
+		if ua, ok := conn.LocalAddr().(*net.UDPAddr); ok && ua.IP != nil {
+			if ip4 := ua.IP.To4(); ip4 != nil && ip4.IsPrivate() && !ip4.IsLoopback() && !ip4.IsLinkLocalUnicast() {
+				primaryOutbound = ip4.String()
+			}
+		}
+		_ = conn.Close()
+	}
+
 	ifaces, err := net.Interfaces()
 	if err != nil {
-		return ""
+		if primaryOutbound != "" {
+			return []string{primaryOutbound}
+		}
+		return nil
 	}
+
+	seen := make(map[string]bool)
+	var physical, virtual []string
+	if primaryOutbound != "" {
+		seen[primaryOutbound] = true
+		physical = append(physical, primaryOutbound)
+	}
+
 	for _, iface := range ifaces {
 		if iface.Flags&net.FlagUp == 0 || iface.Flags&net.FlagLoopback != 0 {
 			continue
@@ -460,16 +494,36 @@ func DetectLocalLANIP() string {
 		if err != nil {
 			continue
 		}
+		isVirt := isVirtualAdapterName(iface.Name)
 		for _, a := range addrs {
 			ipNet, ok := a.(*net.IPNet)
 			if !ok {
 				continue
 			}
 			ip4 := ipNet.IP.To4()
-			if ip4 != nil && ip4.IsPrivate() && !ip4.IsLoopback() && !ip4.IsLinkLocalUnicast() {
-				return ip4.String()
+			if ip4 == nil || !ip4.IsPrivate() || ip4.IsLoopback() || ip4.IsLinkLocalUnicast() {
+				continue
+			}
+			s := ip4.String()
+			if seen[s] {
+				continue
+			}
+			seen[s] = true
+			if isVirt {
+				virtual = append(virtual, s)
+			} else {
+				physical = append(physical, s)
 			}
 		}
+	}
+	return append(physical, virtual...)
+}
+
+// DetectLocalLANIP returns the preferred non-loopback private IPv4 of this client host.
+func DetectLocalLANIP() string {
+	ips := DetectLocalLANIPs()
+	if len(ips) > 0 {
+		return ips[0]
 	}
 	return ""
 }

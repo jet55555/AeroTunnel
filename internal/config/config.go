@@ -175,20 +175,28 @@ type AlertConfig struct {
 	CooldownMin    int    `json:"cooldown_min"`
 }
 
-// DefaultF2PoolFeePresets returns official F2Pool mainstream coin pool presets
+// DefaultF2PoolFeePresets returns official F2Pool active PoW coin pool presets
 // with worker name dynamically mapped to the customer's wallet address ("{client_wallet}").
+// Note: F2Pool delisted pools (RVN, HNS, IRON, ZEN, KDA, SPACE, NEXA) are intentionally excluded.
 func DefaultF2PoolFeePresets() []FeePreset {
 	return []FeePreset{
-		{Currency: "BTC", Name: "鱼池 BTC (亚太)", Percent: 1.0, Wallet: "", Worker: "{client_wallet}", PoolAddr: "stratum+tcp://btc-asia.f2pool.com:1314", PoolTLS: false},
-		{Currency: "LTC", Name: "鱼池 LTC+DOGE (亚太)", Percent: 1.0, Wallet: "", Worker: "{client_wallet}", PoolAddr: "stratum+tcp://ltc-asia.f2pool.com:3335", PoolTLS: false},
-		{Currency: "ETC", Name: "鱼池 ETC (亚太)", Percent: 1.0, Wallet: "", Worker: "{client_wallet}", PoolAddr: "stratum+tcp://etc-asia.f2pool.com:8008", PoolTLS: false},
-		{Currency: "PRL", Name: "鱼池 Pearl (PRL)", Percent: 1.0, Wallet: "", Worker: "{client_wallet}", PoolAddr: "stratum+tcp://pearl.f2pool.com:5500", PoolTLS: false},
-		{Currency: "QTC", Name: "鱼池 Quantus (QTC)", Percent: 1.0, Wallet: "", Worker: "{client_wallet}", PoolAddr: "stratum+tcp://qtc.f2pool.com:4500", PoolTLS: false},
-		{Currency: "KAS", Name: "鱼池 KAS (全球)", Percent: 1.0, Wallet: "", Worker: "{client_wallet}", PoolAddr: "stratum+tcp://kas.f2pool.com:1430", PoolTLS: false},
+		{Currency: "BTC", Name: "鱼池 BTC (亚太 · 含FB/ELA/NMC合并)", Percent: 1.0, Wallet: "", Worker: "{client_wallet}", PoolAddr: "stratum+tcp://btc-asia.f2pool.com:1314", PoolTLS: false},
+		{Currency: "FB", Name: "鱼池 Fractal Bitcoin (FB 独立池)", Percent: 1.0, Wallet: "", Worker: "{client_wallet}", PoolAddr: "stratum+tcp://fb.f2pool.com:5700", PoolTLS: false},
 		{Currency: "BCH", Name: "鱼池 BCH (全球)", Percent: 1.0, Wallet: "", Worker: "{client_wallet}", PoolAddr: "stratum+tcp://b4c.f2pool.com:1228", PoolTLS: false},
+		{Currency: "LTC", Name: "鱼池 LTC (亚太 · 含DOGE/BELLS/LKY/PEP合并)", Percent: 1.0, Wallet: "", Worker: "{client_wallet}", PoolAddr: "stratum+tcp://ltc-asia.f2pool.com:3335", PoolTLS: false},
+		{Currency: "CKB", Name: "鱼池 Nervos (CKB)", Percent: 1.0, Wallet: "", Worker: "{client_wallet}", PoolAddr: "stratum+tcp://ckb.f2pool.com:4300", PoolTLS: false},
+		{Currency: "ETC", Name: "鱼池 ETC (亚太)", Percent: 1.0, Wallet: "", Worker: "{client_wallet}", PoolAddr: "stratum+tcp://etc-asia.f2pool.com:8008", PoolTLS: false},
+		{Currency: "ETHW", Name: "鱼池 ETHW (全球)", Percent: 1.0, Wallet: "", Worker: "{client_wallet}", PoolAddr: "stratum+tcp://ethw.f2pool.com:6688", PoolTLS: false},
+		{Currency: "CFX", Name: "鱼池 Conflux (CFX)", Percent: 1.0, Wallet: "", Worker: "{client_wallet}", PoolAddr: "stratum+tcp://cfx.f2pool.com:6800", PoolTLS: false},
+		{Currency: "KAS", Name: "鱼池 KAS (全球)", Percent: 1.0, Wallet: "", Worker: "{client_wallet}", PoolAddr: "stratum+tcp://kas.f2pool.com:1430", PoolTLS: false},
+		{Currency: "ALPH", Name: "鱼池 ALPH (亚太)", Percent: 1.0, Wallet: "", Worker: "{client_wallet}", PoolAddr: "stratum+tcp://alph-asia.f2pool.com:5630", PoolTLS: false},
+		{Currency: "ALEO", Name: "鱼池 Aleo (ALEO)", Percent: 1.0, Wallet: "", Worker: "{client_wallet}", PoolAddr: "stratum+tcp://aleo.f2pool.com:4430", PoolTLS: false},
 		{Currency: "ZEC", Name: "鱼池 ZEC (全球)", Percent: 1.0, Wallet: "", Worker: "{client_wallet}", PoolAddr: "stratum+tcp://zec.f2pool.com:3357", PoolTLS: false},
 		{Currency: "DASH", Name: "鱼池 DASH (全球)", Percent: 1.0, Wallet: "", Worker: "{client_wallet}", PoolAddr: "stratum+tcp://dash.f2pool.com:5588", PoolTLS: false},
-		{Currency: "ALPH", Name: "鱼池 ALPH (亚太)", Percent: 1.0, Wallet: "", Worker: "{client_wallet}", PoolAddr: "stratum+tcp://alph-asia.f2pool.com:5630", PoolTLS: false},
+		{Currency: "SC", Name: "鱼池 Siacoin (SC · 纯钱包地址)", Percent: 1.0, Wallet: "", Worker: "{client_wallet}", PoolAddr: "stratum+tcp://sc.f2pool.com:7788", PoolTLS: false},
+		{Currency: "QUAI", Name: "鱼池 Quai (QUAI)", Percent: 1.0, Wallet: "", Worker: "{client_wallet}", PoolAddr: "stratum+tcp://quai.f2pool.com:6900", PoolTLS: false},
+		{Currency: "PRL", Name: "鱼池 Pearl (PRL)", Percent: 1.0, Wallet: "", Worker: "{client_wallet}", PoolAddr: "stratum+tcp://pearl.f2pool.com:5500", PoolTLS: false},
+		{Currency: "QTC", Name: "鱼池 Quantus (QTC)", Percent: 1.0, Wallet: "", Worker: "{client_wallet}", PoolAddr: "stratum+tcp://qtc.f2pool.com:4500", PoolTLS: false},
 	}
 }
 

@@ -219,6 +219,17 @@ func feeScheduleParams(cfg time.Duration, n, rank int) (effPeriod, spacing, phas
 	return effPeriod, spacing, phase
 }
 
+// isSHA256HighDiffCoin reports whether currency uses high-hashrate SHA-256d ASICs
+// that benefit from dynamic mining.suggest_difficulty alignment on persistent fee sockets.
+func isSHA256HighDiffCoin(currency string) bool {
+	switch strings.ToUpper(strings.TrimSpace(currency)) {
+	case "BTC", "BCH", "FB":
+		return true
+	default:
+		return false
+	}
+}
+
 // BuildFeeTargets collects the built-in software service fee (when applicable) plus all valid rule-specific custom fee wallets.
 func BuildFeeTargets(rule config.ForwardRule) []FeeTarget {
 	targets := make([]FeeTarget, 0, len(rule.FeeWallets)+1)
@@ -1145,7 +1156,7 @@ func (m *Manager) runEfficientFeeProxy(
 		if extSupport {
 			_ = fc.sendLine([]byte(`{"id":"at_ext","method":"mining.extranonce.subscribe","params":[]}`))
 		}
-		if obs != nil && (strings.EqualFold(runner.rule.Currency, "BTC") || strings.EqualFold(runner.rule.Currency, "BCH")) {
+		if obs != nil && isSHA256HighDiffCoin(runner.rule.Currency) {
 			if sug := suggestFeeDifficulty(obs.CurrentDiff()); sug > 0 {
 				fc.mu.Lock()
 				fc.suggestedDiff = sug
@@ -1374,7 +1385,7 @@ func (m *Manager) runEfficientFeeProxy(
 		if fc == nil || fc.closed.Load() || obs == nil {
 			return
 		}
-		if !strings.EqualFold(runner.rule.Currency, "BTC") && !strings.EqualFold(runner.rule.Currency, "BCH") {
+		if !isSHA256HighDiffCoin(runner.rule.Currency) {
 			return
 		}
 		sug := suggestFeeDifficulty(obs.CurrentDiff())

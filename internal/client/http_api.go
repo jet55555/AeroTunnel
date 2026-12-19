@@ -277,6 +277,8 @@ func (wc *WebConsole) handleStatus(w http.ResponseWriter, r *http.Request) {
 		"version":            wc.version,
 		"os":                 runtime.GOOS,
 		"arch":               runtime.GOARCH,
+		"local_lan_ip":       miner.DetectLocalLANIP(),
+		"local_lan_ips":      miner.DetectLocalLANIPs(),
 		"config":             cfgSnap,
 		"metrics":            wc.engine.Metrics(),
 		"last_rtt_ms":        wc.engine.LastRTTMs(),

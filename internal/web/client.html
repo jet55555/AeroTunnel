@@ -394,9 +394,17 @@ canvas{width:100%;height:185px;display:block}
     <input type="hidden" id="mId" />
     <div class="field"><label>映射名称</label><input id="mName" placeholder="例如 BTC 本地加速端口" /></div>
     <div class="row-2">
-      <div class="field"><label>本地监听 IP</label><input id="mBind" value="0.0.0.0" /></div>
-      <div class="field"><label>本地监听端口</label><input id="mLocalPort" type="number" placeholder="例如 5888" /></div>
+      <div class="field">
+        <label>本地监听 IP</label>
+        <input id="mBind" value="0.0.0.0" class="mono" />
+        <div id="mBindQuickRow" class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap"></div>
+      </div>
+      <div class="field">
+        <label>本地监听端口</label>
+        <input id="mLocalPort" type="number" placeholder="例如 15800" class="mono" />
+      </div>
     </div>
+    <div id="mMinerAddrPreview" class="stat-label mono" style="margin:-4px 0 12px 0;padding:7px 10px;border-radius:8px;background:var(--surface-2);border:1px solid var(--border)">矿机矿池地址：-</div>
     <div class="field"><label>对应远端服务端规则端口</label><input id="mRemotePort" type="number" placeholder="例如 5888" /></div>
     <div class="switch-row" style="margin-bottom:16px">
       <span style="font-size:13px">启用该映射</span>
@@ -480,6 +488,8 @@ canvas{width:100%;height:185px;display:block}
 const BASE = window.location.pathname.replace(/\/index\.html$/, '').replace(/\/+$/, '');
 const apiURL = p => (BASE ? BASE : '') + p;
 let cliToken = localStorage.getItem('aero_cli_token') || '';
+let cachedLocalLanIP = '';
+let cachedLocalLanIPs = [];
 let cachedMappings = [];
 let cachedMappingStats = {};
 let cachedClientSessions = [];
@@ -639,10 +649,18 @@ function renderMappingsTable() {
       ? `<span class="port-hint" style="margin-left:6px">${miners.length} 台在线</span>`
       : '<span class="port-hint" style="margin-left:6px">无矿机</span>';
     const latStr = fmtLatencyHint(st.avg_latency_ms, st.active_conns || miners.length);
+    const bindRaw = (x.local_bind || '0.0.0.0').trim();
+    const displayHost = (bindRaw === '0.0.0.0' && cachedLocalLanIP) ? cachedLocalLanIP : bindRaw;
+    const bindSub = (bindRaw === '0.0.0.0' && cachedLocalLanIP)
+      ? `<div class="port-hint">监听全网卡 0.0.0.0</div>`
+      : '';
+    const copyBtn = (displayHost && displayHost !== '0.0.0.0')
+      ? ` <button type="button" class="btn-sm" style="padding:2px 7px;font-size:11px;margin-left:4px" title="复制矿机矿池地址 stratum+tcp://${esc(displayHost)}:${x.local_port}" onclick="copyMinerPoolAddr('${esc(displayHost)}',${x.local_port},event)">复制</button>`
+      : '';
     const row = `<tr class="port-row${open ? ' open' : ''}" title="点击展开查看连接该端口的局域网矿机" onclick="toggleMapMiners('${esc(x.id)}', event)">
       <td style="white-space:nowrap">${badge}</td>
       <td style="white-space:nowrap"><span class="port-caret">${open ? '▾' : '▸'}</span><b>${esc(x.name)}</b>${countHint}</td>
-      <td class="mono" style="white-space:nowrap">${esc(x.local_bind||'0.0.0.0')}:<b>${x.local_port}</b></td>
+      <td class="mono" style="white-space:nowrap"><div>${esc(displayHost)}:<b>${x.local_port}</b>${copyBtn}</div>${bindSub}</td>
       <td class="mono" style="white-space:nowrap">${x.remote_port}</td>
       <td style="white-space:nowrap">${accessBadge(st.access_mode || cachedAccessMode, false)}</td>
       <td class="mono" style="white-space:nowrap"><b>${fmtHash(st.hashrate_hs || 0)}</b><div class="port-hint">${esc(latStr)}</div></td>
@@ -756,6 +774,10 @@ async function refresh(forceCfg=false) {
   const incSess = expandedMaps.size > 0 ? '1' : '0';
   const d = await api('/api/status?include_sessions=' + incSess);
   if (!d.ok) return;
+  cachedLocalLanIP = d.local_lan_ip || cachedLocalLanIP || '';
+  cachedLocalLanIPs = Array.isArray(d.local_lan_ips) && d.local_lan_ips.length
+    ? d.local_lan_ips
+    : (cachedLocalLanIP ? [cachedLocalLanIP] : []);
   document.getElementById('verTag').textContent = 'v' + d.version;
   document.getElementById('cliTitle').textContent = d.config.title || 'AeroTunnel 客户端';
   document.getElementById('sysTag').textContent = `${d.os}/${d.arch}`;
@@ -919,16 +941,57 @@ document.getElementById('quickImportBtn').onclick = async () => {
   else toast('已导入配置，但隧道测速未通: ' + (t.error || '请检查网络'), true);
 };
 
+window.copyMinerPoolAddr = async (host, port, ev) => {
+  if (ev) ev.stopPropagation();
+  const addr = `stratum+tcp://${host}:${port}`;
+  await copyText(addr);
+  toast('已复制矿机矿池地址：' + addr);
+};
+
+function updateMapAddrPreview() {
+  const bindVal = (document.getElementById('mBind').value || '').trim() || '0.0.0.0';
+  const portVal = parseInt(document.getElementById('mLocalPort').value, 10) || 0;
+  const effHost = (bindVal === '0.0.0.0' && cachedLocalLanIP) ? cachedLocalLanIP : bindVal;
+  const el = document.getElementById('mMinerAddrPreview');
+  if (!el) return;
+  const portTxt = portVal > 0 ? String(portVal) : '<端口>';
+  const note = bindVal === '0.0.0.0' && cachedLocalLanIP ? ' （全网卡监听，局域网与本机均可连）' : '';
+  el.textContent = `矿机矿池地址：stratum+tcp://${effHost}:${portTxt}${note}`;
+}
+
+function renderMapBindChips() {
+  const row = document.getElementById('mBindQuickRow');
+  if (!row) return;
+  const chips = [];
+  cachedLocalLanIPs.forEach((ip, idx) => {
+    const label = idx === 0 ? `本机局域网 ${ip}` : ip;
+    chips.push(`<button type="button" class="btn-sm" style="padding:2px 8px;font-size:11.5px" data-bind-ip="${esc(ip)}">${esc(label)}</button>`);
+  });
+  chips.push(`<button type="button" class="btn-sm" style="padding:2px 8px;font-size:11.5px" data-bind-ip="0.0.0.0">全网卡 0.0.0.0</button>`);
+  row.innerHTML = chips.join('');
+  row.querySelectorAll('[data-bind-ip]').forEach(btn => {
+    btn.onclick = () => {
+      document.getElementById('mBind').value = btn.dataset.bindIp;
+      updateMapAddrPreview();
+    };
+  });
+}
+
 function openMapModal(mp) {
   document.getElementById('mapModalTitle').textContent = mp ? '编辑本地映射' : '新增本地映射';
   document.getElementById('mId').value = mp ? mp.id : '';
   document.getElementById('mName').value = mp ? mp.name : '';
-  document.getElementById('mBind').value = mp ? (mp.local_bind || '0.0.0.0') : '0.0.0.0';
+  const defaultBind = cachedLocalLanIP || '0.0.0.0';
+  document.getElementById('mBind').value = mp ? (mp.local_bind || '0.0.0.0') : defaultBind;
   document.getElementById('mLocalPort').value = mp ? mp.local_port : '';
   document.getElementById('mRemotePort').value = mp ? mp.remote_port : '';
   document.getElementById('mEnabled').checked = mp ? !!mp.enabled : true;
+  renderMapBindChips();
+  updateMapAddrPreview();
   document.getElementById('mapModal').classList.remove('hidden');
 }
+document.getElementById('mBind').addEventListener('input', updateMapAddrPreview);
+document.getElementById('mLocalPort').addEventListener('input', updateMapAddrPreview);
 window.editMap = id => {
   const found = cachedMappings.find(x => x.id === id);
   if (!found) return toast('该映射不存在或已被删除', true);

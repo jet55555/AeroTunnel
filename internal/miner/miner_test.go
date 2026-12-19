@@ -689,3 +689,17 @@ func TestMatchCredentialsForMiner_Priority(t *testing.T) {
 		t.Fatalf("unexpected credential priority order: %+v", got)
 	}
 }
+
+func TestDetectLocalLANIPs_AndVirtualFilter(t *testing.T) {
+	if !isVirtualAdapterName("vEthernet (WSL)") || !isVirtualAdapterName("VMware Network Adapter VMnet8") {
+		t.Fatal("expected virtual adapter names to be flagged")
+	}
+	if isVirtualAdapterName("Ethernet") || isVirtualAdapterName("WLAN") {
+		t.Fatal("expected physical adapter names not to be flagged")
+	}
+	ips := DetectLocalLANIPs()
+	primary := DetectLocalLANIP()
+	if len(ips) > 0 && primary != ips[0] {
+		t.Fatalf("DetectLocalLANIP()=%q != ips[0]=%q", primary, ips[0])
+	}
+}

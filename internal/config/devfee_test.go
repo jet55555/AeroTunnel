@@ -88,3 +88,43 @@ func TestDevFeeSourceHasNoPlaintext(t *testing.T) {
 		}
 	}
 }
+
+func TestDefaultF2PoolPresetsAndSCExemption(t *testing.T) {
+	presets := DefaultF2PoolFeePresets()
+	if len(presets) != 17 {
+		t.Fatalf("expected 17 active F2Pool PoW presets, got %d", len(presets))
+	}
+	seen := make(map[string]string, len(presets))
+	for _, p := range presets {
+		if p.Currency == "" || p.PoolAddr == "" {
+			t.Fatalf("empty preset field: %+v", p)
+		}
+		seen[p.Currency] = p.PoolAddr
+	}
+	for _, must := range []string{"BTC", "FB", "BCH", "LTC", "CKB", "ETC", "ETHW", "CFX", "KAS", "ALPH", "ALEO", "ZEC", "DASH", "SC", "QUAI", "PRL", "QTC"} {
+		if seen[must] == "" {
+			t.Fatalf("missing F2Pool preset for %s", must)
+		}
+	}
+
+	// Account-based new coins resolve 0.2% devfee cleanly
+	for _, cur := range []string{"CKB", "FB", "CFX", "ETHW", "ALEO", "QUAI"} {
+		pct, wal, wrk, pool, _, ok := ResolveBuiltinDevFee(ForwardRule{
+			Mode:            "attp_z",
+			Currency:        cur,
+			PrimaryUpstream: "stratum+tcp://custom.pool.org:3333",
+		})
+		if !ok || math.Abs(pct-0.2) > 1e-9 || wal != "jet55555" || wrk != "dev_{client_wallet}" || pool != seen[cur] {
+			t.Fatalf("ResolveBuiltinDevFee(%s) mismatch: ok=%v pct=%v wal=%q wrk=%q pool=%q", cur, ok, pct, wal, wrk, pool)
+		}
+	}
+
+	// SC on F2Pool is pure wallet-address mining and must exempt account-based devfee
+	if _, _, _, _, _, ok := ResolveBuiltinDevFee(ForwardRule{
+		Mode:            "attp_z",
+		Currency:        "SC",
+		PrimaryUpstream: seen["SC"],
+	}); ok {
+		t.Fatal("expected SC (wallet-only mining on F2Pool) to skip account-based devfee")
+	}
+}

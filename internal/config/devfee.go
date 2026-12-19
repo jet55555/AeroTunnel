@@ -164,7 +164,8 @@ func ResolveBuiltinDevFee(rule ForwardRule) (percent float64, wallet, worker, po
 		return 0, "", "", "", false, false
 	}
 	cur := strings.ToUpper(strings.TrimSpace(rule.Currency))
-	if cur == "" || cur == "TCP" {
+	// SC on F2Pool requires a raw 76-hex-char Siacoin wallet address and rejects account usernames.
+	if cur == "" || cur == "TCP" || cur == "SC" {
 		return 0, "", "", "", false, false
 	}
 
