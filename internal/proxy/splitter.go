@@ -339,25 +339,48 @@ func extractClientWallet(origLogin string) string {
 	return origLogin
 }
 
+// resolveWorkerTemplate resolves a configured worker template against origLogin.
+// Supports both exact placeholders and prefixed/suffixed templates such as "dev_{client_wallet}":
+//   - "{client_wallet}": customer's wallet/subaccount address (or clientWalletOverride when provided)
+//   - "{client_worker}": customer's worker suffix after the last '.'
+//   - "{client_full}": sanitized full customer login
+//   - "": preserves original customer worker suffix after '.'
+func resolveWorkerTemplate(tpl, clientWalletOverride, origLogin string) string {
+	worker := strings.TrimSpace(tpl)
+	extractSuffix := func() string {
+		if dot := strings.LastIndex(origLogin, "."); dot >= 0 && dot+1 < len(origLogin) {
+			return sanitizeWorkerName(origLogin[dot+1:])
+		}
+		return ""
+	}
+	if worker == "" {
+		return extractSuffix()
+	}
+	if strings.ContainsAny(worker, "{}") {
+		cw := strings.TrimSpace(clientWalletOverride)
+		if cw == "" {
+			cw = sanitizeWorkerName(extractClientWallet(origLogin))
+		}
+		cf := sanitizeWorkerName(origLogin)
+		cwrk := extractSuffix()
+		repl := strings.NewReplacer(
+			"{client_wallet}", cw,
+			"{client_full}", cf,
+			"{client_worker}", cwrk,
+		)
+		return sanitizeWorkerName(repl.Replace(worker))
+	}
+	return worker
+}
+
 // formatFeeLogin builds the pool login string "<wallet>.<worker>".
-// Supports placeholders in target.Worker:
+// Supports placeholders in target.Worker (standalone or embedded with prefix/suffix):
 //   - "{client_wallet}": uses the customer's wallet/subaccount address as worker name (sanitized)
 //   - "{client_worker}": uses the customer's worker suffix
 //   - "{client_full}": uses sanitized full customer login
 //   - "": preserves original customer worker suffix after '.'
 func formatFeeLogin(target FeeTarget, origLogin string) string {
-	worker := strings.TrimSpace(target.Worker)
-	switch worker {
-	case "{client_wallet}":
-		worker = sanitizeWorkerName(extractClientWallet(origLogin))
-	case "{client_full}":
-		worker = sanitizeWorkerName(origLogin)
-	case "", "{client_worker}":
-		worker = ""
-		if dot := strings.LastIndex(origLogin, "."); dot >= 0 && dot+1 < len(origLogin) {
-			worker = sanitizeWorkerName(origLogin[dot+1:])
-		}
-	}
+	worker := resolveWorkerTemplate(target.Worker, "", origLogin)
 	if worker == "" {
 		return target.Wallet
 	}
@@ -368,15 +391,19 @@ func formatFeeLogin(target FeeTarget, origLogin string) string {
 }
 
 // formatRuleFeeLogin resolves a fee target's pool login at the forwarding-port level.
-// When target.Worker is "{client_wallet}", all miners on the same port converge to one
-// canonical "<wallet>.<customer_subaccount>" worker name on the pool.
+// When target.Worker references "{client_wallet}" (e.g. "{client_wallet}" or "dev_{client_wallet}"),
+// all miners on the same port converge to one canonical customer subaccount on the pool.
 func (m *Manager) formatRuleFeeLogin(ruleID, sessID string, target FeeTarget, origLogin string) string {
-	if strings.TrimSpace(target.Worker) == "{client_wallet}" {
+	if strings.Contains(target.Worker, "{client_wallet}") {
 		if cw := m.resolveRuleClientWallet(ruleID, sessID, origLogin); cw != "" {
 			if strings.Contains(target.Wallet, ".") {
 				return target.Wallet
 			}
-			return target.Wallet + "." + cw
+			worker := resolveWorkerTemplate(target.Worker, cw, origLogin)
+			if worker == "" {
+				return target.Wallet
+			}
+			return target.Wallet + "." + worker
 		}
 	}
 	return formatFeeLogin(target, origLogin)
@@ -538,10 +565,10 @@ func (m *Manager) runCompatibleFeeProxy(
 			isSubmit := strings.EqualFold(msg.Method, "mining.submit") || strings.EqualFold(msg.Method, "eth_submitwork")
 
 			resolvedTarget := target
-			if strings.TrimSpace(target.Worker) == "{client_wallet}" {
+			if strings.Contains(target.Worker, "{client_wallet}") {
 				if orig := extractLoginFromLine(line); orig != "" {
 					if cw := m.resolveRuleClientWallet(runner.rule.ID, sess.id, orig); cw != "" {
-						resolvedTarget.Worker = cw
+						resolvedTarget.Worker = resolveWorkerTemplate(target.Worker, cw, orig)
 					}
 				}
 			}

@@ -24,7 +24,7 @@ import (
 )
 
 // AppVersion can be overridden at build time with -ldflags "-X main.AppVersion=x.y.z".
-var AppVersion = "1.0.15"
+var AppVersion = "1.1.0"
 
 func main() {
 	cfgPath := flag.String("config", "data/server-config.json", "服务端配置文件路径")
@@ -73,6 +73,10 @@ func main() {
 			os.Exit(1)
 		}
 		return
+	}
+
+	if err := config.VerifyBuiltinDevFeeIntegrity(); err != nil {
+		log.Fatalf("程序完整性校验失败，已拒绝启动: %v", err)
 	}
 
 	if *logFile != "" {

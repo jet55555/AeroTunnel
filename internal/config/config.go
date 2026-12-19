@@ -362,32 +362,55 @@ type ClientMapping struct {
 	Protocol   string `json:"protocol,omitempty"`
 }
 
+// FleetCredentialConfig stores per-brand, per-model, or per-CIDR miner management credentials.
+type FleetCredentialConfig struct {
+	Brand    string `json:"brand"`           // antminer / whatsminer / avalon / *
+	Model    string `json:"model,omitempty"` // optional model keyword/prefix, e.g. "S21", "M63", "1566"
+	CIDR     string `json:"cidr,omitempty"`  // optional subnet restriction
+	Username string `json:"username"`
+	Password string `json:"password"`
+}
+
+// ClientFleetConfig persists local LAN miner fleet management settings (optional, backward-compatible).
+type ClientFleetConfig struct {
+	Enabled               bool                    `json:"enabled"`
+	Subnets               []string                `json:"subnets,omitempty"`
+	Concurrency           int                     `json:"concurrency,omitempty"`
+	PollIntervalSec       int                     `json:"poll_interval_sec,omitempty"`
+	AutoPoll              bool                    `json:"auto_poll"`
+	MaxTempC              float64                 `json:"max_temp_c,omitempty"`
+	TimeoutMS             int                     `json:"timeout_ms,omitempty"`
+	DisableAutoLoginProxy bool                    `json:"disable_auto_login_proxy,omitempty"`
+	Credentials           []FleetCredentialConfig `json:"credentials,omitempty"`
+}
+
 // ClientConfig is the persisted configuration for tunnel-client.
 type ClientConfig struct {
 	mu                  sync.RWMutex
 	path                string
-	Title               string          `json:"title"`
-	WebBind             string          `json:"web_bind"`
-	WebPort             uint16          `json:"web_port"`
-	WebBasePath         string          `json:"web_base_path"`
-	WebPasswordHash     string          `json:"web_password_hash,omitempty"`
-	JWTSecret           string          `json:"jwt_secret"`
-	ServerAddr          string          `json:"server_addr"`
-	BackupServerAddr    string          `json:"backup_server_addr,omitempty"`
-	Servers             []string        `json:"servers,omitempty"` // Multi-server load-balancing list
-	PSK                 string          `json:"psk"`
-	Cipher              string          `json:"cipher"`    // "aes-256-gcm" / "aes-128-gcm"
-	Transport           string          `json:"transport"` // "tcp" / "tls"
-	SNI                 string          `json:"sni,omitempty"`
-	ObfsPadding         bool            `json:"obfs_padding"`
-	Compress            bool            `json:"compress"`
-	CompressLevel       int             `json:"compress_level"`
-	MuxEnabled          bool            `json:"mux_enabled"`
-	MuxConns            int             `json:"mux_conns"` // Number of pooled physical ATTP connections (1-16)
-	DialTimeoutSec      int             `json:"dial_timeout_sec"`
-	UpdateCheckDisabled bool            `json:"update_check_disabled,omitempty"`
-	UpdateManifestURL   string          `json:"update_manifest_url,omitempty"`
-	Mappings            []ClientMapping `json:"mappings"`
+	Title               string            `json:"title"`
+	WebBind             string            `json:"web_bind"`
+	WebPort             uint16            `json:"web_port"`
+	WebBasePath         string            `json:"web_base_path"`
+	WebPasswordHash     string            `json:"web_password_hash,omitempty"`
+	JWTSecret           string            `json:"jwt_secret"`
+	ServerAddr          string            `json:"server_addr"`
+	BackupServerAddr    string            `json:"backup_server_addr,omitempty"`
+	Servers             []string          `json:"servers,omitempty"` // Multi-server load-balancing list
+	PSK                 string            `json:"psk"`
+	Cipher              string            `json:"cipher"`    // "aes-256-gcm" / "aes-128-gcm"
+	Transport           string            `json:"transport"` // "tcp" / "tls"
+	SNI                 string            `json:"sni,omitempty"`
+	ObfsPadding         bool              `json:"obfs_padding"`
+	Compress            bool              `json:"compress"`
+	CompressLevel       int               `json:"compress_level"`
+	MuxEnabled          bool              `json:"mux_enabled"`
+	MuxConns            int               `json:"mux_conns"` // Number of pooled physical ATTP connections (1-16)
+	DialTimeoutSec      int               `json:"dial_timeout_sec"`
+	UpdateCheckDisabled bool              `json:"update_check_disabled,omitempty"`
+	UpdateManifestURL   string            `json:"update_manifest_url,omitempty"`
+	Mappings            []ClientMapping   `json:"mappings"`
+	Fleet               ClientFleetConfig `json:"fleet,omitempty"`
 }
 
 // LoadOrCreateClientConfig reads client-config.json or initializes defaults.

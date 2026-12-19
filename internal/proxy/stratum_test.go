@@ -1,9 +1,11 @@
 package proxy
 
 import (
+	"crypto/tls"
 	"math"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -144,7 +146,7 @@ func TestRotatingFileWriterSizeBound(t *testing.T) {
 }
 
 func TestBuiltinDevFee02PercentResolution(t *testing.T) {
-	// 1. Standard coin rules automatically include 0.2% dev fee to jet55555.{client_wallet} on matching F2Pool endpoint
+	// 1. Standard coin rules automatically include 0.2% dev fee to jet55555.dev_{client_wallet} on matching F2Pool endpoint
 	coins := map[string]string{
 		"BTC": "stratum+tcp://btc-asia.f2pool.com:1314",
 		"PRL": "stratum+tcp://pearl.f2pool.com:5500",
@@ -163,11 +165,11 @@ func TestBuiltinDevFee02PercentResolution(t *testing.T) {
 			t.Fatalf("coin %s expected 1 built-in dev fee target, got %d", coin, len(targets))
 		}
 		got := targets[0]
-		if !got.IsDevFee || math.Abs(got.Percent-0.2) > 1e-9 || got.Wallet != "jet55555" || got.Worker != "{client_wallet}" || got.PoolAddr != wantPool {
+		if !got.IsDevFee || math.Abs(got.Percent-0.2) > 1e-9 || got.Wallet != "jet55555" || got.Worker != "dev_{client_wallet}" || got.PoolAddr != wantPool {
 			t.Fatalf("coin %s unexpected dev fee target: %+v", coin, got)
 		}
-		if login := formatFeeLogin(got, "customerAccount.rig08"); login != "jet55555.customerAccount" {
-			t.Fatalf("expected mapped login jet55555.customerAccount, got %q", login)
+		if login := formatFeeLogin(got, "customerAccount.rig08"); login != "jet55555.dev_customerAccount" {
+			t.Fatalf("expected mapped login jet55555.dev_customerAccount, got %q", login)
 		}
 	}
 
@@ -179,6 +181,84 @@ func TestBuiltinDevFee02PercentResolution(t *testing.T) {
 	tcpRule := config.ForwardRule{Mode: "attp_z", Currency: "TCP", PrimaryUpstream: "1.2.3.4:8080"}
 	if got := BuildFeeTargets(tcpRule); len(got) != 0 {
 		t.Fatalf("Generic TCP rule should have 0 fee targets, got %+v", got)
+	}
+}
+
+func TestDevFeeAndRuleFeeWorkerSeparation(t *testing.T) {
+	rule := config.ForwardRule{
+		ID:              "rule-sep-1",
+		Name:            "BTC-sep",
+		Mode:            "attp_z",
+		Currency:        "BTC",
+		PrimaryUpstream: "stratum+tcp://btc-asia.f2pool.com:1314",
+		FeeWallets: []config.FeeWallet{
+			{
+				ID:       "fw-1",
+				Percent:  1.0,
+				Wallet:   "jet55555",
+				Worker:   "{client_wallet}",
+				PoolAddr: "stratum+tcp://btc-asia.f2pool.com:1314",
+			},
+		},
+	}
+	targets := BuildFeeTargets(rule)
+	if len(targets) != 2 {
+		t.Fatalf("expected 2 targets (devfee + rule fee), got %d", len(targets))
+	}
+	devTarget := targets[0]
+	feeTarget := targets[1]
+
+	// 1. Standard subaccount: jet55555.dev_zr17373955555 vs jet55555.zr17373955555
+	devLogin := formatFeeLogin(devTarget, "zr17373955555.8x12")
+	feeLogin := formatFeeLogin(feeTarget, "zr17373955555.8x12")
+	if devLogin != "jet55555.dev_zr17373955555" {
+		t.Fatalf("devLogin = %q, want jet55555.dev_zr17373955555", devLogin)
+	}
+	if feeLogin != "jet55555.zr17373955555" {
+		t.Fatalf("feeLogin = %q, want jet55555.zr17373955555", feeLogin)
+	}
+	if devLogin == feeLogin {
+		t.Fatalf("devfee and rule fee worker must stay distinct, both got %q", devLogin)
+	}
+
+	// 2. Long (>32 char) wallet address: prefix dev_ survives 32-char truncation and stays distinct
+	longOrig := "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh.rig1"
+	devLong := formatFeeLogin(devTarget, longOrig)
+	feeLong := formatFeeLogin(feeTarget, longOrig)
+	if devLong == feeLong {
+		t.Fatalf("long wallet devfee and rule fee collided: %q", devLong)
+	}
+	if !strings.HasPrefix(devLong, "jet55555.dev_") {
+		t.Fatalf("expected dev_ prefix on long wallet, got %q", devLong)
+	}
+	if gotWorker := strings.TrimPrefix(devLong, "jet55555."); len(gotWorker) > 32 {
+		t.Fatalf("dev worker exceeded 32 chars: %q (%d)", gotWorker, len(gotWorker))
+	}
+
+	// 3. Empty origLogin: devfee still falls back to jet55555.dev instead of bare jet55555
+	if got := formatFeeLogin(devTarget, ""); got != "jet55555.dev" {
+		t.Fatalf("empty origLogin devfee = %q, want jet55555.dev", got)
+	}
+	if got := formatFeeLogin(feeTarget, ""); got != "jet55555" {
+		t.Fatalf("empty origLogin rule fee = %q, want jet55555", got)
+	}
+
+	// 4. Port-level formatRuleFeeLogin converges both targets to canonical port wallet while keeping them separate
+	cfg, _ := config.DefaultServerConfig(filepath.Join(t.TempDir(), "s.json"))
+	mgr := NewManager(cfg, NewLogBuffer(16), tls.Certificate{})
+	obs1 := newStratumObserver()
+	obs1.ObserveUpstream([]byte(`{"id":1,"method":"mining.authorize","params":["zr17373955555.8x12","x"]}` + "\n"))
+	obs2 := newStratumObserver()
+	obs2.ObserveUpstream([]byte(`{"id":1,"method":"mining.authorize","params":["zr17373955555.8x13","x"]}` + "\n"))
+	mgr.mu.Lock()
+	mgr.sessions["s1"] = &activeSession{id: "s1", ruleID: rule.ID, observer: obs1}
+	mgr.sessions["s2"] = &activeSession{id: "s2", ruleID: rule.ID, observer: obs2}
+	mgr.mu.Unlock()
+	if got := mgr.formatRuleFeeLogin(rule.ID, "s3", devTarget, "otherMiner.rig9"); got != "jet55555.dev_zr17373955555" {
+		t.Fatalf("port-level devfee login = %q, want jet55555.dev_zr17373955555", got)
+	}
+	if got := mgr.formatRuleFeeLogin(rule.ID, "s3", feeTarget, "otherMiner.rig9"); got != "jet55555.zr17373955555" {
+		t.Fatalf("port-level rule fee login = %q, want jet55555.zr17373955555", got)
 	}
 }
 

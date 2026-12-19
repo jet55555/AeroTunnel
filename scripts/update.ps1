@@ -80,7 +80,7 @@ if ($helpText -match "-update") {
         if ($ForceUpdate) { $cliArgs += "-update-force" }
     }
     Write-Step "调用客户端内置更新引擎: $ExePath $($cliArgs -join ' ')"
-    & $ExePath @cliArgs
+    & $ExePath @cliArgs 2>&1 | Out-Host
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     exit 0
 }
@@ -99,7 +99,7 @@ if ($DoRollback) {
     Copy-Item -LiteralPath $bak.FullName -Destination $ExePath -Force
     if ($task) { Start-ScheduledTask -TaskName $TaskName }
     Write-Ok "已回滚完成（data 目录未改动）"
-    & $ExePath -version
+    & $ExePath -version 2>&1 | Out-Host
     exit 0
 }
 
@@ -161,7 +161,7 @@ try {
         Write-Warn "未检测到计划任务，请手动启动客户端"
     }
 
-    & $ExePath -version
+    & $ExePath -version 2>&1 | Out-Host
 } finally {
     Remove-Item -LiteralPath $tmpDir -Recurse -Force -ErrorAction SilentlyContinue
 }

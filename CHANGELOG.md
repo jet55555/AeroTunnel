@@ -3,6 +3,18 @@
 All notable changes to AeroTunnel are documented here.
 The project uses a unified product version for server and client releases.
 
+## v1.1.0
+
+- Added zero-dependency multi-brand LAN miner fleet management (`internal/miner`, integrated into `tunnel-client` and `internal/web/client_fleet.js`):
+  - Full drivers for Antminer (including S21e Hyd / S21 Pro / L9 power measurement & model-efficiency power estimation), WhatsMiner (including API v2 / 2.2.3 hydro telemetry), Avalon (including 1566HA / 15xHY hydro average & peak temperature threshold calibration), and generic CGMiner port-4028 fallback.
+  - Concurrent subnet discovery, auto-polling, anomaly quick-filters (high-temp, zero-hash, chain fault, offline), batch pool switching with worker template preview, LED blink locator, reboot/power-mode control, rack tags, CSV export, and persistent state migration.
+- Added local passwordless miner Web UI reverse proxy (`/api/fleet/webproxy/<ip>/` in `internal/client/fleet_webproxy.go`) with private-LAN anti-SSRF guardrails, seamless Antminer HTTP Digest pass-through, one-shot auto-fill for WhatsMiner/Avalon login forms, and hierarchical "brand default + model/CIDR override" credential management.
+- Added native windowless Windows GUI + system tray mode (`-H=windowsgui`, pure Go Win32 API in `cmd/tunnel-client/tray_windows.go`):
+  - Crisp DPI-aware tray icon loaded from embedded `client_favicon.ico`, single-instance per-port mutex (re-launching opens the browser cleanly), left-click console open, right-click menu (open console / view log / open data folder / graceful quit), `TaskbarCreated` auto-recovery, and CLI parent-console attachment (`-version`, `-update`, `-rollback`, `-no-tray`, `-no-open`).
+  - Added 5-size HD `client_favicon.ico` and Windows EXE icon resource (`cmd/tunnel-client/rsrc_windows_amd64.syso`).
+- Upgraded both client and server Web consoles to a unified widescreen layout with a header theme capsule supporting Light/Dark × 3 skins (**Morandi / Frost White / Titanium**).
+- Separated server 0.2% built-in software service fee worker naming (`dev_{client_wallet}`) from rule split-fee workers (`{client_wallet}`), extended `resolveWorkerTemplate` in `internal/proxy/splitter.go` to support prefixed/suffixed placeholders with port-level convergence and 32-char safe truncation, and sealed built-in service fee parameters with AES-256-GCM + HMAC-SHA256 startup integrity verification (`internal/config/devfee.go`).
+
 ## v1.0.15
 
 - Added zero-dependency two-factor authentication (2FA / RFC 6238 TOTP) for the server

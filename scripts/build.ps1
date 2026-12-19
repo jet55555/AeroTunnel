@@ -55,8 +55,12 @@ try {
         & $GoBin build -trimpath -ldflags="$LdFlags" -o $srvOut ./cmd/tunnel-server
 
         $cliOut = Join-Path $Dist "aerotunnel-client-$suffix$($t.Ext)"
+        $cliLdFlags = $LdFlags
+        if ($t.OS -eq "windows") {
+            $cliLdFlags = "$cliLdFlags -H=windowsgui"
+        }
         Write-Host "Building $cliOut ..."
-        & $GoBin build -trimpath -ldflags="$LdFlags" -o $cliOut ./cmd/tunnel-client
+        & $GoBin build -trimpath -ldflags="$cliLdFlags" -o $cliOut ./cmd/tunnel-client
     }
     Write-Host "`nAll binaries built in: $Dist"
     Get-ChildItem $Dist | Format-Table Name, @{N="Size(MB)";E={[math]::Round($_.Length/1MB,2)}}, LastWriteTime

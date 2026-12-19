@@ -83,7 +83,7 @@ if (Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue) {
     if (Test-Path $vbs) {
         Start-Process "wscript.exe" -ArgumentList "`"$vbs`""
     } else {
-        Start-Process $Exe -ArgumentList "-config", "`"$Config`"", "-log-file", "`"$Log`"" -WorkingDirectory $InstallDir -WindowStyle Hidden
+        Start-Process $Exe -ArgumentList "-config", "`"$Config`"", "-log-file", "`"$Log`"", "-no-open" -WorkingDirectory $InstallDir -WindowStyle Hidden
     }
 }
 

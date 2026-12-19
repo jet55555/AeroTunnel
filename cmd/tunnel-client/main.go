@@ -5,32 +5,41 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
-	"io"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
 	"path/filepath"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
 	"aerotunnel/internal/client"
 	"aerotunnel/internal/config"
 	atcrypto "aerotunnel/internal/crypto"
+	"aerotunnel/internal/miner"
 	"aerotunnel/internal/proxy"
 	"aerotunnel/internal/token"
 	"aerotunnel/internal/updater"
+	"aerotunnel/internal/web"
 )
 
 // AppVersion can be overridden at build time with -ldflags "-X main.AppVersion=x.y.z".
-var AppVersion = "1.0.15"
+var AppVersion = "1.1.0"
 
 func main() {
+	if isCLIOnlyArgs(os.Args[1:]) {
+		attachConsoleForCLI()
+	}
+
 	cfgPath := flag.String("config", "data/client-config.json", "客户端配置文件路径")
 	logFile := flag.String("log-file", "", "可选: 自动按大小轮转的日志文件路径 (20MB x 3)")
 	importTok := flag.String("token", "", "可选: 启动时直接导入 AT1.xxx 节点接入码")
 	webPort := flag.Int("web-port", 0, "可选: 覆盖本地 Web 控制台端口")
+	noTray := flag.Bool("no-tray", false, "禁用 Windows 系统托盘图标")
+	noOpen := flag.Bool("no-open", false, "启动时不自动打开浏览器控制台")
 	showVer := flag.Bool("version", false, "显示版本号")
 	doUpdate := flag.Bool("update", false, "一行自更新至最新版本（校验 SHA-256、备份旧版、替换并重启，不动 data/）")
 	doRollback := flag.Bool("rollback", false, "回滚至最近一次更新前的备份版本并重启")
@@ -39,6 +48,16 @@ func main() {
 	updateForce := flag.Bool("update-force", false, "强制重新下载并覆盖当前版本")
 	updateNoRestart := flag.Bool("update-no-restart", false, "更新或回滚后仅替换文件，不自动重启服务")
 	flag.Parse()
+
+	var cfgExplicit, logExplicit bool
+	flag.Visit(func(f *flag.Flag) {
+		switch f.Name {
+		case "config":
+			cfgExplicit = true
+		case "log-file":
+			logExplicit = true
+		}
+	})
 
 	if *showVer {
 		fmt.Printf("AeroTunnel Client v%s\n", AppVersion)
@@ -78,13 +97,15 @@ func main() {
 		return
 	}
 
+	*cfgPath, *logFile = resolveDefaultWindowsPaths(*cfgPath, *logFile, cfgExplicit, logExplicit)
+
 	if *logFile != "" {
 		rot, err := proxy.NewRotatingFileWriter(*logFile, 20, 3)
 		if err != nil {
 			log.Fatalf("初始化日志文件失败: %v", err)
 		}
 		defer rot.Close()
-		log.SetOutput(io.MultiWriter(os.Stdout, rot))
+		log.SetOutput(newSafeLogWriter(rot, stdoutForLogger()))
 	}
 
 	cfg, err := config.LoadOrCreateClientConfig(*cfgPath)
@@ -137,30 +158,87 @@ func main() {
 		_ = cfg.Save()
 	}
 
+	cfg.RLock()
+	activeWebPort := cfg.WebPort
+	activeBasePath := cfg.WebBasePath
+	cfg.RUnlock()
+	consoleURL := formatConsoleURL(activeWebPort, activeBasePath)
+	dataDir := filepath.Dir(*cfgPath)
+
+	releaseInstance, alreadyRunning := acquireSingleInstance(activeWebPort, consoleURL, !*noOpen)
+	if alreadyRunning {
+		return
+	}
+	defer releaseInstance()
+
 	logger := proxy.NewLogBuffer(500)
 	engine := client.NewEngine(cfg, logger)
 	engine.SyncMappings()
 
+	cfg.RLock()
+	fleetCfg := client.ToMinerFleetConfig(cfg.Fleet)
+	cfg.RUnlock()
+	fleetStatePath := filepath.Join(dataDir, "fleet-state.json")
+	fleetMgr := miner.NewManager(fleetStatePath, fleetCfg, logger)
+
 	console := client.NewWebConsole(cfg, engine, logger, AppVersion)
+	console.SetFleetManager(fleetMgr)
 	httpSrv := console.BuildHTTPServer()
 
 	logger.Info("main", "AeroTunnel Client v%s 启动成功", AppVersion)
-	logger.Info("main", "本地 Web 控制台: http://127.0.0.1:%d/", cfg.WebPort)
+	logger.Info("main", "本地 Web 控制台: %s", consoleURL)
 
-	go func() {
-		if err := httpSrv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
-			logger.Error("web", "本地 Web 控制台监听失败: %v", err)
+	ln, listenErr := net.Listen("tcp", httpSrv.Addr)
+	if listenErr != nil {
+		logger.Error("web", "本地 Web 控制台监听失败: %v", listenErr)
+	} else {
+		go func() {
+			if err := httpSrv.Serve(ln); err != nil && err != http.ErrServerClosed {
+				logger.Error("web", "本地 Web 控制台监听失败: %v", err)
+			}
+		}()
+		if !*noOpen {
+			openInBrowser(consoleURL)
 		}
-	}()
+	}
+
+	stopCh := make(chan struct{})
+	var stopOnce sync.Once
+	requestStop := func() {
+		stopOnce.Do(func() {
+			close(stopCh)
+		})
+	}
+
+	if !*noTray {
+		trayCtrl, err := startSystemTray(trayOptions{
+			Version:    AppVersion,
+			WebPort:    activeWebPort,
+			ConsoleURL: consoleURL,
+			LogPath:    *logFile,
+			DataDir:    dataDir,
+			IconICO:    web.ClientFaviconICO,
+			OnQuit:     requestStop,
+		})
+		if err != nil {
+			logger.Warn("tray", "系统托盘初始化失败，继续后台运行: %v", err)
+		} else {
+			defer trayCtrl.Close()
+		}
+	}
 
 	sigCh := make(chan os.Signal, 1)
 	signal.Notify(sigCh, syscall.SIGINT, syscall.SIGTERM)
-	<-sigCh
+	select {
+	case <-sigCh:
+	case <-stopCh:
+	}
 
 	logger.Info("main", "收到退出信号，正在优雅关闭...")
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	_ = httpSrv.Shutdown(ctx)
 	cancel()
+	fleetMgr.Close()
 	engine.Shutdown()
 }
 

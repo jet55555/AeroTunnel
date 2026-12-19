@@ -13,6 +13,7 @@ import (
 
 	"aerotunnel/internal/config"
 	atcrypto "aerotunnel/internal/crypto"
+	"aerotunnel/internal/miner"
 	"aerotunnel/internal/proxy"
 	"aerotunnel/internal/token"
 	"aerotunnel/internal/web"
@@ -23,6 +24,7 @@ import (
 type WebConsole struct {
 	cfg          *config.ClientConfig
 	engine       *Engine
+	fleet        *miner.Manager
 	logger       *proxy.LogBuffer
 	loginLimiter *atcrypto.LoginLimiter
 	version      string
@@ -105,6 +107,18 @@ func (wc *WebConsole) route(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write(web.ClientHTML)
 		return
 	}
+	if path == "/favicon.ico" {
+		w.Header().Set("Content-Type", "image/x-icon")
+		w.Header().Set("Cache-Control", "public, max-age=86400")
+		_, _ = w.Write(web.ClientFaviconICO)
+		return
+	}
+	if path == "/assets/client_fleet.js" {
+		w.Header().Set("Content-Type", "application/javascript; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-store")
+		_, _ = w.Write(web.ClientFleetJS)
+		return
+	}
 
 	if path == "/api/auth/check" && r.Method == http.MethodGet {
 		if !authEnabled || wc.verifyAuth(r) {
@@ -128,6 +142,10 @@ func (wc *WebConsole) route(w http.ResponseWriter, r *http.Request) {
 
 	if authEnabled && !wc.verifyAuth(r) {
 		writeJSON(w, http.StatusUnauthorized, map[string]any{"ok": false, "error": "请先登录客户端控制台"})
+		return
+	}
+
+	if wc.routeFleet(w, r, path) {
 		return
 	}
 

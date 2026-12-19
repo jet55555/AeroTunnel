@@ -4,6 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1.0" />
 <title>AeroTunnel Mining — 本地矿池加密中转客户端</title>
+<link rel="icon" type="image/x-icon" href="favicon.ico?v=1" />
 <style>
 :root, [data-theme="light"]{
   --bg:#f5f5f7;
@@ -35,6 +36,85 @@
   --seg-bg:rgba(118,118,128,.24);--seg-active:#3a3a3c;--seg-shadow:0 2px 8px rgba(0,0,0,.35);
   --log-bg:#0c0c0e;--chart-grid:rgba(255,255,255,.08);
 }
+/* Skin 1: 清透莫兰迪 (Crisp Morandi) */
+[data-skin="morandi"][data-theme="light"]{
+  --bg:#f3f5f8;--bg-accent:none;
+  --surface:#ffffff;--surface-solid:#ffffff;--surface-2:#eef1f5;--surface-3:#e3e8ef;--sheet:#fafbfd;
+  --border:rgba(30,41,59,.09);--border-strong:rgba(30,41,59,.16);
+  --text:#1f2631;--text-2:#546070;--muted:#8691a1;
+  --blue:#4c7fb3;--blue-soft:rgba(76,127,179,.13);
+  --cyan:#4589a3;--cyan-soft:rgba(69,137,163,.13);
+  --green:#3d9274;--green-text:#3d9274;--green-soft:rgba(61,146,116,.13);
+  --red:#c96464;--red-soft:rgba(201,100,100,.13);
+  --shadow-sm:0 1px 3px rgba(15,23,42,.05), 0 6px 18px rgba(15,23,42,.03);
+  --seg-bg:#e8ecf1;--seg-active:#ffffff;--seg-shadow:0 1px 4px rgba(15,23,42,.08);
+  --log-bg:#1c2129;--chart-grid:rgba(30,41,59,.07);
+}
+[data-skin="morandi"][data-theme="dark"]{
+  --bg:#1b1f26;--bg-accent:none;
+  --surface:#242933;--surface-solid:#242933;--surface-2:#2c333f;--surface-3:#363f4e;--sheet:#212630;
+  --border:rgba(236,241,248,.10);--border-strong:rgba(236,241,248,.18);
+  --text:#f2f4f8;--text-2:#b8c1ce;--muted:#848f9f;
+  --blue:#7cb0df;--blue-soft:rgba(124,176,223,.17);
+  --cyan:#74bad2;--cyan-soft:rgba(116,186,210,.17);
+  --green:#6ec4a3;--green-text:#6ec4a3;--green-soft:rgba(110,196,163,.16);
+  --red:#e07f7f;--red-soft:rgba(224,127,127,.17);
+  --shadow-sm:0 2px 12px rgba(0,0,0,.24);
+  --seg-bg:#2c333f;--seg-active:#3a4352;--seg-shadow:0 2px 6px rgba(0,0,0,.28);
+  --log-bg:#14181e;--chart-grid:rgba(236,241,248,.08);
+}
+[data-skin="morandi"] .card{border-radius:13px}
+[data-skin="morandi"] .btn-primary{background:#5b8fc2;box-shadow:0 2px 8px rgba(76,127,179,.24)}
+[data-skin="morandi"][data-theme="light"] .btn-primary{background:#4c7fb3}
+
+/* Skin 3: 钛金工业中控 (Titanium Ops) */
+[data-skin="titanium"][data-theme="light"]{
+  --bg:#eceff3;--bg-accent:linear-gradient(180deg,#e7ebf0 0%,#f3f5f8 42%);
+  --surface:#fbfcfd;--surface-solid:#ffffff;--surface-2:#edf1f5;--surface-3:#e2e8f0;--sheet:#f8fafc;
+  --border:rgba(15,23,42,.12);--border-strong:rgba(15,23,42,.20);
+  --text:#0f172a;--text-2:#475569;--muted:#7b8798;
+  --blue:#0f766e;--blue-soft:rgba(15,118,110,.11);
+  --cyan:#0369a1;--cyan-soft:rgba(3,105,161,.11);
+  --green:#059669;--green-text:#047857;--green-soft:rgba(5,150,105,.11);
+  --red:#be123c;--red-soft:rgba(190,18,60,.10);
+  --shadow-sm:0 1px 2px rgba(15,23,42,.06);
+  --seg-bg:#e5eaf0;--seg-active:#ffffff;--seg-shadow:0 1px 3px rgba(15,23,42,.10);
+  --log-bg:#111827;--chart-grid:rgba(15,23,42,.08);
+}
+[data-skin="titanium"][data-theme="dark"]{
+  --bg:#0f141b;--bg-accent:radial-gradient(ellipse 80% 35% at 20% 0%,rgba(20,184,166,.11),transparent 60%),radial-gradient(ellipse 60% 35% at 85% 0%,rgba(56,189,248,.08),transparent 60%);
+  --surface:#161d27;--surface-solid:#161d27;--surface-2:#1d2633;--surface-3:#263244;--sheet:#141b24;
+  --border:rgba(148,163,184,.14);--border-strong:rgba(148,163,184,.24);
+  --text:#e8eef5;--text-2:#9fb0c4;--muted:#6c7e95;
+  --blue:#2dd4bf;--blue-soft:rgba(45,212,191,.14);
+  --cyan:#38bdf8;--cyan-soft:rgba(56,189,248,.14);
+  --green:#34d399;--green-text:#34d399;--green-soft:rgba(52,211,153,.14);
+  --red:#fb7185;--red-soft:rgba(251,113,133,.15);
+  --shadow-sm:0 4px 16px rgba(0,0,0,.32);
+  --seg-bg:#1d2633;--seg-active:#293648;--seg-shadow:0 2px 6px rgba(0,0,0,.34);
+  --log-bg:#0a0e14;--chart-grid:rgba(148,163,184,.10);
+}
+[data-skin="titanium"] .card{border-radius:8px;position:relative;overflow:hidden}
+[data-skin="titanium"] .grid-4 .card::before{content:"";position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,var(--blue),var(--cyan));opacity:.8}
+[data-skin="titanium"] button{border-radius:6px}
+[data-skin="titanium"] .btn-primary{background:#0d9488;box-shadow:0 2px 8px rgba(13,148,136,.28)}
+[data-skin="titanium"][data-theme="light"] .btn-primary{background:#0f766e}
+[data-skin="titanium"] .seg-pill,[data-skin="titanium"] .seg-pill button{border-radius:6px}
+[data-skin="titanium"] .appear-group,[data-skin="titanium"] .appear-group button{border-radius:6px}
+
+/* Unified Topbar Appearance Pill (Theme + Skin) */
+.appear-group{
+  display:inline-flex;align-items:center;gap:2px;padding:3px;border-radius:999px;
+  background:var(--seg-bg);border:1px solid var(--border);
+}
+.appear-sep{width:1px;height:14px;background:var(--border-strong);margin:0 3px;flex-shrink:0}
+.appear-group button{
+  border:none;background:transparent;border-radius:999px;padding:4px 9px;font-size:11.5px;
+  color:var(--text-2);font-weight:500;display:inline-flex;align-items:center;gap:4px;
+}
+.appear-group button:hover{background:transparent;color:var(--text)}
+.appear-group button.active{background:var(--seg-active);color:var(--text);font-weight:600;box-shadow:var(--seg-shadow)}
+.skin-dot{width:7px;height:7px;border-radius:50%;display:inline-block;flex-shrink:0}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-font-smoothing:antialiased}
 body{
   font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","PingFang SC","Microsoft YaHei",sans-serif;
@@ -79,7 +159,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--blue);box-shadow:0 0 
 }
 .brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:16px}
 .brand-mark{width:30px;height:30px;border-radius:9px;background:linear-gradient(145deg,#30d158,#0a84ff);display:flex;align-items:center;justify-content:center;color:#fff}
-.container{max-width:1280px;margin:0 auto;padding:24px}
+.container{max-width:1680px;margin:0 auto;padding:20px 24px}
 .grid{display:grid;gap:16px}
 .grid-4{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
 .grid-2{grid-template-columns:repeat(auto-fit,minmax(370px,1fr))}
@@ -94,6 +174,8 @@ input:focus,select:focus,textarea:focus{border-color:var(--blue);box-shadow:0 0 
 .b-blue{background:var(--blue-soft);color:var(--blue)}
 .b-cyan{background:var(--cyan-soft);color:var(--cyan)}
 .b-red{background:var(--red-soft);color:var(--red)}
+.b-amber{background:rgba(255,159,10,.14);color:#c26d00}
+[data-theme="dark"] .b-amber{background:rgba(255,159,10,.20);color:#ffd60a}
 .b-gray{background:var(--surface-2);color:var(--text-2)}
 .field{margin-bottom:12px}
 .field label{display:block;color:var(--text-2);font-size:12px;font-weight:500;margin-bottom:5px}
@@ -137,14 +219,22 @@ canvas{width:100%;height:185px;display:block}
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
     </div>
     <span id="cliTitle">AeroTunnel Mining 客户端</span>
-    <span id="verTag" class="badge b-blue">v1.0.0</span>
+    <span id="verTag" class="badge b-blue">v1.1.0</span>
+    <div class="seg-pill" id="cliViewSwitch" style="margin-left:6px">
+      <button type="button" data-view-set="tunnel" class="active">加密隧道</button>
+      <button type="button" data-view-set="fleet">矿机群控 <span class="badge b-blue" id="fleetNavCount" style="margin-left:4px;padding:1px 6px">0</span></button>
+    </div>
   </div>
   <div class="row">
     <button class="btn-soft btn-sm hidden" id="updateBtn">发现新版本</button>
     <button class="btn-sm" id="checkUpdateBtn">检查更新</button>
-    <div class="seg-pill" id="cliThemeToggle">
+    <div class="appear-group" id="cliThemeToggle" title="外观：浅色/深色 + 皮肤风格">
       <button type="button" data-theme-set="light">☀ 浅色</button>
       <button type="button" data-theme-set="dark">☾ 深色</button>
+      <span class="appear-sep"></span>
+      <button type="button" data-skin-set="morandi"><i class="skin-dot" style="background:#7cb0df"></i>莫兰迪</button>
+      <button type="button" data-skin-set="apple"><i class="skin-dot" style="background:#0071e3"></i>霜白</button>
+      <button type="button" data-skin-set="titanium"><i class="skin-dot" style="background:#14b8a6"></i>钛金</button>
     </div>
     <button class="btn-sm" id="openSecBtn">安全设置</button>
     <button class="btn-soft btn-sm" id="testTunnelBtn">测试隧道延迟</button>
@@ -165,6 +255,7 @@ canvas{width:100%;height:185px;display:block}
 </div>
 
 <main class="container">
+  <div id="tunnelView">
   <div class="grid grid-4" style="margin-bottom:16px">
     <div class="card"><div class="stat-label">在线加密连接 & 收敛</div><div class="stat-val nums" id="stActive">0</div><div class="stat-sub nums">Mux 出口 <b id="stMuxPhys">0</b> 条 · 复用流 <b id="stMuxStreams">0</b> · 累计 <span id="stTotal">0</span></div></div>
     <div class="card"><div class="stat-label">实时加密速率</div><div class="stat-val nums" id="stRate">0 B/s</div><div class="stat-sub nums">↑ <span id="stUpRate">0</span> · ↓ <span id="stDownRate">0</span></div></div>
@@ -271,8 +362,12 @@ canvas{width:100%;height:185px;display:block}
       </div>
     </div>
   </div>
+  </div><!-- /#tunnelView -->
+
+  <div id="fleetView" class="hidden"></div>
+
   <div class="stat-label" style="text-align:center;margin-top:18px;padding-bottom:6px">
-    AeroTunnel Mining · 本地矿池加密中转客户端 · 技术支持 / 商用授权联系 QQ：<b class="mono">3440413</b>
+    AeroTunnel Mining · 本地矿池加密中转 & 全品牌矿机群控客户端 · 技术支持 / 商用授权联系 QQ：<b class="mono">3440413</b>
   </div>
 </main>
 
@@ -404,8 +499,17 @@ function applyTheme(t) {
   document.querySelectorAll('[data-theme-set]').forEach(b => b.classList.toggle('active', b.dataset.themeSet === theme));
   if (cachedHistory.length) drawChart(cachedHistory);
 }
+function applySkin(s) {
+  const skin = ['morandi', 'apple', 'titanium'].includes(s) ? s : 'morandi';
+  document.documentElement.setAttribute('data-skin', skin);
+  localStorage.setItem('aero_client_skin', skin);
+  document.querySelectorAll('[data-skin-set]').forEach(b => b.classList.toggle('active', b.dataset.skinSet === skin));
+  if (cachedHistory.length) drawChart(cachedHistory);
+}
 document.querySelectorAll('[data-theme-set]').forEach(b => b.onclick = () => applyTheme(b.dataset.themeSet));
+document.querySelectorAll('[data-skin-set]').forEach(b => b.onclick = () => applySkin(b.dataset.skinSet));
 applyTheme(localStorage.getItem('aero_client_theme') || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+applySkin(localStorage.getItem('aero_client_skin') || localStorage.getItem('aero_fleet_skin') || 'morandi');
 
 function toast(msg, isErr) {
   const el = document.getElementById('toast');
@@ -579,6 +683,13 @@ function fmtStamp(ts, fallback) {
     try { return new Date(n).toLocaleString([], {hour12:false}); } catch (e) {}
   }
   return fallback || '';
+}
+function fmtClock(ts, fallback) {
+  const n = Number(ts || 0);
+  if (n > 0) {
+    try { return new Date(n).toLocaleTimeString([], {hour12:false}); } catch (e) {}
+  }
+  return fallback || '-';
 }
 
 async function api(p, m='GET', body=null) {
@@ -943,6 +1054,28 @@ document.getElementById('okUpdateBtn').onclick = () => document.getElementById('
 document.getElementById('cliCopyUpdBtn').onclick = () => copyText(document.getElementById('cliUpdCmd').textContent.trim());
 document.getElementById('cliCopyRemoteBtn').onclick = () => copyText(document.getElementById('cliUpdRemoteCmd').textContent.trim());
 document.getElementById('cliCopyRollbackBtn').onclick = () => copyText(document.getElementById('cliUpdRollbackCmd').textContent.trim());
+
+let activeCliView = localStorage.getItem('aero_client_view') || 'tunnel';
+function setCliView(v) {
+  activeCliView = v === 'fleet' ? 'fleet' : 'tunnel';
+  localStorage.setItem('aero_client_view', activeCliView);
+  document.body.classList.toggle('view-fleet', activeCliView === 'fleet');
+  document.getElementById('tunnelView').classList.toggle('hidden', activeCliView !== 'tunnel');
+  document.getElementById('fleetView').classList.toggle('hidden', activeCliView !== 'fleet');
+  document.querySelectorAll('[data-view-set]').forEach(b => b.classList.toggle('active', b.dataset.viewSet === activeCliView));
+  if (activeCliView === 'fleet' && window.AeroFleet && typeof window.AeroFleet.onShow === 'function') {
+    window.AeroFleet.onShow();
+  }
+}
+document.querySelectorAll('[data-view-set]').forEach(b => b.onclick = () => setCliView(b.dataset.viewSet));
+window.AeroClient = { api, apiURL, toast, esc, fmtClock, fmtStamp, fmtDur, parseIPv4Num, getToken: () => cliToken, getActiveView: () => activeCliView };
+(function loadFleetModule() {
+  const s = document.createElement('script');
+  s.src = apiURL('/assets/client_fleet.js?v=1.1.0-ui4');
+  s.defer = true;
+  s.onload = () => setCliView(activeCliView);
+  document.body.appendChild(s);
+})();
 
 (async () => {
   try {

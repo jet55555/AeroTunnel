@@ -43,8 +43,8 @@ if (-not $SkipBuild) {
     if ($LASTEXITCODE -ne 0) { throw "build.ps1 failed with exit code $LASTEXITCODE" }
 }
 
-$CliVer = ((& (Join-Path $Dist "aerotunnel-client-windows-amd64.exe") -version) -join ' ').Trim()
-if ($CliVer -match 'v([0-9]+\.[0-9]+\.[0-9]+)') { $CliVerNum = $Matches[1] } else { $CliVerNum = 'unknown' }
+$CliVer = (& (Join-Path $Dist "aerotunnel-client-windows-amd64.exe") -version 2>&1 | Out-String).Trim()
+if ($CliVer -match 'v([0-9]+\.[0-9]+\.[0-9]+)') { $CliVerNum = $Matches[1] } else { throw "无法解析客户端版本号: '$CliVer'" }
 
 if (Test-Path $ReleaseDir) {
     Remove-Item $ReleaseDir -Recurse -Force
@@ -75,10 +75,8 @@ if (Test-Path $guideSrc) {
 Write-TextNoBom (Join-Path $WinCliStage "双击启动客户端.bat") @"
 @echo off
 chcp 65001 >nul
-title AeroTunnel 本地加密隧道客户端
 cd /d "%~dp0"
-start "" "http://127.0.0.1:43000/"
-"%~dp0aerotunnel-client.exe" -config "%~dp0data\client-config.json" -log-file "%~dp0data\client.log"
+start "" "%~dp0aerotunnel-client.exe" -config "%~dp0data\client-config.json" -log-file "%~dp0data\client.log"
 "@
 
 Write-TextNoBom (Join-Path $WinCliStage "安装开机无黑框后台自启.bat") @"
@@ -112,8 +110,8 @@ pause
 @"
 AeroTunnel 本地加密客户端（Windows 商用绿色版）
 ================================================
-1. 首次使用：双击【双击启动客户端.bat】（或【安装开机无黑框后台自启.bat】），如遇防火墙弹窗请勾选允许访问。
-2. 浏览器会自动打开 http://127.0.0.1:43000/ 。
+1. 首次使用：直接双击【aerotunnel-client.exe】或【双击启动客户端.bat】（如需开机自启可运行【安装开机无黑框后台自启.bat】），如遇防火墙弹窗请勾选允许访问。
+2. 客户端采用原生无黑框运行并驻留任务栏右下角系统托盘：单击托盘图标可打开控制台 http://127.0.0.1:43000/ ，右键托盘图标可打开控制台、查看运行日志、打开数据目录或优雅退出。
 3. 在首页顶部【快速导入服务端接入码】粘贴服务端复制的 AT1.xxx 接入码，点击【一键导入并测速】。
 4. 矿机 / HiveOS 飞行表矿池地址填写：本机局域网IP:映射端口（无需在矿机开启 SSL）。
 5. 升级客户端：先阅读《升级说明.txt》。把新版本 aerotunnel-client.exe 复制到旧客户端目录并改名为

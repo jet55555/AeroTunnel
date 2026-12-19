@@ -70,12 +70,12 @@ if (-not (Test-Path $ExePath)) {
 $ConfigPath = Join-Path $InstallDir "data\client-config.json"
 $LogPath = Join-Path $InstallDir "data\client.log"
 
-# 使用 VBS 包装器实现完全无黑框静默后台启动
+# 同步生成兼容旧脚本的 VBS 包装器（传 -no-open 避免开机自动弹出浏览器）
 $VbsPath = Join-Path $InstallDir "run-hidden.vbs"
 $vbsContent = @"
 Set WshShell = CreateObject("WScript.Shell")
 WshShell.CurrentDirectory = "$InstallDir"
-WshShell.Run """$ExePath"" -config ""$ConfigPath"" -log-file ""$LogPath""", 0, False
+WshShell.Run """$ExePath"" -config ""$ConfigPath"" -log-file ""$LogPath"" -no-open", 0, False
 "@
 Set-Content -Path $VbsPath -Value $vbsContent -Encoding ASCII
 
@@ -86,7 +86,7 @@ if ($existing) {
     Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false
 }
 
-$Action = New-ScheduledTaskAction -Execute "wscript.exe" -Argument "`"$VbsPath`"" -WorkingDirectory $InstallDir
+$Action = New-ScheduledTaskAction -Execute $ExePath -Argument "-config `"$ConfigPath`" -log-file `"$LogPath`" -no-open" -WorkingDirectory $InstallDir
 $Trigger = New-ScheduledTaskTrigger -AtLogOn
 $Settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1)
 
