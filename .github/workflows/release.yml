@@ -36,5 +36,15 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          $PSNativeCommandUseErrorActionPreference = $false
+          $tag = "${{ github.ref_name }}"
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -eq 0) {
+            Write-Host "Release $tag already exists; skipping auto-publish to preserve existing notes and assets."
+            exit 0
+          }
           $files = Get-ChildItem release -File | ForEach-Object { $_.FullName }
-          gh release create "${{ github.ref_name }}" $files --title "AeroTunnel ${{ github.ref_name }}" --generate-notes
+          gh release create $tag $files --title "AeroTunnel $tag" --generate-notes
+          if ($LASTEXITCODE -ne 0) {
+            exit $LASTEXITCODE
+          }
