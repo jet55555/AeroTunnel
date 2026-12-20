@@ -101,6 +101,8 @@ func (d *AntminerDriver) fetchWithSysInfo(ctx context.Context, ip string, creds 
 		snap.Firmware = jsonStr(sysInfo, "system_filesystem_version", "firmware_type", "system_kernel_version")
 		snap.Algorithm = jsonStr(sysInfo, "algorithm")
 	}
+	netInfo, _, _ := d.getJSON(ctx, ip, "/cgi-bin/get_network_info.cgi", creds)
+	applyAntminerNetwork(snap, sysInfo, netInfo)
 
 	gotData := false
 
@@ -350,6 +352,75 @@ func (d *AntminerDriver) applyStats(snap *MinerSnapshot, stats []map[string]any)
 		snap.ChainsTotal = chainsTotal
 		snap.ChainsAlive = chainsAlive
 	}
+}
+
+// applyAntminerNetwork prefers get_network_info.cgi (current nettype/ipaddress
+// plus conf_* desired settings) and falls back to get_system_info.cgi fields
+// returned by older firmware.
+func applyAntminerNetwork(snap *MinerSnapshot, sysInfo, netInfo map[string]any) {
+	modeRaw := firstNonEmptyString(jsonStr(netInfo, "nettype"), jsonStr(sysInfo, "nettype"), jsonStr(netInfo, "conf_nettype"), jsonStr(sysInfo, "conf_nettype"))
+	ipAddr := firstNonEmptyString(jsonStr(netInfo, "ipaddress"), jsonStr(netInfo, "conf_ipaddress"), jsonStr(sysInfo, "ipaddress"))
+	mask := firstNonEmptyString(jsonStr(netInfo, "netmask"), jsonStr(netInfo, "conf_netmask"), jsonStr(sysInfo, "netmask"))
+	gateway := firstNonEmptyString(jsonStr(sysInfo, "gateway"), jsonStr(netInfo, "gateway"), jsonStr(netInfo, "conf_gateway"))
+	dnsRaw := firstNonEmptyString(jsonStr(sysInfo, "dnsservers"), jsonStr(netInfo, "dnsservers"), jsonStr(netInfo, "conf_dnsservers"))
+	hostname := firstNonEmptyString(jsonStr(netInfo, "conf_hostname"), jsonStr(netInfo, "hostname"), jsonStr(sysInfo, "hostname"))
+	if modeRaw == "" && ipAddr == "" && mask == "" && gateway == "" && dnsRaw == "" && hostname == "" {
+		return
+	}
+	if ipAddr == "" {
+		ipAddr = snap.IP
+	}
+	snap.Network = &NetworkConfig{
+		Mode:     normalizeIPMode(modeRaw),
+		IP:       ipAddr,
+		Netmask:  mask,
+		Gateway:  gateway,
+		DNS:      NormalizeDNSList([]string{dnsRaw}),
+		Hostname: hostname,
+	}
+}
+
+func (d *AntminerDriver) NetworkCapabilities() NetworkCapabilities {
+	return NetworkCapabilitiesForBrand(BrandAntminer)
+}
+
+// SetNetworkConfig uses the official Antminer Digest CGI endpoint. ipPro=2 is
+// static (ipAddress/ipSub/ipGateway/ipDns) and ipPro=1 is DHCP.
+func (d *AntminerDriver) SetNetworkConfig(ctx context.Context, ip string, cfg NetworkConfig, creds []Credential) error {
+	cfg = NormalizeNetworkConfig(cfg)
+	if err := ValidateNetworkConfig(cfg, BrandAntminer); err != nil {
+		return err
+	}
+	hostname := cfg.Hostname
+	if hostname == "" {
+		if netInfo, _, err := d.getJSON(ctx, ip, "/cgi-bin/get_network_info.cgi", creds); err == nil {
+			hostname = firstNonEmptyString(jsonStr(netInfo, "conf_hostname"), jsonStr(netInfo, "hostname"))
+		}
+	}
+	if hostname == "" {
+		if sysInfo, _, err := d.getJSON(ctx, ip, "/cgi-bin/get_system_info.cgi", creds); err == nil {
+			hostname = jsonStr(sysInfo, "hostname")
+		}
+	}
+	if hostname == "" {
+		hostname = "Antminer"
+	}
+	payload := map[string]any{
+		"ipHost": hostname,
+		"ipPro":  1,
+	}
+	if cfg.Mode == IPModeStatic {
+		payload["ipPro"] = 2
+		payload["ipAddress"] = cfg.IP
+		payload["ipSub"] = cfg.Netmask
+		payload["ipGateway"] = cfg.Gateway
+		payload["ipDns"] = cfg.DNS[0]
+	}
+	raw, _ := json.Marshal(payload)
+	if _, _, err := d.postWithCreds(ctx, ip, "/cgi-bin/set_network_conf.cgi", "application/json", raw, creds); err != nil {
+		return fmt.Errorf("蚂蚁设置网络配置失败: %w", err)
+	}
+	return nil
 }
 
 // SetPools updates Antminer pool configuration while preserving existing fan/mode/frequency fields.

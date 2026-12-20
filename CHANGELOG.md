@@ -3,6 +3,61 @@
 All notable changes to AeroTunnel are documented here.
 The project uses a unified product version for server and client releases.
 
+## v1.6.0
+
+- **UI 重设计正式落地 — 阳极铝 / 石墨 / 和纸三皮肤定稿**：
+  - 客户端改为左侧固定工作台侧栏：品牌、站点、可见的「界面皮肤」切换 阳极铝 / 石墨 / 和纸、浅色 / 深色、加密隧道 / 矿机群控、系统操作、加密隧道状态与版本；顶部主区增加随视图切换的页面标题/说明（FLEET OVERVIEW / TUNNEL OVERVIEW）。
+  - 阳极铝采用银白浅色与深空灰夜间两套材质，细拉丝纹理、缎面金属渐变、内高光与阳极钴蓝强调色；石墨采用石墨底 + 薄荷绿；和纸采用暖米纸感 + 墨褐侧栏 + 苔绿与柿色、衬线标题与柔和不对称圆角。旧莫兰迪/霜白/钛金不再在界面提供，历史本地皮肤值自动回退到阳极铝，不丢配置。
+  - **冰河品牌色调整**：IceRiver 从红/粉系改为独立的极地青（深色 #5fd7d1 / 浅色 #0e7c86），与高温琥珀、零算力红色等告警色清楚区分；品牌胶囊与默认密码区域同步。
+  - **定稿皮肤字体**：阳极铝、石墨恢复原「钛金工业中控」字体栈（`-apple-system, BlinkMacSystemFont, SF Pro Display, SF Pro Text, PingFang SC, Microsoft YaHei`），KPI 大数字与加密隧道状态大字改为系统无衬线粗体（原为等宽字体），表格数值继续使用等宽字体保证对齐；和纸保持自身衬线风格。
+  - **默认主题**：阳极铝与石墨默认使用夜间模式，分别为深空灰与深色；和纸默认日间模式。仍可通过右上角太阳/月亮切换深浅，已保存的用户主题偏好继续优先。
+  - 群控总览：四张等宽 KPI（矿机总数 / 实时总算力 / 实时功耗 / 需要关注），新增需要关注总数，异常快筛 chips 2×2 排列；扫描/默认密码/网段设置/刷新/CSV/密度按钮移到矿机列表面板头。
+  - 矿机列表：保留 13 列业务信息，按反馈移除「散热」列，散热/风扇信息仍保留在详情抽屉；默认 IP 排序时新增显式分组行「零算力 → 高温告警 → 运行正常」，组内仍按 IP 数值升序；异常行增加状态色左竖线和浅色提示；新的品牌胶囊、状态标签、面板/表格/底部悬浮批量坞/详情抽屉统一各皮肤材质。
+  - 加密隧道页沿用同一壳层与材质变量，KPI/日志/带宽图/配置表单随皮肤与深浅切换；带宽图改用当前主题的强调色。
+- 测试：新增 `internal/web/ui_aluminum_test.go` 校验最终壳层、三皮肤切换、默认主题、分组/面板契约；Node 排序回归继续通过；隔离临时客户端实际渲染并验证三皮肤/深浅主题切换、视图切换、高温筛选、矿机详情抽屉与无 JS 异常；根目录全量 verify 通过。
+
+## v1.5.0
+
+- Miner fleet expansion — **第二批 P1 只读品牌**：
+  - **Bitdeer SEALMINER**：新增 `internal/miner/driver_bitdeer.go`，通过 TCP 4028 `VERSION` 的 `BDMiner` 识别；解析 `SUMMARY/STATS/POOLS`，支持 `MHS(2m)` 实时算力与 `MHS(Avg)` 均值（MH/s→GH/s）、`MHS(Rated)` 额定值、逐板在线/温度、`Fan Count`+`N Speed` 风扇、`PSU Input Power` 功耗、`MAC/Firmware/Model`（如 A2→Bitdeer SEALMINER A2）、运行时间、份额与拒绝率、矿池、`Mining Mode`（低功/正常/休眠）及错误码/PSU 故障/PM 状态提示。
+  - **Auradine Teraflux**：新增 `internal/miner/driver_auradine.go`，通过 4028 `VERSION` 的 `GCMiner`/`FluxOS` 标记识别；读取 `summary/devs/devdetails/pools` 核心遥测，并以令牌认证后的 HTTP 8080（`/token` 获取 Token，GET `ipreport/fan/psu/mode/temperature/led`）补充板卡/芯片温度、风扇、功耗、功耗模式、定位灯、MAC/固件/型号；Web 认证/固件接口不可用时保留核心 4028 数据并给出脱敏提示。
+  - 两品牌均为 **P1 只读**，`CanWrite=false`，改池/重启/点灯/功耗模式返回清晰的中文 P1 只读拒绝；主驱动链在 Generic 前注册，Generic 4028 继续兜底。Auradine 默认密码配置加入“默认密码”弹窗，诊断额外采集脱敏的 Auradine Web 8080 响应；Bitdeer 诊断复用 4028 全量样本。
+- **矿机列表默认排序升级**：默认 IP 排序仍是升序，但先按分组：**0 算力（含离线）最前 → 高温告警其次 → 其余正常最后**；每个分组内按 IPv4 数值升序（如 .2 在 .10 前）。点击 IP 表头切换方向时仅反转组内 IP 顺序，不改变 0 算力/高温优先规则；其他排序字段保持原逻辑。表头增加排序说明提示。
+- 测试：新增 Bitdeer/Auradine 真实参考字段 mock（含 Auradine token 会话、无 token 拒绝、核心遥测在 Web 认证失败时保留且不泄露凭据）、非目标拒绝、只读与注册顺序；新增 Node 排序回归 `internal/web/client_fleet_sort_test.js` 覆盖 0 算力/离线、高温、正常分组与组内 IP 数值排序。
+
+## v1.4.0
+
+- Miner fleet expansion — **第一批 P0 只读品牌**：
+  - **Jasminer（茉莉）**：新增 `internal/miner/driver_jasminer.go`，读取原厂 4028 裸 JSON API `groupctrl`（summary+pools+boards），回退 `summary`/`pools`；解析 `miner/version/rt/avg/work_mode/temp_max/rejectRate`、矿池与板卡/风扇信息，并保留标准 CGMiner `VERSION` 标记固件的兼容回退。
+  - **Goldshell（金贝）**：新增 `internal/miner/driver_goldshell.go`，通过 4028 `version/summary/stats/devs/pools` 识别并读取 BFGMiner 风格遥测；支持 `MHS 20s/5s/1m/av`→GH/s 归一化（当前值无效不回退旧均值）、DEVS 板卡温度 `tstemp-0/1/2`、多风扇去重、算力板、功耗、份额与矿池；模型/固件可从未认证的 `/mcb/status` 补充。
+  - **iPollo**：新增 `internal/miner/driver_ipollo.go`，识别修改版 CGMiner 的 `VERSION`（iPollo/Nano Labs）并支持从 HTTP 首页品牌字样兜底；解析 `SUMMARY/STATS/POOLS`，补充温度、风扇、算力板、功耗与矿池。
+  - **IceRiver（冰河）**：新增 `internal/miner/driver_iceriver.go`，接入仅 HTTP 80 的原厂 `userpanel`：先以首页品牌字样识别（非目标页面不尝试登录），支持匿名只读固件与 Cookie 会话登录（用户自定义凭据优先、公开出厂默认凭据兜底，每 IP 独立 Cookie，错误信息不泄露凭据）；解析 `userpanel.data` 的 `rtpow/avgpow/unit`→GH/s、`runtime`、`fans`、`boards`（`outtmp/intmp/state`）、`pools`、MAC、模型/固件与当前网络读取参数，`CanWrite=false`；HTTP-only 设备可被扫描发现。
+  - 四品牌均为 **P0 只读**，`CanWrite=false`；改池/重启/点灯/功耗模式返回“只读驱动（P0）暂不支持”的清晰提示，Generic 4028 只读兜底继续保留在最后。已更新群控品牌徽标、筛选按钮/计数、品牌中文名与默认密码配置（冰河可填自定义 HTTP 登录密码）；Jasminer 诊断额外采样原始 `groupctrl/summary/pools`，IceRiver 诊断额外采样脱敏的 `/user/userpanel` 会话响应，通用诊断增加 `devs/devdetails`。
+  - 使用公开原厂/开源协议资料与 httptest/mock TCP 测试覆盖（含非目标品牌拒绝、速率单位换算、只读能力/凭据不泄露、IceRiver 登录会话与匿名只读、驱动注册顺序）；**未在真实样机验证，暂不开放写入**。这是“先只读遥测与诊断”的第一批落地，后续再按批次加 Bitdeer/Auradine、固件生态及更多旧品牌。
+
+## v1.3.0
+
+- Upgraded miner fault diagnosis export to an AI-ready ZIP bundle (`GET /api/fleet/diagnose` default `application/zip`; optional `symptom`; `format=json` retained):
+  - Bundle contains `README-AI.md` (symptom, file guide, WhatsMiner log-role explanations and staged analysis instructions), `report.json` (latest snapshot, live 4028/HTTP samples, log manifest/errors) and sanitized `logs/<brand>/...` files.
+  - **WhatsMiner** downloads the complete official log package via encrypted v2 `download_logs` with `get_token` authentication. Parses JSON header + length-prefixed binary stream even when header/binary are coalesced or split, rejects truncation/empty/oversize streams (32 MiB wire limit), and handles tar.gz/zip/plain-text archives. The official tool package logs are all exported when present: `system.log`（系统/网络事件）、`miner.log`（btminer 算力/矿池/重启主日志）、`power.log`（电源/功耗/温控）、`upfreq_test.log`（调频/升频）、`api.log`（API/权限/Token）。
+  - **Antminer** attempts current/history logs via Digest CGI (`log.cgi`/`hlog.cgi`) best-effort; **Avalon** has no reliable log API and reports status plus a clear “日志未导出” reason. Failed/unavailable logs never discard the status report.
+  - Diagnostics additionally queries WhatsMiner `status`/`get_error_code`/`get_psu`/`get_miner_info`, Antminer HTTP stats/pools/PSU/network endpoints. Text logs are redacted for password/passwd/pass/pwd/secret/token/API key/PSK/Authorization/Cookie and embedded URL passwords; unknown binary payloads are never copied into the bundle. Limits protect memory (32 MiB/file、64 MiB total、64 entries).
+  - Drawer button now asks for an optional symptom description and warns that WhatsMiner full log collection may take tens of seconds.
+- Pool defaults & clearing:
+  - Batch pool modal now always resets on open: pool 1 prefilled from the first selected miner, pools 2/3 URL/worker/password are all blank. UI notes that only pool 1 is recommended and blank backup slots clear old values.
+  - Avalon `SetPools` now always writes all 3 slots (empty URL/user/password for omitted slots), so leaving pools 2/3 blank truly clears old failover pools like Antminer/WhatsMiner already did.
+- Local mapping modal copy clarified: local listen IP is an IP of the computer running the client (prefer physical NIC / recommended chip), not the miner IP; `0.0.0.0` listens on all local interfaces. Quick chips now distinguish recommended/other local IPs.
+- Added regression coverage for WhatsMiner log framing/truncation/permission errors, redaction and ZIP contents, failure-tolerant diagnostics, Antminer log CGI, client ZIP/JSON endpoint and Avalon 3-slot clearing.
+
+## v1.2.0
+
+- Added LAN network inventory and per-brand network configuration to the client miner fleet (`internal/miner/network.go`, drivers, `internal/web/client_fleet.js`):
+  - Fleet rows now flag when the primary pool worker suffix does not match the miner IPv4 address. Canonical suffixes `{ip4}`, `{ip3}x{ip4}`, `{ip_x}` and `{ip}` are recognized (optional leading zeroes, x/X); the worker suffix, expected IP suffixes and a dedicated "IP/后缀不一致" filter/count are shown so operators can review without guessing.
+  - Snapshots now carry observed network state (`network.mode`, IP, netmask, gateway, DNS, hostname). The UI labels **静态IP / DHCP / IP未知** and shows full details in the miner drawer.
+  - Added `POST /api/fleet/miners/network` with strict IPv4/子网掩码/网关同网段/广播地址/DNS 数量与主机名校验, per-miner confirmation, disconnect/reboot warnings, and no automatic ledger-IP rewrite for a changed static address.
+  - Brand capability matrix (`network_capabilities` in `/api/fleet/state`): **Antminer** reads `get_network_info.cgi` (falling back to `get_system_info.cgi`) and writes `set_network_conf.cgi` via Digest (静态/DHCP, IP/掩码/网关, 1 DNS, 主机名, 无需额外重启指令); **WhatsMiner** reads `get_miner_info` and writes encrypted `net_config` (静态/DHCP, IP/掩码/网关, 最多 2 DNS, 主机名, 自动重启); **Avalon** supports `ascset` ip/static|dhcp + dns writes (最多 2 DNS, 新语法失败回退旧 s/d 语法, 自动请求重启) but official firmware does not provide reliable network readback, so its mode is shown as unknown rather than guessed; **Generic CGMiner** remains read-only/unknown.
+  - CSV export now includes network mode, mask, gateway, DNS, hostname, worker suffix and suffix/IP consistency. Added table-driven validation, suffix matching, manager dispatch and mock TCP/HTTP Digest regression tests (`internal/miner/network_test.go`, `internal/client/fleet_network_test.go`).
+
 ## v1.1.2
 
 - Fixed the client's passwordless WhatsMiner Web UI reverse proxy (`internal/client/fleet_webproxy.go`, `internal/client/http_api.go`) returning `{"error":"未知接口","ok":false}`:

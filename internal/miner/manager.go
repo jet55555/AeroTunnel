@@ -149,6 +149,12 @@ func (m *Manager) initDrivers(timeout time.Duration) {
 		NewAntminerDriver(timeout),
 		NewWhatsMinerDriver(timeout),
 		NewAvalonDriver(timeout),
+		NewJasminerDriver(timeout),
+		NewGoldshellDriver(timeout),
+		NewIPolloDriver(timeout),
+		NewIceRiverDriver(timeout),
+		NewBitdeerDriver(timeout),
+		NewAuradineDriver(timeout),
 		NewGenericCGMinerDriver(timeout),
 	}
 	dm := make(map[string]Driver, len(list))
@@ -473,7 +479,7 @@ func (m *Manager) probeSingleIP(ctx context.Context, ip string, timeout time.Dur
 	defer cancel()
 
 	for _, drv := range drivers {
-		if !open4028 && drv.Brand() != BrandAntminer {
+		if !open4028 && drv.Brand() != BrandAntminer && drv.Brand() != BrandIceRiver {
 			continue
 		}
 		matched, snap, err := drv.Detect(probeCtx, ip, creds)
@@ -1013,6 +1019,9 @@ func (m *Manager) Snapshot() FleetStateSnapshot {
 				summary.ChainFaultCnt++
 			}
 		}
+		if mn.WorkerIPMismatch {
+			summary.WorkerIPMismatchCount++
+		}
 		if mn.Status != StatusOffline {
 			totalGHS += mn.HashrateGHS
 			if mn.HashrateAvgGHS > 0 {
@@ -1026,19 +1035,25 @@ func (m *Manager) Snapshot() FleetStateSnapshot {
 	summary.TotalHashTHS = totalGHS / 1000.0
 	summary.TotalAvgHashTHS = totalAvgGHS / 1000.0
 
+	capabilities := make(map[string]NetworkCapabilities, 4)
+	for _, brand := range []string{BrandAntminer, BrandWhatsMiner, BrandAvalon, BrandGeneric} {
+		capabilities[brand] = NetworkCapabilitiesForBrand(brand)
+	}
 	return FleetStateSnapshot{
-		Summary:     summary,
-		Scan:        scan,
-		ActiveJob:   activeCopy,
-		RecentJobs:  recent,
-		Miners:      miners,
-		LocalRanges: DetectLocalSubnets(),
+		Summary:             summary,
+		Scan:                scan,
+		ActiveJob:           activeCopy,
+		RecentJobs:          recent,
+		Miners:              miners,
+		LocalRanges:         DetectLocalSubnets(),
+		NetworkCapabilities: capabilities,
 	}
 }
 
 func (m *Manager) sortedMinersLocked() []MinerSnapshot {
 	list := make([]MinerSnapshot, 0, len(m.miners))
 	for _, v := range m.miners {
+		annotateWorkerIP(&v)
 		list = append(list, v)
 	}
 	sort.Slice(list, func(i, j int) bool {
@@ -1059,6 +1074,7 @@ func (m *Manager) ExportCSV() []byte {
 		"实时算力", "平均算力", "算力单位", "芯片均温(℃)", "芯片最高温(℃)", "风扇(RPM)",
 		"功耗(W)", "能效(J/T)", "功耗模式", "算力板", "运行时间(小时)",
 		"主矿池", "主矿工名", "MAC", "固件版本",
+		"IP获取方式", "子网掩码", "网关", "DNS", "主机名", "矿工名后缀", "后缀IP一致",
 	})
 	for _, mn := range snap.Miners {
 		poolURL, poolUser := "", ""
@@ -1077,6 +1093,26 @@ func (m *Manager) ExportCSV() []byte {
 		coolStr := "风冷"
 		if mn.CoolingType == "hydro" {
 			coolStr = "水冷"
+		}
+		netMode, netMask, netGateway, netDNS, netHost := "未知", "", "", "", ""
+		if mn.Network != nil {
+			switch mn.Network.Mode {
+			case IPModeStatic:
+				netMode = "静态"
+			case IPModeDHCP:
+				netMode = "DHCP"
+			}
+			netMask = mn.Network.Netmask
+			netGateway = mn.Network.Gateway
+			netDNS = strings.Join(mn.Network.DNS, " ")
+			netHost = mn.Network.Hostname
+		}
+		suffixMatch := "-"
+		if mn.WorkerSuffix != "" {
+			suffixMatch = "一致"
+			if mn.WorkerIPMismatch {
+				suffixMatch = "不一致"
+			}
 		}
 		_ = w.Write([]string{
 			mn.IP,
@@ -1101,6 +1137,13 @@ func (m *Manager) ExportCSV() []byte {
 			poolUser,
 			mn.MAC,
 			mn.Firmware,
+			netMode,
+			netMask,
+			netGateway,
+			netDNS,
+			netHost,
+			mn.WorkerSuffix,
+			suffixMatch,
 		})
 	}
 	w.Flush()
@@ -1137,7 +1180,7 @@ func (m *Manager) DiagnoseMiner(ctx context.Context, ip string) map[string]any {
 	}
 
 	cgOut := report["tcp_4028"].(map[string]any)
-	for _, cmd := range []string{"version", "summary", "stats", "estats", "edevs", "pools", "get_version"} {
+	for _, cmd := range []string{"version", "summary", "stats", "estats", "devs", "devdetails", "edevs", "pools", "get_version"} {
 		cctx, cancel := context.WithTimeout(ctx, timeout)
 		var parsed map[string]any
 		var err error
@@ -1157,6 +1200,60 @@ func (m *Manager) DiagnoseMiner(ctx context.Context, ip string) map[string]any {
 			cgOut[cmd] = redactDiagnosticObject(parsed)
 		}
 	}
+	if hasKnown && known.Brand == BrandWhatsMiner {
+		// Additional native v2 queries are especially valuable for fault triage:
+		// live status, error codes, PSU telemetry and network identity.
+		for _, item := range []struct {
+			key string
+			cmd string
+		}{
+			{"whatsminer_status", "status"},
+			{"whatsminer_get_miner_info", "get_miner_info"},
+			{"whatsminer_get_psu", "get_psu"},
+			{"whatsminer_get_error_code", "get_error_code"},
+		} {
+			cctx, cancel := context.WithTimeout(ctx, timeout)
+			raw, e := cg.SendRaw(cctx, ip, []byte(`{"cmd":"`+item.cmd+`"}`))
+			cancel()
+			if e != nil {
+				cgOut[item.key] = map[string]any{"error": e.Error()}
+				continue
+			}
+			var parsed map[string]any
+			if uerr := json.Unmarshal(bytesTrimSpace(raw), &parsed); uerr != nil {
+				cgOut[item.key] = map[string]any{"error": "解析响应失败: " + uerr.Error()}
+				continue
+			}
+			cgOut[item.key] = redactDiagnosticObject(parsed)
+		}
+	}
+	if hasKnown && known.Brand == BrandJasminer {
+		// Jasminer's stock API answers bare raw commands rather than CGMiner
+		// JSON envelopes; capture groupctrl (summary+pools+boards) and the
+		// individual summary/pools replies for AI fault analysis.
+		for _, item := range []struct {
+			key string
+			raw string
+		}{
+			{"jasminer_groupctrl", "groupctrl"},
+			{"jasminer_summary", "summary"},
+			{"jasminer_pools", "pools"},
+		} {
+			cctx, cancel := context.WithTimeout(ctx, timeout)
+			rawResp, e := cg.SendRaw(cctx, ip, []byte(item.raw))
+			cancel()
+			if e != nil {
+				cgOut[item.key] = map[string]any{"error": e.Error()}
+				continue
+			}
+			var parsed map[string]any
+			if uerr := json.Unmarshal(bytesTrimSpace(rawResp), &parsed); uerr != nil {
+				cgOut[item.key] = map[string]any{"error": "解析响应失败: " + uerr.Error()}
+				continue
+			}
+			cgOut[item.key] = redactDiagnosticObject(parsed)
+		}
+	}
 
 	httpOut := report["http_samples"].(map[string]any)
 	cands := MatchCredentials(creds, "", ip)
@@ -1164,7 +1261,11 @@ func (m *Manager) DiagnoseMiner(ctx context.Context, ip string) map[string]any {
 	if len(cands) > 0 {
 		u, p = cands[0].Username, cands[0].Password
 	}
-	for _, path := range []string{"/cgi-bin/get_system_info.cgi", "/cgi-bin/summary.cgi", "/cgi-bin/get_miner_conf.cgi"} {
+	httpPaths := []string{"/cgi-bin/get_system_info.cgi", "/cgi-bin/get_network_info.cgi", "/cgi-bin/summary.cgi", "/cgi-bin/get_miner_conf.cgi"}
+	if !hasKnown || known.Brand == BrandAntminer {
+		httpPaths = append(httpPaths, "/cgi-bin/stats.cgi", "/cgi-bin/pools.cgi", "/cgi-bin/get_psu_info.cgi")
+	}
+	for _, path := range httpPaths {
 		cctx, cancel := context.WithTimeout(ctx, timeout)
 		status, body, _, err := dc.Do(cctx, "GET", "http://"+ip+path, "", nil, u, p)
 		cancel()
@@ -1189,6 +1290,43 @@ func (m *Manager) DiagnoseMiner(ctx context.Context, ip string) map[string]any {
 			}
 		}
 	}
+	if hasKnown && known.Brand == BrandIceRiver {
+		// Capture the authenticated userpanel envelope for fault analysis.
+		// The shared recursive redactor masks pool "pass", pwd/password,
+		// cookies and tokens before this sample enters the diagnostic ZIP.
+		drv := NewIceRiverDriver(timeout)
+		cctx, cancel := context.WithTimeout(ctx, timeout*2)
+		env, _, err := drv.fetchPanel(cctx, ip, creds)
+		cancel()
+		if err != nil {
+			httpOut["/user/userpanel"] = map[string]any{"error": err.Error()}
+		} else {
+			httpOut["/user/userpanel"] = map[string]any{
+				"status": 200,
+				"json":   redactDiagnosticObject(env),
+				"auth":   "ice_river_cookie_session",
+			}
+		}
+	}
+	if hasKnown && known.Brand == BrandAuradine {
+		// Teraflux core telemetry is on TCP 4028 (captured above); token-gated
+		// HTTP 8080 adds fan/PSU/mode/temperature/ipreport structure. Tokens
+		// and pool passwords remain masked by the shared diagnostic redactor.
+		drv := NewAuradineDriver(timeout)
+		cctx, cancel := context.WithTimeout(ctx, timeout*2)
+		results, err := drv.fetchWeb(cctx, ip, creds)
+		cancel()
+		if len(results) > 0 {
+			for endpoint, data := range results {
+				httpOut["auradine_web_/"+endpoint] = map[string]any{
+					"status": 200,
+					"json":   redactDiagnosticObject(data),
+				}
+			}
+		} else if err != nil {
+			httpOut["auradine_web"] = map[string]any{"error": err.Error()}
+		}
+	}
 
 	return report
 }
@@ -1208,7 +1346,9 @@ func redactDiagnosticObject(v any) any {
 		out := make(map[string]any, len(t))
 		for k, val := range t {
 			lk := strings.ToLower(k)
-			if strings.Contains(lk, "pass") || strings.Contains(lk, "pwd") || strings.Contains(lk, "secret") || strings.Contains(lk, "token") {
+			if strings.Contains(lk, "pass") || strings.Contains(lk, "pwd") || strings.Contains(lk, "secret") ||
+				strings.Contains(lk, "token") || strings.Contains(lk, "authorization") || strings.Contains(lk, "cookie") ||
+				strings.Contains(lk, "psk") || strings.Contains(lk, "jwt") {
 				out[k] = "***REDACTED***"
 			} else {
 				out[k] = redactDiagnosticObject(val)

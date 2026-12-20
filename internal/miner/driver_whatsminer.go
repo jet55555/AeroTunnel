@@ -198,6 +198,7 @@ func (d *WhatsMinerDriver) fetchWithVersion(ctx context.Context, ip string, verM
 			if led := strings.ToLower(jsonStr(msg, "ledstat")); led != "" && led != "auto" {
 				snap.BlinkOn = true
 			}
+			snap.Network = parseWhatsMinerNetwork(msg, ip)
 		}
 	}
 
@@ -420,6 +421,80 @@ func (d *WhatsMinerDriver) SetPowerMode(ctx context.Context, ip string, mode str
 	default:
 		return fmt.Errorf("不支持的功耗模式: %s", mode)
 	}
+}
+
+// parseWhatsMinerNetwork reads the network fields returned by get_miner_info.
+// Firmware variants use proto/nettype/conf_nettype and ip/ipaddress aliases.
+func parseWhatsMinerNetwork(msg map[string]any, fallbackIP string) *NetworkConfig {
+	modeRaw := firstNonEmptyString(jsonStr(msg, "proto"), jsonStr(msg, "nettype"), jsonStr(msg, "conf_nettype"))
+	ipRaw := firstNonEmptyString(jsonStr(msg, "ip"), jsonStr(msg, "ipaddress"), jsonStr(msg, "conf_ipaddress"))
+	mask := firstNonEmptyString(jsonStr(msg, "netmask"), jsonStr(msg, "conf_netmask"))
+	gateway := firstNonEmptyString(jsonStr(msg, "gateway"), jsonStr(msg, "conf_gateway"))
+	dnsRaw := firstNonEmptyString(jsonStr(msg, "dns"), jsonStr(msg, "dnsservers"), jsonStr(msg, "conf_dnsservers"))
+	hostname := firstNonEmptyString(jsonStr(msg, "hostname"), jsonStr(msg, "conf_hostname"))
+	if modeRaw == "" && ipRaw == "" && mask == "" && gateway == "" && dnsRaw == "" && hostname == "" {
+		return nil
+	}
+	if ipRaw == "" {
+		ipRaw = fallbackIP
+	}
+	return &NetworkConfig{
+		Mode:     normalizeIPMode(modeRaw),
+		IP:       ipRaw,
+		Netmask:  mask,
+		Gateway:  gateway,
+		DNS:      NormalizeDNSList([]string{dnsRaw}),
+		Hostname: hostname,
+	}
+}
+
+func (d *WhatsMinerDriver) NetworkCapabilities() NetworkCapabilities {
+	return NetworkCapabilitiesForBrand(BrandWhatsMiner)
+}
+
+// SetNetworkConfig uses the encrypted WhatsMiner net_config write command.
+// Static configuration takes ip/mask/gate/dns/host; DHCP uses param="dhcp".
+func (d *WhatsMinerDriver) SetNetworkConfig(ctx context.Context, ip string, cfg NetworkConfig, creds []Credential) error {
+	cfg = NormalizeNetworkConfig(cfg)
+	if err := ValidateNetworkConfig(cfg, BrandWhatsMiner); err != nil {
+		return err
+	}
+	if cfg.Mode == IPModeDHCP {
+		// net_config dhcp reboots the miner, so persist an optional hostname first.
+		if cfg.Hostname != "" {
+			if _, err := d.sendEncryptedWrite(ctx, ip, map[string]any{"cmd": "set_hostname", "hostname": cfg.Hostname}, creds); err != nil {
+				return fmt.Errorf("神马设置主机名失败，尚未切换 DHCP: %w", err)
+			}
+		}
+		if _, err := d.sendEncryptedWrite(ctx, ip, map[string]any{"cmd": "net_config", "param": "dhcp"}, creds); err != nil {
+			return fmt.Errorf("神马切换 DHCP 失败: %w", err)
+		}
+		return nil
+	}
+
+	hostname := cfg.Hostname
+	if hostname == "" {
+		if infoResp, err := d.sendCmd(ctx, ip, map[string]any{"cmd": "get_miner_info"}); err == nil {
+			if msg, ok := infoResp["Msg"].(map[string]any); ok {
+				hostname = firstNonEmptyString(jsonStr(msg, "hostname"), jsonStr(msg, "conf_hostname"))
+			}
+		}
+	}
+	if hostname == "" {
+		hostname = ip
+	}
+	payload := map[string]any{
+		"cmd":  "net_config",
+		"ip":   cfg.IP,
+		"mask": cfg.Netmask,
+		"gate": cfg.Gateway,
+		"dns":  joinDNSServers(cfg.DNS),
+		"host": hostname,
+	}
+	if _, err := d.sendEncryptedWrite(ctx, ip, payload, creds); err != nil {
+		return fmt.Errorf("神马设置静态 IP 失败: %w", err)
+	}
+	return nil
 }
 
 func (d *WhatsMinerDriver) sendCmd(ctx context.Context, ip string, body map[string]any) (map[string]any, error) {

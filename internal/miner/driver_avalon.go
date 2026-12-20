@@ -300,6 +300,76 @@ func parseAvalonKV(s string) map[string]string {
 	return out
 }
 
+func (d *AvalonDriver) NetworkCapabilities() NetworkCapabilities {
+	return NetworkCapabilitiesForBrand(BrandAvalon)
+}
+
+// SetNetworkConfig uses Avalon's numeric ascset API. Newer controllers accept
+// ip,static/dhcp; older A10 firmware documents ip,s/d, so a rejected new format
+// falls back to the legacy tokens. Firmware does not expose reliable network
+// readback, hence snapshots keep Network nil and the UI labels the mode unknown.
+func (d *AvalonDriver) SetNetworkConfig(ctx context.Context, ip string, cfg NetworkConfig, creds []Credential) error {
+	cfg = NormalizeNetworkConfig(cfg)
+	if err := ValidateNetworkConfig(cfg, BrandAvalon); err != nil {
+		return err
+	}
+	var modern, legacy string
+	if cfg.Mode == IPModeStatic {
+		modern = fmt.Sprintf("0,ip,static,%s,%s,%s", cfg.IP, cfg.Netmask, cfg.Gateway)
+		legacy = fmt.Sprintf("0,ip,s,%s,%s,%s", cfg.IP, cfg.Netmask, cfg.Gateway)
+	} else {
+		modern = "0,ip,dhcp"
+		legacy = "0,ip,d"
+	}
+	if err := d.avalonSetWithFallback(ctx, ip, modern, legacy); err != nil {
+		return fmt.Errorf("阿瓦隆设置 IP 失败: %w", err)
+	}
+	if len(cfg.DNS) > 0 {
+		if err := d.avalonSet(ctx, ip, "0,dns,"+strings.Join(cfg.DNS, ",")); err != nil {
+			return fmt.Errorf("阿瓦隆 IP 配置已提交，但设置 DNS 失败: %w", err)
+		}
+	}
+	return nil
+}
+
+func (d *AvalonDriver) avalonSet(ctx context.Context, ip, param string) error {
+	resp, _, err := d.cg.Command(ctx, ip, "ascset", param)
+	if err != nil {
+		return err
+	}
+	if !avalonStatusOK(resp) {
+		msg := avalonStatusMsg(resp)
+		if msg == "" {
+			msg = "未返回成功状态"
+		}
+		return errors.New(msg)
+	}
+	return nil
+}
+
+func (d *AvalonDriver) avalonSetWithFallback(ctx context.Context, ip, modern, legacy string) error {
+	resp, _, err := d.cg.Command(ctx, ip, "ascset", modern)
+	if err == nil && avalonStatusOK(resp) {
+		return nil
+	}
+	firstErr := err
+	if firstErr == nil {
+		firstErr = errors.New(avalonStatusMsg(resp))
+	}
+	resp2, _, err2 := d.cg.Command(ctx, ip, "ascset", legacy)
+	if err2 == nil && avalonStatusOK(resp2) {
+		return nil
+	}
+	if err2 != nil {
+		return fmt.Errorf("新格式失败(%v)，旧格式回退失败(%v)", firstErr, err2)
+	}
+	second := avalonStatusMsg(resp2)
+	if second == "" {
+		second = "未返回成功状态"
+	}
+	return fmt.Errorf("新格式失败(%v)，旧格式回退失败(%s)", firstErr, second)
+}
+
 func (d *AvalonDriver) SetPools(ctx context.Context, ip string, pools []PoolEntry, creds []Credential) error {
 	if len(pools) == 0 {
 		return errors.New("矿池列表不能为空")
@@ -308,11 +378,18 @@ func (d *AvalonDriver) SetPools(ctx context.Context, ip string, pools []PoolEntr
 	var lastErr error
 	for _, cred := range cands {
 		allOK := true
-		for i := 0; i < len(pools) && i < 3; i++ {
-			p := pools[i]
+		// Always write all three slots. When only pool 1 is supplied (the
+		// recommended default), empty URL/user/password explicitly clears any
+		// old backup pools 2 and 3 instead of leaving stale failover entries.
+		for i := 0; i < 3; i++ {
+			u, usr, pw := "", "", ""
+			if i < len(pools) {
+				u = strings.TrimSpace(pools[i].URL)
+				usr = strings.TrimSpace(pools[i].User)
+				pw = pools[i].Pass
+			}
 			param := fmt.Sprintf("0,setpool,%s,%s,%d,%s,%s,%s",
-				cred.Username, cred.Password, i,
-				strings.TrimSpace(p.URL), strings.TrimSpace(p.User), p.Pass)
+				cred.Username, cred.Password, i, u, usr, pw)
 			resp, _, err := d.cg.Command(ctx, ip, "ascset", param)
 			if err != nil {
 				lastErr = err

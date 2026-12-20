@@ -13,6 +13,12 @@ const (
 	BrandAntminer   = "antminer"
 	BrandWhatsMiner = "whatsminer"
 	BrandAvalon     = "avalon"
+	BrandJasminer   = "jasminer"
+	BrandGoldshell  = "goldshell"
+	BrandIPollo     = "ipollo"
+	BrandIceRiver   = "iceriver"
+	BrandBitdeer    = "bitdeer"
+	BrandAuradine   = "auradine"
 	BrandGeneric    = "generic"
 
 	StatusOnline  = "online"
@@ -42,6 +48,18 @@ func BrandLabel(brand string) string {
 		return "神马 WhatsMiner"
 	case BrandAvalon:
 		return "阿瓦隆 Avalon"
+	case BrandJasminer:
+		return "茉莉 Jasminer"
+	case BrandGoldshell:
+		return "金贝 Goldshell"
+	case BrandIPollo:
+		return "iPollo"
+	case BrandIceRiver:
+		return "冰河 IceRiver"
+	case BrandBitdeer:
+		return "Bitdeer SEALMINER"
+	case BrandAuradine:
+		return "Auradine Teraflux"
 	default:
 		return "通用 CGMiner"
 	}
@@ -68,43 +86,46 @@ type Credential struct {
 
 // MinerSnapshot holds the latest observed state and inventory metadata of one miner.
 type MinerSnapshot struct {
-	IP             string      `json:"ip"`
-	MAC            string      `json:"mac,omitempty"`
-	Brand          string      `json:"brand"`
-	Model          string      `json:"model,omitempty"`
-	Firmware       string      `json:"firmware,omitempty"`
-	Algorithm      string      `json:"algorithm,omitempty"`
-	HashUnit       string      `json:"hash_unit,omitempty"` // TH/s, GH/s, MH/s
-	HashrateRT     float64     `json:"hashrate_rt"`         // real-time hashrate in HashUnit
-	HashrateAvg    float64     `json:"hashrate_avg"`        // average hashrate in HashUnit
-	HashrateGHS    float64     `json:"hashrate_ghs"`        // normalized GH/s for aggregation
-	HashrateAvgGHS float64     `json:"hashrate_avg_ghs,omitempty"`
-	RatedHashGHS   float64     `json:"rated_hash_ghs,omitempty"` // factory / nominal GH/s
-	TempChipMax    float64     `json:"temp_chip_max"`
-	TempChipAvg    float64     `json:"temp_chip_avg,omitempty"`
-	TempBoardMax   float64     `json:"temp_board_max"`
-	CoolingType    string      `json:"cooling_type,omitempty"` // hydro / air
-	FanRPMs        []int       `json:"fan_rpms,omitempty"`
-	PowerWatts     int         `json:"power_watts,omitempty"`
-	PowerEstimated bool        `json:"power_estimated,omitempty"` // true when power is estimated by model efficiency
-	PowerRateJT    float64     `json:"power_rate_jt,omitempty"`   // J/TH efficiency
-	PowerMode      string      `json:"power_mode,omitempty"`      // normal / low / sleep
-	UptimeSec      int64       `json:"uptime_sec,omitempty"`
-	ChainsTotal    int         `json:"chains_total,omitempty"`
-	ChainsAlive    int         `json:"chains_alive,omitempty"`
-	Accepted       int64       `json:"accepted,omitempty"`
-	Rejected       int64       `json:"rejected,omitempty"`
-	RejectRate     float64     `json:"reject_rate,omitempty"`
-	Pools          []PoolEntry `json:"pools,omitempty"`
-	Status         string      `json:"status"` // online / warn / error / offline
-	Alerts         []string    `json:"alerts,omitempty"`
-	LastError      string      `json:"last_error,omitempty"`
-	Tag            string      `json:"tag,omitempty"` // rack / shelf / owner note
-	BlinkOn        bool        `json:"blink_on,omitempty"`
-	CanWrite       bool        `json:"can_write"`
-	UpdatedAtTs    int64       `json:"updated_at_ts"`
-	FirstSeenTs    int64       `json:"first_seen_ts,omitempty"`
-	ConsecFailures int         `json:"consec_failures,omitempty"`
+	IP               string         `json:"ip"`
+	MAC              string         `json:"mac,omitempty"`
+	Brand            string         `json:"brand"`
+	Model            string         `json:"model,omitempty"`
+	Network          *NetworkConfig `json:"network,omitempty"`
+	WorkerSuffix     string         `json:"worker_suffix,omitempty"`
+	WorkerIPMismatch bool           `json:"worker_ip_mismatch,omitempty"`
+	Firmware         string         `json:"firmware,omitempty"`
+	Algorithm        string         `json:"algorithm,omitempty"`
+	HashUnit         string         `json:"hash_unit,omitempty"` // TH/s, GH/s, MH/s
+	HashrateRT       float64        `json:"hashrate_rt"`         // real-time hashrate in HashUnit
+	HashrateAvg      float64        `json:"hashrate_avg"`        // average hashrate in HashUnit
+	HashrateGHS      float64        `json:"hashrate_ghs"`        // normalized GH/s for aggregation
+	HashrateAvgGHS   float64        `json:"hashrate_avg_ghs,omitempty"`
+	RatedHashGHS     float64        `json:"rated_hash_ghs,omitempty"` // factory / nominal GH/s
+	TempChipMax      float64        `json:"temp_chip_max"`
+	TempChipAvg      float64        `json:"temp_chip_avg,omitempty"`
+	TempBoardMax     float64        `json:"temp_board_max"`
+	CoolingType      string         `json:"cooling_type,omitempty"` // hydro / air
+	FanRPMs          []int          `json:"fan_rpms,omitempty"`
+	PowerWatts       int            `json:"power_watts,omitempty"`
+	PowerEstimated   bool           `json:"power_estimated,omitempty"` // true when power is estimated by model efficiency
+	PowerRateJT      float64        `json:"power_rate_jt,omitempty"`   // J/TH efficiency
+	PowerMode        string         `json:"power_mode,omitempty"`      // normal / low / sleep
+	UptimeSec        int64          `json:"uptime_sec,omitempty"`
+	ChainsTotal      int            `json:"chains_total,omitempty"`
+	ChainsAlive      int            `json:"chains_alive,omitempty"`
+	Accepted         int64          `json:"accepted,omitempty"`
+	Rejected         int64          `json:"rejected,omitempty"`
+	RejectRate       float64        `json:"reject_rate,omitempty"`
+	Pools            []PoolEntry    `json:"pools,omitempty"`
+	Status           string         `json:"status"` // online / warn / error / offline
+	Alerts           []string       `json:"alerts,omitempty"`
+	LastError        string         `json:"last_error,omitempty"`
+	Tag              string         `json:"tag,omitempty"` // rack / shelf / owner note
+	BlinkOn          bool           `json:"blink_on,omitempty"`
+	CanWrite         bool           `json:"can_write"`
+	UpdatedAtTs      int64          `json:"updated_at_ts"`
+	FirstSeenTs      int64          `json:"first_seen_ts,omitempty"`
+	ConsecFailures   int            `json:"consec_failures,omitempty"`
 }
 
 // FleetConfig controls scanning, polling, alert thresholds and credentials.
@@ -127,6 +148,8 @@ func DefaultCredentials() []Credential {
 		{Brand: BrandWhatsMiner, Username: "admin", Password: "admin"},
 		{Brand: BrandAvalon, Username: "root", Password: ""},
 		{Brand: BrandAvalon, Username: "admin", Password: "admin"},
+		{Brand: BrandIceRiver, Username: "admin", Password: "12345678"},
+		{Brand: BrandAuradine, Username: "admin", Password: "admin"},
 	}
 }
 
@@ -178,31 +201,33 @@ type BatchJob struct {
 
 // FleetSummary aggregates fleet-wide metrics for the dashboard header cards.
 type FleetSummary struct {
-	Total           int            `json:"total"`
-	Online          int            `json:"online"`
-	Warn            int            `json:"warn"`
-	Error           int            `json:"error"`
-	Offline         int            `json:"offline"`
-	HighTempCount   int            `json:"high_temp_count"`
-	ZeroHashCount   int            `json:"zero_hash_count"`
-	ChainFaultCnt   int            `json:"chain_fault_count"`
-	TotalHashTHS    float64        `json:"total_hash_ths"`
-	TotalAvgHashTHS float64        `json:"total_avg_hash_ths,omitempty"`
-	TotalPowerW     int64          `json:"total_power_w"`
-	HydroCount      int            `json:"hydro_count,omitempty"`
-	AirCount        int            `json:"air_count,omitempty"`
-	ByBrand         map[string]int `json:"by_brand"`
-	UpdatedAtTs     int64          `json:"updated_at_ts"`
+	Total                 int            `json:"total"`
+	Online                int            `json:"online"`
+	Warn                  int            `json:"warn"`
+	Error                 int            `json:"error"`
+	Offline               int            `json:"offline"`
+	HighTempCount         int            `json:"high_temp_count"`
+	ZeroHashCount         int            `json:"zero_hash_count"`
+	ChainFaultCnt         int            `json:"chain_fault_count"`
+	TotalHashTHS          float64        `json:"total_hash_ths"`
+	TotalAvgHashTHS       float64        `json:"total_avg_hash_ths,omitempty"`
+	TotalPowerW           int64          `json:"total_power_w"`
+	HydroCount            int            `json:"hydro_count,omitempty"`
+	AirCount              int            `json:"air_count,omitempty"`
+	WorkerIPMismatchCount int            `json:"worker_ip_mismatch_count,omitempty"`
+	ByBrand               map[string]int `json:"by_brand"`
+	UpdatedAtTs           int64          `json:"updated_at_ts"`
 }
 
 // FleetStateSnapshot is returned by GET /api/fleet/state.
 type FleetStateSnapshot struct {
-	Summary     FleetSummary    `json:"summary"`
-	Scan        ScanStatus      `json:"scan"`
-	ActiveJob   *BatchJob       `json:"active_job,omitempty"`
-	RecentJobs  []BatchJob      `json:"recent_jobs,omitempty"`
-	Miners      []MinerSnapshot `json:"miners"`
-	LocalRanges []string        `json:"local_ranges,omitempty"`
+	Summary             FleetSummary                   `json:"summary"`
+	Scan                ScanStatus                     `json:"scan"`
+	ActiveJob           *BatchJob                      `json:"active_job,omitempty"`
+	RecentJobs          []BatchJob                     `json:"recent_jobs,omitempty"`
+	Miners              []MinerSnapshot                `json:"miners"`
+	LocalRanges         []string                       `json:"local_ranges,omitempty"`
+	NetworkCapabilities map[string]NetworkCapabilities `json:"network_capabilities,omitempty"`
 }
 
 // Driver abstracts brand-specific miner detection, telemetry collection, and control commands.
@@ -538,6 +563,51 @@ func ExtractWorkerSuffix(user string) string {
 		return u[idx+1:]
 	}
 	return u
+}
+
+// WorkerIPMismatch extracts the primary pool worker suffix and reports whether
+// it disagrees with the miner's IPv4 address. The canonical values produced by
+// RenderWorkerName are accepted: {ip4}, {ip3}x{ip4}, {ip_x} and {ip}. Numeric
+// segments tolerate leading zeroes and either x/X. Empty users or invalid IPs
+// are unknown rather than a mismatch.
+func WorkerIPMismatch(user, ipStr string) (suffix string, mismatch bool) {
+	suffix = ExtractWorkerSuffix(user)
+	ip := net.ParseIP(strings.TrimSpace(ipStr)).To4()
+	if suffix == "" || ip == nil {
+		return suffix, false
+	}
+	return suffix, !workerSuffixMatchesIP(suffix, ip)
+}
+
+func workerSuffixMatchesIP(suffix string, ip net.IP) bool {
+	s := strings.ToLower(strings.TrimSpace(suffix))
+	if s == "" {
+		return false
+	}
+	if candidate := net.ParseIP(s).To4(); candidate != nil {
+		return candidate.Equal(ip)
+	}
+	parts := strings.Split(s, "x")
+	if len(parts) != 1 && len(parts) != 2 && len(parts) != 4 {
+		return false
+	}
+	nums := make([]int, len(parts))
+	for i, part := range parts {
+		v, ok := parseNumericSegment(part)
+		if !ok {
+			return false
+		}
+		nums[i] = v
+	}
+	switch len(nums) {
+	case 1:
+		return nums[0] == int(ip[3])
+	case 2:
+		return nums[0] == int(ip[2]) && nums[1] == int(ip[3])
+	case 4:
+		return nums[0] == int(ip[0]) && nums[1] == int(ip[1]) && nums[2] == int(ip[2]) && nums[3] == int(ip[3])
+	}
+	return false
 }
 
 // RenderWorkerName expands miner-specific placeholders in a pool worker template.

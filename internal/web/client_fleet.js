@@ -8,6 +8,12 @@
     antminer: '蚂蚁',
     whatsminer: '神马',
     avalon: '阿瓦隆',
+    jasminer: '茉莉',
+    goldshell: '金贝',
+    ipollo: 'iPollo',
+    iceriver: '冰河',
+    bitdeer: '比特小鹿',
+    auradine: 'Auradine',
     generic: '通用'
   };
 
@@ -15,6 +21,12 @@
     antminer: '蚂蚁 Antminer',
     whatsminer: '神马 WhatsMiner',
     avalon: '阿瓦隆 Avalon',
+    jasminer: '茉莉 Jasminer（只读）',
+    goldshell: '金贝 Goldshell（只读）',
+    ipollo: 'iPollo（只读）',
+    iceriver: '冰河 IceRiver（只读）',
+    bitdeer: 'Bitdeer SEALMINER（只读）',
+    auradine: 'Auradine Teraflux（只读）',
     generic: '通用 CGMiner'
   };
 
@@ -30,6 +42,11 @@
     normal: '正常',
     low: '低功',
     sleep: '休眠'
+  };
+
+  const IP_MODE_LABELS = {
+    static: '静态 IP',
+    dhcp: 'DHCP'
   };
 
   let fleetState = null;
@@ -48,16 +65,14 @@
   let pollTimer = null;
   let poolModalTargetIPs = [];
   let drawerIP = '';
+  let netTargetIP = '';
+  let netTargetCaps = null;
 
   function injectStyles() {
     if (document.getElementById('aeroFleetStyles')) return;
     const style = document.createElement('style');
     style.id = 'aeroFleetStyles';
     style.textContent = `
-      /* Wide fluid layout exclusively when Fleet view is active */
-      body.view-fleet .container { max-width: 1920px; width: 100%; padding: 14px 22px 84px; }
-      body.view-fleet .topbar { padding: 9px 22px; }
-
       /* ========== SKIN 1: 清透莫兰迪 (Crisp Morandi) ========== */
       [data-skin="morandi"] #fleetView {
         --fl-surface: #ffffff; --fl-surface-2: #eef1f5; --fl-hover: #f2f6fb;
@@ -307,6 +322,238 @@
       .fl-d-box { background: var(--fl-surface-2); border: 1px solid var(--fl-border); border-radius: var(--fl-r-btn); padding: 11px 12px; }
       .fl-d-grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
       .fl-d-kv { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; padding: 3px 0; }
+
+      /* ================================================================
+         v1.6 final UI — Anodized Aluminium (with Graphite Mint backup)
+         These rules intentionally sit after the legacy skins so the two
+         selectable palettes share the reviewed layout.
+         ================================================================ */
+      [data-skin="aluminum"] #fleetView {
+        --fl-surface:#e9edf0; --fl-surface-2:#f8f9fa; --fl-hover:#dce6ee;
+        --fl-border:rgba(44,62,78,.14); --fl-border-strong:rgba(44,62,78,.24);
+        --fl-text:#1b2a37; --fl-text-2:#495d6d; --fl-muted:#6f818f;
+        --fl-accent:#1e65bd; --fl-accent-solid:#1e65bd; --fl-accent-soft:rgba(30,101,189,.11);
+        --fl-ok:#187663; --fl-ok-soft:rgba(24,118,99,.10);
+        --fl-warn:#ad5f14; --fl-warn-soft:rgba(173,95,20,.10);
+        --fl-err:#b43f45; --fl-err-soft:rgba(180,63,69,.09);
+        --fl-ba:#1e6b91; --fl-ba-soft:rgba(30,107,145,.10);
+        --fl-bw:#6b56a8; --fl-bw-soft:rgba(107,86,168,.10);
+        --fl-bm:#187663; --fl-bm-soft:rgba(24,118,99,.10);
+        --fl-ir:#0e7c86; --fl-ir-soft:rgba(14,124,134,.11);
+        --fl-dock:rgba(244,247,249,.96);
+        --fl-shadow:0 12px 30px rgba(42,62,80,.12),inset 0 1px 0 rgba(255,255,255,.92),inset 0 -1px 0 rgba(67,87,104,.10);
+        --fl-r-card:14px; --fl-r-btn:8px; --fl-kpi-bar:none;
+        --fl-brushed:rgba(255,255,255,.075); --fl-primary-ink:#ffffff;
+      }
+      [data-skin="aluminum"][data-theme="dark"] #fleetView {
+        --fl-surface:#252e36; --fl-surface-2:#303b44; --fl-hover:#3b4b57;
+        --fl-border:rgba(218,232,242,.11); --fl-border-strong:rgba(218,232,242,.20);
+        --fl-text:#eef4f8; --fl-text-2:#b5c4cf; --fl-muted:#8496a4;
+        --fl-accent:#74b7ee; --fl-accent-solid:#74b7ee; --fl-accent-soft:rgba(116,183,238,.12);
+        --fl-ok:#6fd5b1; --fl-ok-soft:rgba(111,213,177,.11);
+        --fl-warn:#ffc16a; --fl-warn-soft:rgba(255,193,106,.11);
+        --fl-err:#ff8587; --fl-err-soft:rgba(255,133,135,.12);
+        --fl-ba:#72b8de; --fl-ba-soft:rgba(114,184,222,.11);
+        --fl-bw:#aaa2e8; --fl-bw-soft:rgba(170,162,232,.11);
+        --fl-bm:#6fd5b1; --fl-bm-soft:rgba(111,213,177,.11);
+        --fl-ir:#5fd7d1; --fl-ir-soft:rgba(95,215,209,.12);
+        --fl-dock:rgba(30,39,47,.96);
+        --fl-shadow:0 20px 52px rgba(0,0,0,.28),inset 0 1px 0 rgba(225,238,247,.10),inset 0 -1px 0 rgba(0,0,0,.32);
+        --fl-r-card:14px; --fl-r-btn:8px; --fl-kpi-bar:none;
+        --fl-brushed:rgba(255,255,255,.022); --fl-primary-ink:#0b2439;
+      }
+      [data-skin="graphite"] #fleetView {
+        --fl-surface:#111b21; --fl-surface-2:#18262e; --fl-hover:#1f3039;
+        --fl-border:rgba(185,219,221,.085); --fl-border-strong:rgba(185,219,221,.16);
+        --fl-text:#edf5f3; --fl-text-2:#a4b9b5; --fl-muted:#708884;
+        --fl-accent:#70e4c1; --fl-accent-solid:#70e4c1; --fl-accent-soft:rgba(112,228,193,.105);
+        --fl-ok:#76ddb9; --fl-ok-soft:rgba(118,221,185,.105);
+        --fl-warn:#ffc16a; --fl-warn-soft:rgba(255,193,106,.105);
+        --fl-err:#ff818c; --fl-err-soft:rgba(255,129,140,.105);
+        --fl-ba:#76c7e3; --fl-ba-soft:rgba(118,199,227,.10);
+        --fl-bw:#b4a7ff; --fl-bw-soft:rgba(180,167,255,.10);
+        --fl-bm:#77d7ad; --fl-bm-soft:rgba(119,215,173,.105);
+        --fl-ir:#5ad9d2; --fl-ir-soft:rgba(90,217,210,.105);
+        --fl-dock:rgba(13,24,30,.94);
+        --fl-shadow:0 22px 60px rgba(0,0,0,.20),inset 0 1px 0 rgba(255,255,255,.028);
+        --fl-r-card:16px; --fl-r-btn:9px; --fl-kpi-bar:none;
+        --fl-brushed:transparent; --fl-primary-ink:#07241d;
+      }
+      [data-skin="graphite"][data-theme="light"] #fleetView {
+        --fl-surface:#ffffff; --fl-surface-2:#f2f7f5; --fl-hover:#e9f3ef;
+        --fl-border:rgba(27,57,48,.09); --fl-border-strong:rgba(27,57,48,.16);
+        --fl-text:#152720; --fl-text-2:#526961; --fl-muted:#80938c;
+        --fl-accent:#178b76; --fl-accent-solid:#178b76; --fl-accent-soft:rgba(23,139,118,.10);
+        --fl-ok:#168367; --fl-ok-soft:rgba(22,131,103,.10);
+        --fl-warn:#ba751b; --fl-warn-soft:rgba(186,117,27,.10);
+        --fl-err:#ce5260; --fl-err-soft:rgba(206,82,96,.09);
+        --fl-ba:#2574ae; --fl-ba-soft:rgba(37,116,174,.09);
+        --fl-bw:#6551b4; --fl-bw-soft:rgba(101,81,180,.09);
+        --fl-bm:#197c5b; --fl-bm-soft:rgba(25,124,91,.09);
+        --fl-ir:#0e7c86; --fl-ir-soft:rgba(14,124,134,.10);
+        --fl-dock:rgba(248,252,250,.96);
+        --fl-shadow:0 16px 44px rgba(31,60,51,.07),0 1px 2px rgba(31,60,51,.04);
+        --fl-r-card:16px; --fl-r-btn:8px; --fl-kpi-bar:none;
+        --fl-brushed:transparent; --fl-primary-ink:#ffffff;
+      }
+      [data-skin="washi"] #fleetView {
+        --fl-surface:#f8f1e4; --fl-surface-2:#f3e9d8; --fl-hover:#eee2cf;
+        --fl-border:rgba(76,59,42,.17); --fl-border-strong:rgba(76,59,42,.32);
+        --fl-text:#2e2923; --fl-text-2:#5e5346; --fl-muted:#8b7c6a;
+        --fl-accent:#a85034; --fl-accent-solid:#a85034; --fl-accent-soft:rgba(168,80,52,.11);
+        --fl-ok:#607b57; --fl-ok-soft:rgba(96,123,87,.12);
+        --fl-warn:#a57625; --fl-warn-soft:rgba(165,118,37,.12);
+        --fl-err:#a63f32; --fl-err-soft:rgba(166,63,50,.11);
+        --fl-ba:#49667c; --fl-ba-soft:rgba(73,102,124,.11);
+        --fl-bw:#74658a; --fl-bw-soft:rgba(116,101,138,.11);
+        --fl-bm:#566d4b; --fl-bm-soft:rgba(86,109,75,.12);
+        --fl-ir:#2f7e7d; --fl-ir-soft:rgba(47,126,125,.11);
+        --fl-dock:rgba(246,237,221,.96);
+        --fl-shadow:0 14px 34px rgba(82,59,35,.10),inset 0 1px 0 rgba(255,249,233,.62);
+        --fl-r-card:16px; --fl-r-btn:9px; --fl-kpi-bar:none;
+        --fl-brushed:rgba(255,255,255,.08); --fl-primary-ink:#fff8ec;
+      }
+      [data-skin="washi"][data-theme="dark"] #fleetView {
+        --fl-surface:#27211b; --fl-surface-2:#2e261f; --fl-hover:#3a2f26;
+        --fl-border:rgba(238,222,196,.15); --fl-border-strong:rgba(238,222,196,.27);
+        --fl-text:#f0e6d4; --fl-text-2:#c7b7a0; --fl-muted:#92826e;
+        --fl-accent:#d99a74; --fl-accent-solid:#d99a74; --fl-accent-soft:rgba(217,154,116,.12);
+        --fl-ok:#9abb8d; --fl-ok-soft:rgba(154,187,141,.12);
+        --fl-warn:#e0b060; --fl-warn-soft:rgba(224,176,96,.12);
+        --fl-err:#f08a78; --fl-err-soft:rgba(240,138,120,.12);
+        --fl-ba:#91b8d1; --fl-ba-soft:rgba(145,184,209,.13);
+        --fl-bw:#b8a8d4; --fl-bw-soft:rgba(184,168,212,.13);
+        --fl-bm:#a7c49a; --fl-bm-soft:rgba(167,196,154,.13);
+        --fl-ir:#70c6c2; --fl-ir-soft:rgba(112,198,194,.13);
+        --fl-dock:rgba(28,22,17,.94);
+        --fl-shadow:0 18px 44px rgba(0,0,0,.26),inset 0 1px 0 rgba(255,244,222,.07);
+        --fl-r-card:16px; --fl-r-btn:9px; --fl-kpi-bar:none;
+        --fl-brushed:rgba(255,255,255,.025); --fl-primary-ink:#24150d;
+      }
+      #fleetView { padding-bottom:72px; }
+      #fleetView .fl-card {
+        background-color:var(--fl-surface);
+        background-image:repeating-linear-gradient(112deg,var(--fl-brushed) 0 1px,transparent 1px 5px),linear-gradient(150deg,var(--fl-surface-2),var(--fl-surface));
+        border:1px solid var(--fl-border); border-radius:var(--fl-r-card); box-shadow:var(--fl-shadow);
+      }
+      #fleetView .fl-kpi-grid { grid-template-columns:repeat(4,minmax(0,1fr)); gap:13px; margin-bottom:17px; }
+      #fleetView .fl-triage-card { grid-column:auto; }
+      #fleetView .fl-kpi { min-height:132px; padding:15px 16px 13px; }
+      #fleetView .fl-kpi-top { font-size:11.5px; font-weight:560; color:var(--fl-text-2); }
+      #fleetView .fl-kpi-icon { width:29px; height:29px; border-radius:9px; display:grid; place-items:center; flex:0 0 auto; background:var(--fl-accent-soft); color:var(--fl-accent); }
+      #fleetView .fl-kpi-icon svg { width:16px; height:16px; display:block; }
+      #fleetView .fl-kpi-icon.power { background:var(--fl-warn-soft); color:var(--fl-warn); }
+      #fleetView .fl-kpi-icon.alert { background:var(--fl-err-soft); color:var(--fl-err); }
+      #fleetView .fl-kpi-val { margin-top:8px; align-items:baseline; gap:5px; }
+      #fleetView .fl-kpi-val .big { font-family:inherit; font-size:29px; line-height:1; font-weight:700; letter-spacing:-.7px; }
+      #fleetView .fl-kpi-unit { font-size:11px; color:var(--fl-muted); font-weight:550; }
+      #fleetView .fl-kpi-trend { margin-left:auto; display:inline-flex; align-items:center; gap:3px; font-family:ui-monospace,Consolas,monospace; font-size:10px; font-weight:600; color:var(--fl-ok); background:var(--fl-ok-soft); padding:2px 6px; border-radius:999px; }
+      #fleetView .fl-kpi-trend.danger { color:var(--fl-err); background:var(--fl-err-soft); }
+      #fleetView .fl-kpi-sub { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:auto; padding-top:8px; font-size:10.5px; color:var(--fl-muted); }
+      #fleetView .fl-kpi-note { font-family:ui-monospace,Consolas,monospace; font-size:10px; color:var(--fl-text-2); white-space:nowrap; }
+      #fleetView .fl-ratio-bar { height:4px; margin-top:9px; gap:2px; background:var(--fl-surface); }
+      #fleetView .fl-triage-card { background-image:repeating-linear-gradient(112deg,var(--fl-brushed) 0 1px,transparent 1px 5px),radial-gradient(125% 140% at 100% 0%,var(--fl-err-soft),transparent 63%),linear-gradient(150deg,var(--fl-surface-2),var(--fl-surface)); }
+      #fleetView .fl-triage-card .fl-kpi-val .big { color:var(--fl-err); }
+      #fleetView .fl-triage-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; margin-top:9px; }
+      #fleetView .fl-triage-btn { flex-direction:row; align-items:center; justify-content:space-between; gap:5px; min-height:25px; padding:4px 9px; border-radius:999px; background:transparent; border-color:transparent; }
+      #fleetView .fl-triage-btn .tl { font-size:9.5px; font-weight:620; white-space:nowrap; }
+      #fleetView .fl-triage-btn .tv { font-size:11.5px; font-weight:720; }
+      #fleetView .fl-panel-head { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; padding:18px 20px 11px; flex-wrap:wrap; }
+      #fleetView .fl-panel-title-row { display:flex; align-items:center; gap:8px; }
+      #fleetView .fl-panel-title { font-size:16px; font-weight:680; letter-spacing:-.2px; color:var(--fl-text); }
+      #fleetView .fl-panel-count { font-family:ui-monospace,Consolas,monospace; font-size:10px; line-height:1.25; padding:2px 7px; border:1px solid var(--fl-border); border-radius:999px; color:var(--fl-text-2); background:var(--fl-surface-2); }
+      #fleetView .fl-panel-sub { margin-top:4px; color:var(--fl-muted); font-size:11px; }
+      #fleetView .fl-panel-actions { display:flex; align-items:center; justify-content:flex-end; gap:6px; flex-wrap:wrap; }
+      #fleetView .fl-btn { border:1px solid var(--fl-border); border-radius:var(--fl-r-btn); background:transparent; color:var(--fl-text-2); padding:5px 10px; font-size:11.5px; font-weight:550; }
+      #fleetView .fl-btn:hover { background:var(--fl-surface-2); color:var(--fl-text); }
+      #fleetView .fl-btn-primary { border-color:transparent; background:linear-gradient(135deg,var(--fl-accent-solid),var(--fl-accent-solid)); color:var(--fl-primary-ink); font-weight:650; }
+      #fleetView .fl-btn-primary:hover { filter:brightness(1.04); background:linear-gradient(135deg,var(--fl-accent-solid),var(--fl-accent-solid)); color:var(--fl-primary-ink); }
+      #fleetView .fl-btn-soft { border-color:transparent; background:var(--fl-accent-soft); color:var(--fl-accent); font-weight:620; }
+      #fleetView .fl-btn-danger { border-color:transparent; background:var(--fl-err-soft); color:var(--fl-err); font-weight:620; }
+      #fleetView .fl-btn-xs { padding:4px 8px; font-size:10.5px; }
+      #fleetView .fl-toolbar { padding:10px 20px 11px; border-top:1px solid var(--fl-border); border-bottom:1px solid var(--fl-border); gap:10px; }
+      #fleetView .fl-toolbar-left { gap:7px; flex:1; }
+      #fleetView .fl-seg { flex-wrap:wrap; padding:0; gap:3px; border:0; background:transparent; border-radius:0; }
+      #fleetView .fl-seg button { padding:5px 9px; border-radius:999px; font-size:10.5px; color:var(--fl-text-2); font-weight:550; }
+      #fleetView .fl-seg button:hover { background:var(--fl-surface-2); color:var(--fl-text); }
+      #fleetView .fl-seg button.active { background:var(--fl-accent-soft); color:var(--fl-accent); font-weight:680; box-shadow:none; }
+      #fleetView .fl-input, #fleetView .fl-select { background:var(--fl-surface-2); border:1px solid var(--fl-border); color:var(--fl-text); border-radius:8px; padding:6px 10px; font-size:11.5px; }
+      #fleetView .fl-table-wrap { border-bottom:1px solid var(--fl-border); }
+      #fleetView .fl-table { font-size:12px; }
+      #fleetView .fl-table th, #fleetView .fl-table td { padding:8px 9px; border-bottom:1px solid var(--fl-border); }
+      #fleetView .fl-table th { background:var(--fl-surface-2); color:var(--fl-muted); font-size:10px; font-weight:650; letter-spacing:.25px; }
+      #fleetView .fl-table tbody tr:hover td { background:var(--fl-hover); }
+      #fleetView .fl-table tbody tr.fl-sel td { background:var(--fl-accent-soft); }
+      #fleetView .fl-brand-pill { padding:2px 8px; border-radius:999px; font-size:10.5px; font-weight:620; margin-right:5px; }
+      #fleetView .fl-tag-pill { border-radius:5px; font-size:9.5px; padding:0 5px; background:var(--fl-surface); }
+      #fleetView .fl-status-pill { padding:3px 8px; font-size:10.5px; font-weight:620; }
+      #fleetView .fl-hash-bar { width:64px; height:3px; background:var(--fl-surface-2); }
+      #fleetView .fl-footer { padding:11px 20px; background:transparent; border-top:0; font-size:10.5px; color:var(--fl-muted); }
+      #fleetView .fl-group-row td { padding:6px 20px; background:var(--fl-surface-2); border-top:1px solid var(--fl-border); border-bottom:1px solid var(--fl-border); }
+      #fleetView .fl-table tbody tr.fl-group-row { cursor:default; }
+      #fleetView .fl-table tbody tr.fl-group-row:hover td { background:var(--fl-surface-2); }
+      #fleetView .fl-group-row.zero td { background:linear-gradient(90deg,var(--fl-err-soft),transparent 55%); }
+      #fleetView .fl-table tbody tr.fl-group-row.zero:hover td { background:linear-gradient(90deg,var(--fl-err-soft),transparent 55%); }
+      #fleetView .fl-group-row.hot td { background:linear-gradient(90deg,var(--fl-warn-soft),transparent 55%); }
+      #fleetView .fl-table tbody tr.fl-group-row.hot:hover td { background:linear-gradient(90deg,var(--fl-warn-soft),transparent 55%); }
+      #fleetView .fl-group-line { display:flex; align-items:center; gap:8px; min-height:20px; }
+      #fleetView .fl-group-dot { width:6px; height:6px; border-radius:50%; flex:0 0 auto; }
+      #fleetView .fl-group-row.zero .fl-group-dot { background:var(--fl-err); box-shadow:0 0 0 3px var(--fl-err-soft); }
+      #fleetView .fl-group-row.hot .fl-group-dot { background:var(--fl-warn); box-shadow:0 0 0 3px var(--fl-warn-soft); }
+      #fleetView .fl-group-row.normal .fl-group-dot { background:var(--fl-ok); box-shadow:0 0 0 3px var(--fl-ok-soft); }
+      #fleetView .fl-group-name { font-size:11.5px; font-weight:680; }
+      #fleetView .fl-group-row.zero .fl-group-name { color:var(--fl-err); }
+      #fleetView .fl-group-row.hot .fl-group-name { color:var(--fl-warn); }
+      #fleetView .fl-group-row.normal .fl-group-name { color:var(--fl-text-2); }
+      #fleetView .fl-group-count { font-family:ui-monospace,Consolas,monospace; font-size:10px; color:var(--fl-muted); }
+      #fleetView .fl-group-hint { margin-left:auto; font-size:10px; color:var(--fl-muted); }
+      #fleetView .fl-table tbody tr.fl-row-zero td:first-child { background:var(--fl-err-soft); box-shadow:inset 3px 0 0 var(--fl-err); border-radius:3px 0 0 3px; }
+      #fleetView .fl-table tbody tr.fl-row-hot td:first-child { background:var(--fl-warn-soft); box-shadow:inset 3px 0 0 var(--fl-warn); border-radius:3px 0 0 3px; }
+      #fleetView .fl-drawer-mask { padding:10px; background:var(--scrim); backdrop-filter:blur(4px); }
+      #fleetView .fl-drawer { max-width:452px; height:calc(100vh - 20px); border:1px solid var(--fl-border-strong); border-radius:15px; background-color:var(--fl-surface); background-image:repeating-linear-gradient(112deg,var(--fl-brushed) 0 1px,transparent 1px 5px),linear-gradient(180deg,var(--fl-surface-2),var(--fl-surface)); box-shadow:-28px 26px 90px rgba(0,0,0,.34); }
+      #fleetView .fl-d-box { border-radius:10px; }
+      #fleetView .fl-dock { background:var(--fl-dock); border-radius:15px; }
+      /* 和纸 (Washi): warm paper cards, serif display, moss / persimmon accents */
+      [data-skin="washi"] #fleetView .fl-card {
+        background-image:repeating-linear-gradient(25deg,rgba(255,255,255,.10) 0 1px,transparent 1px 6px),repeating-linear-gradient(155deg,rgba(112,85,54,.025) 0 1px,transparent 1px 9px),linear-gradient(150deg,var(--fl-surface-2),var(--fl-surface));
+        border-color:var(--fl-border); border-radius:17px 17px 17px 5px;
+      }
+      [data-skin="washi"] #fleetView section.fl-card { border-radius:20px 20px 20px 7px; }
+      [data-skin="washi"] #fleetView .fl-triage-card {
+        background-image:radial-gradient(125% 140% at 100% 0%,var(--fl-err-soft),transparent 63%),repeating-linear-gradient(25deg,rgba(255,255,255,.10) 0 1px,transparent 1px 6px),linear-gradient(150deg,var(--fl-surface-2),var(--fl-surface));
+        border-color:var(--fl-err-soft);
+      }
+      [data-skin="washi"] #fleetView .fl-kpi-icon { border-radius:50%; }
+      [data-skin="washi"] #fleetView .fl-kpi-val .big { font-family:Georgia,"Noto Serif SC","Songti SC","SimSun",serif; font-weight:600; letter-spacing:-.4px; }
+      [data-skin="washi"] #fleetView .fl-panel-title,
+      [data-skin="washi"] #fleetView .fl-group-name,
+      [data-skin="washi"] #fleetView .fl-table th { font-family:Georgia,"Noto Serif SC","Songti SC","SimSun",serif; font-weight:600; letter-spacing:.3px; }
+      [data-skin="washi"] #fleetView .fl-table th { background:rgba(228,214,192,.62); color:#6b5e4e; font-size:10px; }
+      [data-skin="washi"] #fleetView .fl-btn,
+      [data-skin="washi"] #fleetView .fl-input,
+      [data-skin="washi"] #fleetView .fl-select { border-radius:999px; }
+      [data-skin="washi"] #fleetView .fl-btn-primary { background:linear-gradient(135deg,#b15a3d,#9a452d); color:#fff8ec; box-shadow:0 6px 18px rgba(104,54,34,.18); }
+      [data-skin="washi"] #fleetView .fl-btn-primary:hover { background:linear-gradient(135deg,#b15a3d,#9a452d); color:#fff8ec; }
+      [data-skin="washi"] #fleetView .fl-seg button.active { background:rgba(96,123,87,.14); color:#536d4c; }
+      [data-skin="washi"] #fleetView .fl-group-row.normal td { background:rgba(228,214,192,.36); }
+      [data-skin="washi"] #fleetView .fl-drawer { border-radius:20px 20px 20px 8px; background-image:repeating-linear-gradient(25deg,rgba(255,255,255,.10) 0 1px,transparent 1px 6px),repeating-linear-gradient(155deg,rgba(112,85,54,.025) 0 1px,transparent 1px 9px),linear-gradient(180deg,var(--fl-surface-2),var(--fl-surface)); }
+      [data-skin="washi"] #fleetView .fl-dock { border-radius:16px; }
+      [data-skin="washi"][data-theme="dark"] #fleetView .fl-card,
+      [data-skin="washi"][data-theme="dark"] #fleetView .fl-drawer { background-image:repeating-linear-gradient(25deg,rgba(255,255,255,.025) 0 1px,transparent 1px 6px),repeating-linear-gradient(155deg,rgba(0,0,0,.08) 0 1px,transparent 1px 9px),linear-gradient(150deg,var(--fl-surface-2),var(--fl-surface)); }
+      [data-skin="washi"][data-theme="dark"] #fleetView .fl-triage-card { background-image:radial-gradient(125% 140% at 100% 0%,var(--fl-err-soft),transparent 63%),repeating-linear-gradient(25deg,rgba(255,255,255,.025) 0 1px,transparent 1px 6px),linear-gradient(150deg,var(--fl-surface-2),var(--fl-surface)); }
+      [data-skin="washi"][data-theme="dark"] #fleetView .fl-table th { background:rgba(255,244,222,.045); color:var(--fl-muted); }
+      [data-skin="washi"][data-theme="dark"] #fleetView .fl-seg button.active { background:rgba(154,187,141,.16); color:#b9d1ad; }
+      [data-skin="washi"][data-theme="dark"] #fleetView .fl-group-row.normal td { background:rgba(255,244,222,.035); }
+      @media (max-width:960px) {
+        #fleetView .fl-kpi-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+        #fleetView .fl-kpi { min-height:122px; }
+      }
+      @media (max-width:640px) {
+        #fleetView .fl-kpi-grid { grid-template-columns:1fr; }
+        #fleetView .fl-panel-head { padding:15px 14px 10px; }
+        #fleetView .fl-toolbar { padding-left:14px; padding-right:14px; }
+        #fleetView .fl-footer { padding-left:14px; padding-right:14px; }
+      }
     `;
     document.head.appendChild(style);
   }
@@ -336,6 +583,12 @@
     if (k === 'avalon') { col = 'var(--fl-ba)'; bg = 'var(--fl-ba-soft)'; }
     else if (k === 'whatsminer') { col = 'var(--fl-bw)'; bg = 'var(--fl-bw-soft)'; }
     else if (k === 'antminer') { col = 'var(--fl-bm)'; bg = 'var(--fl-bm-soft)'; }
+    else if (k === 'jasminer') { col = 'var(--fl-warn)'; bg = 'var(--fl-warn-soft)'; }
+    else if (k === 'goldshell') { col = 'var(--fl-ok)'; bg = 'var(--fl-ok-soft)'; }
+    else if (k === 'ipollo') { col = 'var(--fl-accent)'; bg = 'var(--fl-accent-soft)'; }
+    else if (k === 'iceriver') { col = 'var(--fl-ir)'; bg = 'var(--fl-ir-soft)'; }
+    else if (k === 'bitdeer') { col = 'var(--fl-accent)'; bg = 'var(--fl-accent-soft)'; }
+    else if (k === 'auradine') { col = 'var(--fl-warn)'; bg = 'var(--fl-warn-soft)'; }
     return `<span class="fl-brand-pill" style="color:${col};background:${bg}">${C.esc(lbl)}</span>`;
   }
 
@@ -423,63 +676,65 @@
     if (!root) return;
 
     root.innerHTML = `
-      <!-- TOP 5-COLUMN KPI STRIP -->
+      <!-- KPI STRIP -->
       <section class="fl-kpi-grid">
         <div class="fl-card fl-kpi">
           <div class="fl-kpi-top">
-            <span>纳管矿机 / 在线率</span>
-            <span class="fl-num" style="font-weight:650;color:var(--fl-ok)" id="flOnlineRate">0%</span>
+            <span>矿机总数</span>
+            <span class="fl-kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="14" height="14" rx="3"/><rect x="9" y="9" width="6" height="6" rx="1.2"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></svg></span>
           </div>
           <div class="fl-kpi-val">
             <span class="big" id="flTotal">0</span>
-            <span style="font-size:12px;color:var(--fl-text-2)">台 · 在线 <b style="color:var(--fl-ok)" id="flOnline">0</b></span>
+            <span class="fl-kpi-unit">台</span>
+            <span class="fl-kpi-trend" id="flOnlineRate">0%</span>
           </div>
           <div class="fl-ratio-bar">
             <i id="flBarOk" style="width:0%;background:var(--fl-ok)"></i>
             <i id="flBarWarn" style="width:0%;background:var(--fl-warn)"></i>
             <i id="flBarErr" style="width:0%;background:var(--fl-err)"></i>
           </div>
+          <div class="fl-kpi-sub">在线 <b class="fl-num" style="color:var(--fl-ok)" id="flOnline">0</b> 台 · 实时汇总</div>
         </div>
 
         <div class="fl-card fl-kpi">
           <div class="fl-kpi-top">
             <span>实时总算力</span>
-            <span class="fl-num" style="font-weight:600;color:var(--fl-accent)" id="flScanShort">未扫描</span>
+            <span class="fl-kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m13 2-8 12h6l-1 8 9-13h-6l0-7Z"/></svg></span>
           </div>
           <div class="fl-kpi-val">
             <span class="big" id="flHashVal">0.00</span>
-            <span style="font-size:12px;font-weight:600;color:var(--fl-text-2)" id="flHashUnit">TH/s</span>
+            <span class="fl-kpi-unit" id="flHashUnit">TH/s</span>
           </div>
-          <div class="fl-kpi-sub" id="flHashSub">平均 0.00 TH/s</div>
+          <div class="fl-kpi-sub"><span id="flHashSub">平均 0.00 TH/s</span><span class="fl-kpi-note" id="flScanShort">未扫描</span></div>
         </div>
 
         <div class="fl-card fl-kpi">
           <div class="fl-kpi-top">
-            <span>实时总功耗 / 能效</span>
-            <span class="fl-num" style="color:var(--fl-text-2)" id="flEfficiency">- J/T</span>
+            <span>实时功耗</span>
+            <span class="fl-kpi-icon power"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.3 18a9 9 0 1 1 15.4 0"/><path d="m12 13 4-4"/><circle cx="12" cy="13" r="1.6"/></svg></span>
           </div>
           <div class="fl-kpi-val">
             <span class="big" id="flPowerVal">0</span>
-            <span style="font-size:12px;font-weight:600;color:var(--fl-text-2)" id="flPowerUnit">W</span>
+            <span class="fl-kpi-unit" id="flPowerUnit">W</span>
           </div>
-          <div class="fl-kpi-sub" id="flCoolingSub">水冷 0 台 · 风冷 0 台</div>
+          <div class="fl-kpi-sub"><span id="flCoolingSub">水冷 0 台 · 风冷 0 台</span><span class="fl-kpi-note" id="flEfficiency">- J/T</span></div>
         </div>
 
         <div class="fl-card fl-kpi fl-triage-card">
           <div class="fl-kpi-top">
-            <span>异常巡检快筛（水冷已自动校准温度阈值）</span>
-            <div style="display:flex;align-items:center;gap:6px">
-              <button type="button" class="fl-btn fl-btn-primary fl-btn-xs" id="flScanBtn">⟳ 扫描网段</button>
-              <button type="button" class="fl-btn fl-btn-danger fl-btn-xs hidden" id="flStopScanBtn">停止扫描</button>
-              <button type="button" class="fl-btn fl-btn-xs" id="flPwdQuickBtn" title="配置蚂蚁/神马/阿瓦隆默认密码与免密后台">🔑 默认密码</button>
-              <button type="button" class="fl-btn fl-btn-xs" id="flCfgBtn">网段设置</button>
-            </div>
+            <span>需要关注</span>
+            <span class="fl-kpi-icon alert"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 4.2 2.9 17a2 2 0 0 0 1.7 3h14.8a2 2 0 0 0 1.7-3L13.7 4.2a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4.5"/><circle cx="12" cy="17" r=".7" fill="currentColor" stroke="none"/></svg></span>
+          </div>
+          <div class="fl-kpi-val">
+            <span class="big" id="flAttentionCount">0</span>
+            <span class="fl-kpi-unit">台</span>
+            <span class="fl-kpi-trend danger">待处理</span>
           </div>
           <div class="fl-triage-grid">
-            <button type="button" class="fl-triage-btn" data-fl-quick="high_temp" style="background:var(--fl-err-soft);color:var(--fl-err)">
+            <button type="button" class="fl-triage-btn" data-fl-quick="high_temp" style="background:var(--fl-warn-soft);color:var(--fl-warn)">
               <span class="tl">高温告警</span><span class="tv" id="flHighTemp">0</span>
             </button>
-            <button type="button" class="fl-triage-btn" data-fl-quick="zero_hash" style="background:var(--fl-warn-soft);color:var(--fl-warn)">
+            <button type="button" class="fl-triage-btn" data-fl-quick="zero_hash" style="background:var(--fl-err-soft);color:var(--fl-err)">
               <span class="tl">零算力</span><span class="tv" id="flZeroHash">0</span>
             </button>
             <button type="button" class="fl-triage-btn" data-fl-quick="chain_fault" style="background:var(--fl-warn-soft);color:var(--fl-warn)">
@@ -519,6 +774,21 @@
 
       <!-- MAIN WIDE TABLE CARD -->
       <section class="fl-card">
+        <div class="fl-panel-head">
+          <div>
+            <div class="fl-panel-title-row"><span class="fl-panel-title">矿机列表</span><span class="fl-panel-count" id="flPanelCount">0</span></div>
+            <div class="fl-panel-sub">默认按 IP 排序：0 算力 → 高温 → 其余，同组内按 IP 升序</div>
+          </div>
+          <div class="fl-panel-actions">
+            <button type="button" class="fl-btn fl-btn-primary" id="flScanBtn">扫描网段</button>
+            <button type="button" class="fl-btn fl-btn-danger hidden" id="flStopScanBtn">停止扫描</button>
+            <button type="button" class="fl-btn" id="flPwdQuickBtn" title="配置蚂蚁/神马/阿瓦隆/冰河/Auradine 默认密码与免密后台">默认密码</button>
+            <button type="button" class="fl-btn" id="flCfgBtn">网段设置</button>
+            <button type="button" class="fl-btn" id="flRefreshBtn">↻ 刷新</button>
+            <button type="button" class="fl-btn" id="flExportCsvBtn">↓ CSV</button>
+            <button type="button" class="fl-btn" id="flDensityBtn" title="切换表格行高密度">紧凑</button>
+          </div>
+        </div>
         <div class="fl-toolbar">
           <div class="fl-toolbar-left">
             <div class="fl-seg" id="flBrandSeg">
@@ -526,6 +796,12 @@
               <button type="button" data-fl-brand="antminer">蚂蚁 <span class="fl-num" id="flCntAnt">0</span></button>
               <button type="button" data-fl-brand="whatsminer">神马 <span class="fl-num" id="flCntWm">0</span></button>
               <button type="button" data-fl-brand="avalon">阿瓦隆 <span class="fl-num" id="flCntAv">0</span></button>
+              <button type="button" data-fl-brand="jasminer">茉莉 <span class="fl-num" id="flCntJas">0</span></button>
+              <button type="button" data-fl-brand="goldshell">金贝 <span class="fl-num" id="flCntGold">0</span></button>
+              <button type="button" data-fl-brand="ipollo">iPollo <span class="fl-num" id="flCntIpollo">0</span></button>
+              <button type="button" data-fl-brand="iceriver">冰河 <span class="fl-num" id="flCntIr">0</span></button>
+              <button type="button" data-fl-brand="bitdeer">Bitdeer <span class="fl-num" id="flCntBitdeer">0</span></button>
+              <button type="button" data-fl-brand="auradine">Auradine <span class="fl-num" id="flCntAuradine">0</span></button>
               <button type="button" data-fl-brand="generic">通用 <span class="fl-num" id="flCntGen">0</span></button>
             </div>
             <select id="flStatusFilter" class="fl-select">
@@ -536,13 +812,9 @@
               <option value="high_temp">仅高温</option>
               <option value="zero_hash">仅零算力</option>
               <option value="chain_fault">仅掉板</option>
+              <option value="ip_mismatch">仅 IP/后缀不一致</option>
             </select>
             <input id="flSearchInput" class="fl-input" style="min-width:220px" placeholder="搜索 IP / 型号 / 矿工名 / 矿池 / 机位..." />
-          </div>
-          <div class="fl-toolbar-right">
-            <button type="button" class="fl-btn" id="flRefreshBtn">↻ 刷新</button>
-            <button type="button" class="fl-btn" id="flExportCsvBtn">↓ CSV</button>
-            <button type="button" class="fl-btn" id="flDensityBtn" title="切换表格行高密度">紧凑</button>
           </div>
         </div>
 
@@ -551,14 +823,13 @@
             <thead>
               <tr>
                 <th style="width:32px;padding-left:14px"><input type="checkbox" id="flCheckAll" style="width:auto;cursor:pointer" /></th>
-                <th class="th-sort" data-fl-sort="ip">IP / 机位</th>
+                <th class="th-sort" data-fl-sort="ip" title="默认排序：0 算力 → 高温 → 正常，同组内按 IP">IP / 机位</th>
                 <th class="th-sort" data-fl-sort="model">品牌 / 型号</th>
                 <th class="th-sort" data-fl-sort="status">状态</th>
                 <th class="th-sort fl-r" data-fl-sort="hash">实时算力</th>
                 <th class="fl-r">平均算力</th>
                 <th>算力板</th>
                 <th class="th-sort" data-fl-sort="temp">均温 / 峰值</th>
-                <th>散热</th>
                 <th class="fl-r">功耗 / 模式</th>
                 <th>主矿工名</th>
                 <th>矿池地址</th>
@@ -606,7 +877,7 @@
         <div class="fl-drawer">
           <div id="flDrawerBody" style="display:flex;flex-direction:column;gap:12px"></div>
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:14px;margin-top:14px;border-top:1px solid var(--fl-border)">
-            <button type="button" class="fl-btn" id="flDrawerDiagBtn">导出脱敏诊断包</button>
+            <button type="button" class="fl-btn" id="flDrawerDiagBtn" title="导出当前状态与可用矿机日志（神马含官方完整日志包），供 AI / 技术支持分析">导出 AI 诊断包（状态+日志）</button>
             <div style="display:flex;gap:8px">
               <button type="button" class="fl-btn fl-btn-primary" id="flDrawerPoolBtn">修改矿池</button>
               <button type="button" class="fl-btn" id="flDrawerCloseBtn">关闭</button>
@@ -666,6 +937,18 @@
                 <input id="flDefAvPass" type="password" class="mono" style="flex:1" placeholder="出厂留空或自定义" />
                 <span class="stat-label" style="width:74px;text-align:right">自动填充</span>
               </div>
+              <div class="row" style="gap:6px">
+                <span class="fl-brand-pill" style="margin:0;width:62px;text-align:center;color:var(--fl-ir);background:var(--fl-ir-soft)">冰河</span>
+                <input id="flDefIrUser" class="mono" style="flex:1" placeholder="默认账号 (admin)" value="admin" />
+                <input id="flDefIrPass" type="password" class="mono" style="flex:1" placeholder="出厂默认 12345678 (留空用默认)" />
+                <span class="stat-label" style="width:74px;text-align:right">Cookie 会话</span>
+              </div>
+              <div class="row" style="gap:6px">
+                <span class="fl-brand-pill" style="margin:0;width:62px;text-align:center;color:var(--fl-warn);background:var(--fl-warn-soft)">Auradine</span>
+                <input id="flDefAuUser" class="mono" style="flex:1" placeholder="默认账号 (admin)" value="admin" />
+                <input id="flDefAuPass" type="password" class="mono" style="flex:1" placeholder="出厂默认 admin (留空用默认)" />
+                <span class="stat-label" style="width:74px;text-align:right">Token 会话</span>
+              </div>
             </div>
           </div>
           <div class="field" style="margin-top:10px">
@@ -717,20 +1000,21 @@
               <input id="flPool1Pass" class="mono" value="x" placeholder="密码 (默认 x)" />
             </div>
           </div>
+          <div class="stat-label" style="margin:-2px 0 10px 0;line-height:1.55">推荐只填写矿池 1。矿池 2/3 默认全部留空；留空下发时会清空矿机原有的备用池与矿工名，不会保留旧值。</div>
           <div class="field">
             <label>矿池 2（备用池 1，可选）</label>
             <div class="row-3">
               <input id="flPool2Url" class="mono" placeholder="可选" />
-              <input id="flPool2User" class="mono" placeholder="留空则跟随或清空" />
-              <input id="flPool2Pass" class="mono" value="x" placeholder="密码" />
+              <input id="flPool2User" class="mono" placeholder="默认留空" />
+              <input id="flPool2Pass" class="mono" placeholder="默认留空" />
             </div>
           </div>
           <div class="field">
             <label>矿池 3（备用池 2，可选）</label>
             <div class="row-3">
               <input id="flPool3Url" class="mono" placeholder="可选" />
-              <input id="flPool3User" class="mono" placeholder="留空则跟随或清空" />
-              <input id="flPool3Pass" class="mono" value="x" placeholder="密码" />
+              <input id="flPool3User" class="mono" placeholder="默认留空" />
+              <input id="flPool3Pass" class="mono" placeholder="默认留空" />
             </div>
           </div>
           <div class="card" style="padding:10px 12px;margin-bottom:14px;background:var(--surface-2)">
@@ -743,6 +1027,48 @@
           <div class="row" style="justify-content:flex-end">
             <button type="button" id="flCancelPoolBtn">取消</button>
             <button type="button" class="btn-primary" id="flDoBatchPoolBtn">确认批量下发</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- MINER NETWORK MODAL -->
+      <div id="flNetModal" class="modal-mask hidden">
+        <div class="sheet" style="max-width:580px;max-height:92vh;overflow-y:auto">
+          <div class="card-head">
+            <div class="card-title">矿机网络配置 — <span id="flNetMiner" class="fl-num"></span></div>
+            <button type="button" class="btn-sm" id="flCloseNetBtn">✕</button>
+          </div>
+          <div id="flNetHint" class="stat-label" style="line-height:1.6;margin-bottom:12px"></div>
+          <div class="field">
+            <label>IP 分配方式</label>
+            <select id="flNetMode" style="width:100%"></select>
+          </div>
+          <div id="flNetStaticFields">
+            <div class="field">
+              <label>IP 地址</label>
+              <input id="flNetIP" class="mono" placeholder="192.168.2.50" autocomplete="off" />
+            </div>
+            <div class="row-2">
+              <div class="field"><label>子网掩码</label><input id="flNetMask" class="mono" placeholder="255.255.255.0" autocomplete="off" /></div>
+              <div class="field"><label>默认网关</label><input id="flNetGateway" class="mono" placeholder="192.168.2.1" autocomplete="off" /></div>
+            </div>
+          </div>
+          <div id="flNetDnsWrap">
+            <div class="row-2">
+              <div class="field"><label>首选 DNS <span id="flNetDnsReq">*</span></label><input id="flNetDNS1" class="mono" placeholder="192.168.2.1" autocomplete="off" /></div>
+              <div class="field" id="flNetDNS2Wrap"><label>备用 DNS（可选）</label><input id="flNetDNS2" class="mono" placeholder="8.8.8.8" autocomplete="off" /></div>
+            </div>
+          </div>
+          <div class="field" id="flNetHostWrap">
+            <label>设备主机名（可选）</label>
+            <input id="flNetHostname" class="mono" placeholder="miner-50" maxlength="63" autocomplete="off" />
+          </div>
+          <div class="card" style="padding:10px 12px;margin-bottom:14px;background:var(--surface-2)">
+            <div id="flNetWarn" style="font-size:12px;color:var(--fl-warn);line-height:1.6"></div>
+          </div>
+          <div class="row" style="justify-content:flex-end">
+            <button type="button" id="flCancelNetBtn">取消</button>
+            <button type="button" class="btn-primary" id="flSaveNetBtn">确认下发</button>
           </div>
         </div>
       </div>
@@ -892,6 +1218,13 @@
       } catch (e) { C.toast(e.message || '移除失败', true); }
     };
 
+    // Single-miner network configuration modal
+    document.getElementById('flNetMode').onchange = syncNetworkModalFields;
+    document.getElementById('flCloseNetBtn').onclick = closeNetworkModal;
+    document.getElementById('flCancelNetBtn').onclick = closeNetworkModal;
+    document.getElementById('flSaveNetBtn').onclick = submitNetworkConfig;
+    document.getElementById('flNetModal').onclick = e => { if (e.target.id === 'flNetModal') closeNetworkModal(); };
+
     // Job card controls
     document.getElementById('flJobToggleDetail').onclick = () => {
       jobDetailOpen = !jobDetailOpen;
@@ -908,7 +1241,11 @@
     document.getElementById('flDrawerCloseBtn').onclick = closeDrawer;
     document.getElementById('flDrawerMask').onclick = e => { if (e.target.id === 'flDrawerMask') closeDrawer(); };
     document.getElementById('flDrawerDiagBtn').onclick = () => {
-      if (drawerIP) window.location.href = C.apiURL('/api/fleet/diagnose?ip=' + encodeURIComponent(drawerIP));
+      if (!drawerIP) return;
+      const symptom = window.prompt('可选：简述故障现象，便于 AI 重点分析（例如：算力掉零 / 频繁重启 / 网络不通；留空直接确定）', '');
+      if (symptom === null) return;
+      C.toast('正在采集当前状态与矿机日志；神马完整日志包较大，可能需要数十秒，请保持页面打开…');
+      window.location.href = C.apiURL('/api/fleet/diagnose?ip=' + encodeURIComponent(drawerIP) + '&symptom=' + encodeURIComponent(symptom.trim()));
     };
     document.getElementById('flDrawerPoolBtn').onclick = () => {
       if (drawerIP) { closeDrawer(); openPoolModal([drawerIP]); }
@@ -962,6 +1299,37 @@
     const proxyHref = C.apiURL('/api/fleet/webproxy/' + encodeURIComponent(m.ip) + '/');
     const directHref = 'http://' + m.ip + '/';
     const pwrValText = m.power_watts > 0 ? ((m.power_estimated ? '~' : '') + m.power_watts + ' W' + (m.power_estimated ? ' (估)' : '')) : '-';
+    const net = m.network || {};
+    const netCaps = ((fleetState && fleetState.network_capabilities) || {})[m.brand] || {};
+    const canNet = !!(netCaps.static_ip || netCaps.dhcp);
+    const netModeText = IP_MODE_LABELS[net.mode] || '未知';
+    const netDNS = (net.dns && net.dns.length) ? net.dns.join(' / ') : '-';
+    let netReadHint = '';
+    if (!netCaps.read) {
+      netReadHint = canNet
+        ? '该品牌接口只支持下发网络配置，不提供当前分配方式/网关/DNS 回读；“未知”不代表 DHCP。'
+        : '该品牌当前驱动不支持读取或修改网络配置。';
+    } else if (!net.mode) {
+      netReadHint = '本次未读到网络参数，可能受认证或固件限制。';
+    }
+    const ipParts = String(m.ip || '').split('.');
+    const ipLast = ipParts[ipParts.length - 1] || '';
+    const ipLastTwo = ipParts.length >= 2 ? ipParts.slice(-2).join('x') : '';
+    const suffixWarnHTML = m.worker_ip_mismatch ? `
+      <div class="fl-d-box" style="border-color:var(--fl-warn);background:var(--fl-warn-soft)">
+        <div style="font-size:12px;font-weight:650;color:var(--fl-warn);margin-bottom:4px">矿工名后缀与 IP 不一致</div>
+        <div style="font-size:11.5px;line-height:1.6">当前主矿池后缀：<b class="fl-num">${C.esc(m.worker_suffix || '-')}</b>；本机 IP：<b class="fl-num">${safeIP}</b>。<br/>一致后缀示例：<span class="fl-num">${C.esc(ipLast)}</span>、<span class="fl-num">${C.esc(ipLastTwo)}</span>、完整 IP 或 x 分隔完整 IP。</div>
+      </div>` : '';
+    const netInfoHTML = `
+      <div class="fl-d-box">
+        <div style="font-size:12px;font-weight:650;margin-bottom:6px">网络配置</div>
+        <div class="fl-d-kv"><span style="color:var(--fl-muted)">IP 分配方式</span><span style="font-weight:600">${C.esc(netModeText)}</span></div>
+        <div class="fl-d-kv"><span style="color:var(--fl-muted)">IP 地址 / 掩码</span><span class="fl-num">${C.esc(net.ip || m.ip || '-')} / ${C.esc(net.netmask || '-')}</span></div>
+        <div class="fl-d-kv"><span style="color:var(--fl-muted)">默认网关</span><span class="fl-num">${C.esc(net.gateway || '-')}</span></div>
+        <div class="fl-d-kv"><span style="color:var(--fl-muted)">DNS 服务器</span><span class="fl-num" style="word-break:break-all;text-align:right">${C.esc(netDNS)}</span></div>
+        ${(net.hostname || netCaps.hostname) ? `<div class="fl-d-kv"><span style="color:var(--fl-muted)">主机名</span><span class="fl-num">${C.esc(net.hostname || '-')}</span></div>` : ''}
+        ${netReadHint ? `<div style="font-size:11px;color:var(--fl-muted);line-height:1.5;margin-top:4px">${C.esc(netReadHint)}</div>` : ''}
+      </div>`;
 
     document.getElementById('flDrawerBody').innerHTML = `
       <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px">
@@ -977,6 +1345,7 @@
         </div>
         ${statusChipHTML(m)}
       </div>
+      ${suffixWarnHTML}
 
       <div class="fl-d-grid3">
         <div class="fl-d-box">
@@ -995,6 +1364,7 @@
           <div class="fl-num" style="font-size:11px;color:var(--fl-text-2)">${m.power_rate_jt > 0 ? m.power_rate_jt.toFixed(1) + ' J/T' : C.esc(POWER_LABELS[m.power_mode] || m.power_mode || '-')}</div>
         </div>
       </div>
+      ${netInfoHTML}
 
       <div class="fl-d-box">
         <div style="font-size:12px;font-weight:650;margin-bottom:6px">设备信息</div>
@@ -1018,6 +1388,7 @@
       <div style="display:flex;gap:6px;flex-wrap:wrap">
         <button type="button" class="fl-btn" id="flDrvTagBtn">编辑机位</button>
         <button type="button" class="fl-btn" id="flDrvRefreshBtn">单机刷新</button>
+        ${canNet ? '<button type="button" class="fl-btn" id="flDrvNetBtn">🌐 网络设置</button>' : ''}
         <button type="button" class="fl-btn" id="flDrvBlinkBtn">${m.blink_on ? '关闭点灯' : '开启点灯'}</button>
         <button type="button" class="fl-btn fl-btn-danger" id="flDrvRebootBtn">重启矿机</button>
       </div>
@@ -1038,9 +1409,122 @@
       openDrawer(m.ip);
     };
     document.getElementById('flDrvBlinkBtn').onclick = () => runBatchAction([m.ip], m.blink_on ? 'blink_off' : 'blink_on', false);
+    const drvNetBtn = document.getElementById('flDrvNetBtn');
+    if (drvNetBtn) drvNetBtn.onclick = () => openNetworkModal(m.ip);
     document.getElementById('flDrvRebootBtn').onclick = () => runBatchAction([m.ip], 'reboot', true);
 
     document.getElementById('flDrawerMask').classList.remove('hidden');
+  }
+
+  function syncNetworkModalFields() {
+    if (!netTargetCaps) return;
+    const caps = netTargetCaps;
+    const mode = document.getElementById('flNetMode').value;
+    const isStatic = mode === 'static';
+    document.getElementById('flNetStaticFields').classList.toggle('hidden', !isStatic);
+    document.getElementById('flNetDnsWrap').classList.toggle('hidden', !(isStatic || caps.dns_on_dhcp));
+    document.getElementById('flNetDnsReq').style.display = isStatic ? '' : 'none';
+    document.getElementById('flNetDNS2Wrap').classList.toggle('hidden', (caps.dns_max || 0) < 2);
+    document.getElementById('flNetHostWrap').classList.toggle('hidden', !caps.hostname);
+  }
+
+  function closeNetworkModal() {
+    const el = document.getElementById('flNetModal');
+    if (el) el.classList.add('hidden');
+    netTargetIP = '';
+    netTargetCaps = null;
+  }
+
+  function openNetworkModal(ip) {
+    const m = ((fleetState && fleetState.miners) || []).find(x => x.ip === ip);
+    if (!m) return C.toast('未找到这台矿机的台账记录', true);
+    const caps = ((fleetState && fleetState.network_capabilities) || {})[m.brand] || {};
+    if (!(caps.static_ip || caps.dhcp)) return C.toast('该品牌/固件暂不支持下发网络配置', true);
+    netTargetIP = ip;
+    netTargetCaps = caps;
+    const net = m.network || {};
+    document.getElementById('flNetMiner').textContent = `${m.ip} · ${m.model || BRAND_FULL[m.brand] || m.brand || ''}`;
+    const modes = [];
+    if (caps.static_ip) modes.push(['static', '静态 IP']);
+    if (caps.dhcp) modes.push(['dhcp', 'DHCP 自动获取（由路由器分配）']);
+    document.getElementById('flNetMode').innerHTML = modes.map(([value, label]) => `<option value="${value}">${C.esc(label)}</option>`).join('');
+    const wanted = (net.mode === 'dhcp' && caps.dhcp) || !caps.static_ip ? 'dhcp' : 'static';
+    document.getElementById('flNetMode').value = wanted;
+    document.getElementById('flNetIP').value = net.ip || m.ip || '';
+    document.getElementById('flNetMask').value = net.netmask || '255.255.255.0';
+    document.getElementById('flNetGateway').value = net.gateway || '';
+    const dnses = Array.isArray(net.dns) ? net.dns : [];
+    document.getElementById('flNetDNS1').value = dnses[0] || '';
+    document.getElementById('flNetDNS2').value = (caps.dns_max >= 2 && dnses[1]) ? dnses[1] : '';
+    document.getElementById('flNetHostname').value = net.hostname || '';
+    let hint = '';
+    if (!caps.read) {
+      hint = '该品牌固件不提供当前网络参数回读：显示“未知”不代表 DHCP；仍可按实际支持的字段下发配置。';
+    } else if (!net.mode) {
+      hint = '暂未读取到当前网络参数，请手动确认后下发。';
+    } else {
+      hint = `已读取当前配置：${net.mode === 'static' ? '静态 IP' : 'DHCP 自动获取'}。`;
+    }
+    hint += (caps.auto_reboot || caps.reboot_required) ? ' 下发后矿机将重启并短暂断线；如 IP 变化，请重新扫描新网段。' : ' 修改网络可能立即断开当前连接，请确认参数无误。';
+    if (!caps.hostname) hint += ' 该品牌不支持设置主机名。';
+    document.getElementById('flNetHint').textContent = hint;
+    document.getElementById('flNetWarn').textContent = '仅对当前单台矿机生效。请确保 IP 未被占用，并与网关/掩码处于同一网段；错误配置可能导致矿机失联，需要现场恢复。';
+    syncNetworkModalFields();
+    document.getElementById('flNetModal').classList.remove('hidden');
+  }
+
+  async function submitNetworkConfig() {
+    if (!netTargetIP || !netTargetCaps) return;
+    const caps = netTargetCaps;
+    const mode = document.getElementById('flNetMode').value;
+    const showDNS = mode === 'static' || caps.dns_on_dhcp;
+    const dns = [];
+    if (showDNS) {
+      const d1 = document.getElementById('flNetDNS1').value.trim();
+      if (d1) dns.push(d1);
+      if ((caps.dns_max || 0) >= 2) {
+        const d2 = document.getElementById('flNetDNS2').value.trim();
+        if (d2) dns.push(d2);
+      }
+    }
+    const cfg = { mode };
+    if (mode === 'static') {
+      cfg.ip = document.getElementById('flNetIP').value.trim();
+      cfg.netmask = document.getElementById('flNetMask').value.trim();
+      cfg.gateway = document.getElementById('flNetGateway').value.trim();
+      if (!cfg.ip || !cfg.netmask || !cfg.gateway) return C.toast('静态 IP 模式必须填写 IP 地址、子网掩码和网关', true);
+      if (!dns.length) return C.toast('静态 IP 模式至少填写首选 DNS', true);
+    }
+    if (showDNS && dns.length) cfg.dns = dns;
+    if (caps.hostname) {
+      const hostname = document.getElementById('flNetHostname').value.trim();
+      if (hostname) cfg.hostname = hostname;
+    }
+    const target = netTargetIP;
+    const actionText = mode === 'static'
+      ? `将 ${target} 设置为静态 IP ${cfg.ip} / ${cfg.netmask}，网关 ${cfg.gateway}${dns.length ? '，DNS ' + dns.join(' / ') : ''}`
+      : `将 ${target} 切换为 DHCP 自动获取${dns.length ? '，DNS ' + dns.join(' / ') : ''}`;
+    const riskText = (caps.auto_reboot || caps.reboot_required) ? '矿机将重启并短暂断线。' : '网络参数变更可能立即断开连接。';
+    if (!window.confirm(`确认${actionText}？\n${riskText}\n错误配置可能导致矿机失联。`)) return;
+    const btn = document.getElementById('flSaveNetBtn');
+    const oldText = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = '下发中...';
+    try {
+      const d = await C.api('/api/fleet/miners/network', 'POST', { ip: target, config: cfg });
+      if (!d.ok) {
+        C.toast(d.error || '网络配置下发失败', true);
+        return;
+      }
+      C.toast(d.message || '网络配置已下发');
+      closeNetworkModal();
+      await fetchState();
+    } catch (e) {
+      C.toast(e.message || '网络配置下发失败', true);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = oldText;
+    }
   }
 
   function openPoolModal(ips) {
@@ -1056,8 +1540,19 @@
       sel.innerHTML = '<option value="">当前无已启用的本地隧道映射</option>';
     }
 
+    // Always start from a clean form: only pool 1 is prefilled from the first
+    // selected miner; backup pools 2/3 (URL, worker, password) stay empty.
+    document.getElementById('flPool1Url').value = '';
+    document.getElementById('flPool1User').value = '';
+    document.getElementById('flPool1Pass').value = 'x';
+    for (let i = 2; i <= 3; i++) {
+      document.getElementById(`flPool${i}Url`).value = '';
+      document.getElementById(`flPool${i}User`).value = '';
+      document.getElementById(`flPool${i}Pass`).value = '';
+    }
+    document.getElementById('flPoolPreviewBox').textContent = '填写矿池后点击「刷新预览」核对每台矿机最终矿工名';
     const first = (fleetState && fleetState.miners || []).find(m => m.ip === ips[0]);
-    if (first && first.pools && first.pools.length && !document.getElementById('flPool1Url').value) {
+    if (first && first.pools && first.pools.length) {
       document.getElementById('flPool1Url').value = first.pools[0].url || '';
       const u = first.pools[0].user || '';
       const prefix = u.includes('.') ? u.slice(0, u.indexOf('.')) : (u || 'wallet');
@@ -1096,7 +1591,7 @@
   async function submitBatchPools() {
     const targets = collectPoolTargets();
     if (!targets.length) return C.toast('请填写至少一个矿池地址', true);
-    if (!window.confirm(`确认向 ${poolModalTargetIPs.length} 台矿机批量下发新矿池配置？矿机应用后通常会短暂重连。`)) return;
+    if (!window.confirm(`确认向 ${poolModalTargetIPs.length} 台矿机批量下发新矿池配置？\n矿池 2/3 留空会清空矿机原有的备用池；矿机应用后通常会短暂重连。`)) return;
     try {
       const d = await C.api('/api/fleet/batch/pools', 'POST', { ips: poolModalTargetIPs, targets });
       if (!d.ok) return C.toast(d.error || '下发失败', true);
@@ -1144,11 +1639,11 @@
     document.getElementById('flCfgAutoLogin').checked = cfg.auto_login_proxy !== false;
 
     // Split brand-level defaults vs per-model/CIDR override rules.
-    const brandDefs = { antminer: null, whatsminer: null, avalon: null };
+    const brandDefs = { antminer: null, whatsminer: null, avalon: null, iceriver: null, auradine: null };
     const overrides = [];
     (cfg.credentials || []).forEach(c => {
       const b = String(c.brand || '').toLowerCase();
-      if ((b === 'antminer' || b === 'whatsminer' || b === 'avalon') && !c.model && !c.cidr && !brandDefs[b]) {
+      if ((b === 'antminer' || b === 'whatsminer' || b === 'avalon' || b === 'iceriver' || b === 'auradine') && !c.model && !c.cidr && !brandDefs[b]) {
         brandDefs[b] = c;
       } else {
         overrides.push(c);
@@ -1165,6 +1660,8 @@
     fillDef('flDefAntUser', 'flDefAntPass', brandDefs.antminer, 'root', '出厂默认 root (留空用默认)');
     fillDef('flDefWmUser', 'flDefWmPass', brandDefs.whatsminer, 'admin', '出厂默认 admin (留空用默认)');
     fillDef('flDefAvUser', 'flDefAvPass', brandDefs.avalon, 'root', '出厂默认空密码');
+    fillDef('flDefIrUser', 'flDefIrPass', brandDefs.iceriver, 'admin', '出厂默认 12345678 (留空用默认)');
+    fillDef('flDefAuUser', 'flDefAuPass', brandDefs.auradine, 'admin', '出厂默认 admin (留空用默认)');
 
     const list = document.getElementById('flCredList');
     list.innerHTML = '';
@@ -1184,6 +1681,8 @@
         <option value="antminer"${c.brand === 'antminer' ? ' selected' : ''}>蚂蚁</option>
         <option value="whatsminer"${c.brand === 'whatsminer' ? ' selected' : ''}>神马</option>
         <option value="avalon"${c.brand === 'avalon' ? ' selected' : ''}>阿瓦隆</option>
+        <option value="iceriver"${c.brand === 'iceriver' ? ' selected' : ''}>冰河</option>
+        <option value="auradine"${c.brand === 'auradine' ? ' selected' : ''}>Auradine</option>
         <option value="*"${c.brand === '*' ? ' selected' : ''}>通用 (*)</option>
       </select>
       <input class="fl-c-model mono" style="width:92px" placeholder="型号(如S21)" value="${C.esc(c.model || '')}" />
@@ -1225,6 +1724,8 @@
     collectBrandDef('antminer', 'flDefAntUser', 'flDefAntPass', 'root');
     collectBrandDef('whatsminer', 'flDefWmUser', 'flDefWmPass', 'admin');
     collectBrandDef('avalon', 'flDefAvUser', 'flDefAvPass', '');
+    collectBrandDef('iceriver', 'flDefIrUser', 'flDefIrPass', '12345678');
+    collectBrandDef('auradine', 'flDefAuUser', 'flDefAuPass', 'admin');
 
     Array.from(document.querySelectorAll('#flCredList > div')).forEach(row => {
       const passEl = row.querySelector('.fl-c-pass');
@@ -1259,6 +1760,25 @@
     } catch (e) { C.toast(e.message || '保存失败', true); }
   }
 
+  function minerIPSortRank(m) {
+    const alerts = (m && Array.isArray(m.alerts)) ? m.alerts : [];
+    const ghs = Number(m && m.hashrate_ghs);
+    const rt = Number(m && m.hashrate_rt);
+    const zeroHash = alerts.includes('zero_hash') ||
+      ((!Number.isFinite(ghs) || ghs <= 0.001) && (!Number.isFinite(rt) || rt <= 0.001));
+    if (zeroHash) return 0;
+    if (alerts.includes('high_temp')) return 1;
+    return 2;
+  }
+
+  function compareMinersByIP(a, b, dir) {
+    const rankCmp = minerIPSortRank(a) - minerIPSortRank(b);
+    if (rankCmp !== 0) return rankCmp;
+    const na = C.parseIPv4Num(a.ip), nb = C.parseIPv4Num(b.ip);
+    const ipCmp = (na !== null && nb !== null) ? (na - nb) : String(a.ip || '').localeCompare(String(b.ip || ''));
+    return dir === 'desc' ? -ipCmp : ipCmp;
+  }
+
   function filteredMiners() {
     const list = (fleetState && fleetState.miners) ? fleetState.miners.slice() : [];
     const out = list.filter(m => {
@@ -1269,20 +1789,22 @@
       if (filterStatus === 'high_temp' && !(m.alerts || []).includes('high_temp')) return false;
       if (filterStatus === 'zero_hash' && !(m.alerts || []).includes('zero_hash')) return false;
       if (filterStatus === 'chain_fault' && !(m.alerts || []).includes('chain_fault')) return false;
+      if (filterStatus === 'ip_mismatch' && !m.worker_ip_mismatch) return false;
       if (filterQuery) {
         const pool0 = (m.pools && m.pools[0]) || {};
-        const hay = `${m.ip} ${m.model || ''} ${m.brand || ''} ${m.tag || ''} ${m.mac || ''} ${pool0.url || ''} ${pool0.user || ''}`.toLowerCase();
+        const net = m.network || {};
+        const hay = `${m.ip} ${m.model || ''} ${m.brand || ''} ${m.tag || ''} ${m.mac || ''} ${m.worker_suffix || ''} ${pool0.url || ''} ${pool0.user || ''} ${net.ip || ''} ${net.gateway || ''} ${net.hostname || ''} ${(net.dns || []).join(' ')}`.toLowerCase();
         if (!hay.includes(filterQuery)) return false;
       }
       return true;
     });
 
     out.sort((a, b) => {
-      let cmp = 0;
       if (sortField === 'ip') {
-        const na = C.parseIPv4Num(a.ip), nb = C.parseIPv4Num(b.ip);
-        cmp = (na !== null && nb !== null) ? (na - nb) : String(a.ip).localeCompare(String(b.ip));
-      } else if (sortField === 'model') {
+        return compareMinersByIP(a, b, sortDir);
+      }
+      let cmp = 0;
+      if (sortField === 'model') {
         cmp = String(a.model || '').localeCompare(String(b.model || ''));
       } else if (sortField === 'status') {
         const rank = { error: 0, warn: 1, offline: 2, online: 3 };
@@ -1305,6 +1827,11 @@
     if (!mounted) return;
 
     const total = Number(sum.total || 0);
+    const attentionCount = (fleetState.miners || []).filter(m => m.status !== 'online').length;
+    const attentionEl = document.getElementById('flAttentionCount');
+    if (attentionEl) attentionEl.textContent = String(attentionCount);
+    const panelCountEl = document.getElementById('flPanelCount');
+    if (panelCountEl) panelCountEl.textContent = String(total);
     const onlineLike = Number(sum.online || 0) + Number(sum.warn || 0) + Number(sum.error || 0);
     const rate = total > 0 ? ((onlineLike * 100) / total).toFixed(1) + '%' : '0%';
     document.getElementById('flTotal').textContent = String(total);
@@ -1331,12 +1858,20 @@
     document.getElementById('flZeroHash').textContent = String(sum.zero_hash_count || 0);
     document.getElementById('flChainFault').textContent = String(sum.chain_fault_count || 0);
     document.getElementById('flOffline').textContent = String(sum.offline || 0);
+    const mismatchOption = document.querySelector('#flStatusFilter option[value="ip_mismatch"]');
+    if (mismatchOption) mismatchOption.textContent = `仅 IP/后缀不一致 (${sum.worker_ip_mismatch_count || 0})`;
 
     const byBrand = sum.by_brand || {};
     document.getElementById('flCntAll').textContent = String(total);
     document.getElementById('flCntAnt').textContent = String(byBrand.antminer || 0);
     document.getElementById('flCntWm').textContent = String(byBrand.whatsminer || 0);
     document.getElementById('flCntAv').textContent = String(byBrand.avalon || 0);
+    document.getElementById('flCntJas').textContent = String(byBrand.jasminer || 0);
+    document.getElementById('flCntGold').textContent = String(byBrand.goldshell || 0);
+    document.getElementById('flCntIpollo').textContent = String(byBrand.ipollo || 0);
+    document.getElementById('flCntIr').textContent = String(byBrand.iceriver || 0);
+    document.getElementById('flCntBitdeer').textContent = String(byBrand.bitdeer || 0);
+    document.getElementById('flCntAuradine').textContent = String(byBrand.auradine || 0);
     document.getElementById('flCntGen').textContent = String(byBrand.generic || 0);
 
     // Scan status
@@ -1404,20 +1939,52 @@
     document.getElementById('flSelCount').textContent = String(selectedIPs.size);
     document.getElementById('flBatchDock').classList.toggle('hidden', selectedIPs.size === 0);
     document.getElementById('flCheckAll').checked = rows.length > 0 && rows.every(m => selectedIPs.has(m.ip));
-    document.getElementById('flTableMeta').textContent = `显示 ${rows.length} / ${totalAll} 台矿机 · 勾选任意行弹出底部批量坞 · 点击行查看详情与诊断`;
+    const mismatchCount = Number((fleetState.summary || {}).worker_ip_mismatch_count || 0);
+    document.getElementById('flTableMeta').textContent = `显示 ${rows.length} / ${totalAll} 台矿机 · IP/后缀不一致 ${mismatchCount} 台 · 勾选任意行弹出底部批量坞 · 点击行查看详情与诊断`;
 
     const tb = document.getElementById('flMinerTbody');
     if (!rows.length) {
-      tb.innerHTML = '<tr><td colspan="14" style="text-align:center;color:var(--fl-muted);padding:38px">暂无符合条件的矿机，点击上方「扫描网段」自动发现局域网内的蚂蚁 / 神马 / 阿瓦隆矿机。</td></tr>';
+      tb.innerHTML = '<tr><td colspan="13" style="text-align:center;color:var(--fl-muted);padding:38px">暂无符合条件的矿机，点击上方「扫描网段」自动发现局域网内的蚂蚁 / 神马 / 阿瓦隆矿机。</td></tr>';
       return;
     }
 
+    const rankCounts = [0, 0, 0];
+    rows.forEach(m => { rankCounts[minerIPSortRank(m)]++; });
+    const rankMeta = [
+      { cls: 'zero', name: '零算力', hint: '优先排查 · 已置顶' },
+      { cls: 'hot', name: '高温告警', hint: '关注散热 · 已提前' },
+      { cls: 'normal', name: '运行正常', hint: '其余设备按 IP 排列' }
+    ];
+    let lastRank = -1;
     tb.innerHTML = rows.map(m => {
       const isSel = selectedIPs.has(m.ip);
+      const rank = minerIPSortRank(m);
+      let groupHTML = '';
+      if (sortField === 'ip' && rank !== lastRank) {
+        lastRank = rank;
+        const gm = rankMeta[rank];
+        groupHTML = `<tr class="fl-group-row ${gm.cls}"><td colspan="13"><div class="fl-group-line"><span class="fl-group-dot"></span><span class="fl-group-name">${gm.name}</span><span class="fl-group-count">${rankCounts[rank]} 台</span><span class="fl-group-hint">${gm.hint}</span></div></td></tr>`;
+      }
+      const rowCls = [isSel ? 'fl-sel' : '', rank === 0 ? 'fl-row-zero' : (rank === 1 ? 'fl-row-hot' : '')].filter(Boolean).join(' ');
       const pool0 = (m.pools && m.pools[0]) || {};
       const safeIP = C.esc(m.ip);
       const pwrMode = C.esc(POWER_LABELS[m.power_mode] || m.power_mode || '-');
       const blinkDot = m.blink_on ? ' <span class="fl-brand-pill" style="margin:0 0 0 4px;background:var(--fl-warn-soft);color:var(--fl-warn)">灯</span>' : '';
+      const net = m.network || {};
+      const netCaps = ((fleetState && fleetState.network_capabilities) || {})[m.brand] || {};
+      const canNet = !!(netCaps.static_ip || netCaps.dhcp);
+      let netBadge = '';
+      if (net.mode === 'static') {
+        netBadge = '<span class="fl-tag-pill" style="background:var(--fl-ok-soft);color:var(--fl-ok)" title="当前由矿机报告为静态 IP">静态IP</span>';
+      } else if (net.mode === 'dhcp') {
+        netBadge = '<span class="fl-tag-pill" style="background:var(--fl-accent-soft);color:var(--fl-accent)" title="当前由矿机报告为 DHCP 自动获取">DHCP</span>';
+      } else {
+        const title = netCaps.read === false ? '该品牌固件不支持回读分配方式' : '本次未读取到分配方式';
+        netBadge = `<span class="fl-tag-pill" style="background:var(--fl-surface-2);color:var(--fl-muted)" title="${title}">IP未知</span>`;
+      }
+      const suffixBadge = m.worker_ip_mismatch
+        ? `<span class="fl-tag-pill" style="background:var(--fl-warn-soft);color:var(--fl-warn)" title="${C.esc('主矿池矿工名后缀 ' + (m.worker_suffix || '-') + ' 与本机 IP 尾段不一致')}">后缀≠IP</span>`
+        : '';
 
       const useProxy = !fleetConfig || fleetConfig.auto_login_proxy !== false;
       const webHref = useProxy ? C.apiURL('/api/fleet/webproxy/' + encodeURIComponent(m.ip) + '/') : ('http://' + m.ip + '/');
@@ -1428,12 +1995,12 @@
             : `<span>${m.power_watts} W</span>`)
         : '-';
 
-      return `<tr class="${isSel ? 'fl-sel' : ''}" data-ip="${safeIP}">
+      return groupHTML + `<tr class="${rowCls}" data-ip="${safeIP}">
         <td style="padding-left:14px" onclick="event.stopPropagation()">
           <input type="checkbox" class="fl-row-chk" data-ip="${safeIP}" style="width:auto;cursor:pointer"${isSel ? ' checked' : ''} />
         </td>
         <td>
-          <a href="${C.esc(webHref)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" class="fl-num" style="color:var(--fl-accent);font-weight:650;text-decoration:none" title="${C.esc(webTip)}">${safeIP}</a>${blinkDot}${m.tag ? `<span class="fl-tag-pill">${C.esc(m.tag)}</span>` : ''}
+          <a href="${C.esc(webHref)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" class="fl-num" style="color:var(--fl-accent);font-weight:650;text-decoration:none" title="${C.esc(webTip)}">${safeIP}</a>${netBadge}${suffixBadge}${blinkDot}${m.tag ? `<span class="fl-tag-pill">${C.esc(m.tag)}</span>` : ''}
         </td>
         <td>${brandBadgeHTML(m.brand)}<span style="font-weight:550">${C.esc(m.model || '-')}</span></td>
         <td>${statusChipHTML(m)}</td>
@@ -1441,7 +2008,6 @@
         <td class="fl-r fl-num" style="color:var(--fl-text-2)">${Number(m.hashrate_avg || 0).toFixed(2)} ${C.esc(m.hash_unit || 'TH/s')}</td>
         <td>${chainDotsHTML(m)}</td>
         <td>${tempCellHTML(m)}</td>
-        <td>${coolingCellHTML(m)}</td>
         <td class="fl-r fl-num">
           ${pwrHTML}
           <span style="font-size:11px;color:var(--fl-muted);margin-left:4px">${pwrMode}</span>
@@ -1452,6 +2018,7 @@
         <td class="fl-r" style="padding-right:14px" onclick="event.stopPropagation()">
           <div class="fl-act-row">
             <button type="button" class="fl-btn fl-btn-soft fl-btn-xs fl-act-pool" data-ip="${safeIP}">改池</button>
+            ${canNet ? `<button type="button" class="fl-btn fl-btn-xs fl-act-net" data-ip="${safeIP}" title="设置 IP / DNS / 网关">🌐</button>` : ''}
             <button type="button" class="fl-btn fl-btn-xs fl-act-blink" data-ip="${safeIP}" data-on="${m.blink_on ? '1' : '0'}" title="${m.blink_on ? '关闭点灯' : '开启定位点灯'}">💡</button>
             <button type="button" class="fl-btn fl-btn-xs fl-act-reboot" data-ip="${safeIP}" title="重启矿机">↻</button>
             <button type="button" class="fl-btn fl-btn-xs fl-act-more" data-ip="${safeIP}" title="详情与诊断">⋯</button>
@@ -1471,6 +2038,7 @@
       };
     });
     tb.querySelectorAll('.fl-act-pool').forEach(btn => { btn.onclick = () => openPoolModal([btn.dataset.ip]); });
+    tb.querySelectorAll('.fl-act-net').forEach(btn => { btn.onclick = () => openNetworkModal(btn.dataset.ip); });
     tb.querySelectorAll('.fl-act-blink').forEach(btn => {
       btn.onclick = () => runBatchAction([btn.dataset.ip], btn.dataset.on === '1' ? 'blink_off' : 'blink_on', false);
     });
@@ -1508,6 +2076,10 @@
     },
     refresh: fetchState
   };
+  if (window.__AERO_FLEET_TEST_HOOKS__) {
+    window.AeroFleet._testCompareMinersByIP = compareMinersByIP;
+    window.AeroFleet._testMinerIPSortRank = minerIPSortRank;
+  }
 
   setTimeout(() => {
     const loginEl = document.getElementById('cliLoginView');

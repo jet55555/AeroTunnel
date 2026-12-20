@@ -338,7 +338,7 @@ func TestWhatsMinerDriver_Mock(t *testing.T) {
 		case "get_version":
 			return []byte(`{"STATUS":"S","Code":131,"Msg":{"api_ver":"2.0.5","fw_ver":"20250401.14.Rel"}}`)
 		case "get_miner_info":
-			return []byte(`{"STATUS":"S","Code":131,"Msg":{"minertype":"WhatsMiner M60S","mac":"AA:BB:CC:11:22:33","ledstat":"auto"}}`)
+			return []byte(`{"STATUS":"S","Code":131,"Msg":{"minertype":"WhatsMiner M60S","mac":"AA:BB:CC:11:22:33","ledstat":"auto","ip":"127.0.0.1","proto":"dhcp","netmask":"255.255.255.0","gateway":"192.168.2.1","dns":"1.1.1.1 8.8.8.8","hostname":"wm-mock"}}`)
 		case "get_token":
 			mu.Lock()
 			we := writeEnabled
@@ -370,6 +370,11 @@ func TestWhatsMinerDriver_Mock(t *testing.T) {
 	if snap.Model != "WhatsMiner M60S" || snap.HashUnit != "TH/s" || snap.HashrateRT < 185 || snap.PowerWatts != 3420 || snap.ChainsAlive != 3 {
 		t.Fatalf("unexpected whatsminer snap: %+v", snap)
 	}
+	if snap.Network == nil || snap.Network.Mode != IPModeDHCP || snap.Network.IP != ip ||
+		snap.Network.Netmask != "255.255.255.0" || snap.Network.Gateway != "192.168.2.1" ||
+		len(snap.Network.DNS) != 2 || snap.Network.Hostname != "wm-mock" {
+		t.Fatalf("unexpected whatsminer network: %+v", snap.Network)
+	}
 
 	if err := drv.SetPools(ctx, ip, []PoolEntry{{URL: "stratum+tcp://10.0.0.1:15888", User: "new.1x2", Pass: "x"}}, nil); err != nil {
 		t.Fatalf("WhatsMiner SetPools failed: %v", err)
@@ -386,6 +391,21 @@ func TestWhatsMinerDriver_Mock(t *testing.T) {
 	mu.Lock()
 	if lastCmd["cmd"] != "set_low_power" {
 		t.Fatalf("expected set_low_power, got %+v", lastCmd)
+	}
+	writeEnabled = true
+	mu.Unlock()
+
+	netCfg := NetworkConfig{
+		Mode: IPModeStatic, IP: "192.168.2.88", Netmask: "255.255.255.0",
+		Gateway: "192.168.2.1", DNS: []string{"1.1.1.1", "8.8.8.8"}, Hostname: "wm-static",
+	}
+	if err := drv.SetNetworkConfig(ctx, ip, netCfg, nil); err != nil {
+		t.Fatalf("WhatsMiner SetNetworkConfig failed: %v", err)
+	}
+	mu.Lock()
+	if lastCmd["cmd"] != "net_config" || lastCmd["ip"] != "192.168.2.88" || lastCmd["mask"] != "255.255.255.0" ||
+		lastCmd["gate"] != "192.168.2.1" || lastCmd["dns"] != "1.1.1.1 8.8.8.8" || lastCmd["host"] != "wm-static" {
+		t.Fatalf("unexpected whatsminer net_config cmd: %+v", lastCmd)
 	}
 	writeEnabled = false
 	mu.Unlock()
@@ -544,7 +564,9 @@ func TestAvalonDriver_Mock(t *testing.T) {
 	}
 	mu.Lock()
 	defer mu.Unlock()
-	if len(lastAscset) != 4 || !strings.Contains(lastAscset[0], "setpool") || lastAscset[1] != "0,led,1-1" || lastAscset[3] != "0,reboot,0" {
+	if len(lastAscset) != 6 || !strings.Contains(lastAscset[0], "setpool") || !strings.Contains(lastAscset[0], "192.168.1.9") ||
+		lastAscset[1] != "0,setpool,root,,1,,," || lastAscset[2] != "0,setpool,root,,2,,," ||
+		lastAscset[3] != "0,led,1-1" || lastAscset[4] != "0,workmode,set,2" || lastAscset[5] != "0,reboot,0" {
 		t.Fatalf("unexpected ascset sequence: %+v", lastAscset)
 	}
 }

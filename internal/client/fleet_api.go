@@ -80,6 +80,8 @@ func (wc *WebConsole) routeFleet(w http.ResponseWriter, r *http.Request, path st
 		wc.handleFleetBatchPools(w, r)
 	case path == "/api/fleet/batch/action" && r.Method == http.MethodPost:
 		wc.handleFleetBatchAction(w, r)
+	case path == "/api/fleet/miners/network" && r.Method == http.MethodPost:
+		wc.handleFleetSetNetwork(w, r)
 	case path == "/api/fleet/job/cancel" && r.Method == http.MethodPost:
 		wc.fleet.CancelActiveJob()
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true})
@@ -365,6 +367,29 @@ func (wc *WebConsole) handleFleetBatchAction(w http.ResponseWriter, r *http.Requ
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "job": job})
 }
 
+func (wc *WebConsole) handleFleetSetNetwork(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		IP     string              `json:"ip"`
+		Config miner.NetworkConfig `json:"config"`
+	}
+	if err := decodeJSON(r, &req); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "网络配置请求格式错误"})
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+	defer cancel()
+	message, err := wc.fleet.SetMinerNetwork(ctx, req.IP, req.Config)
+	if err != nil {
+		code := http.StatusBadRequest
+		if strings.HasPrefix(err.Error(), "未找到已纳管矿机") {
+			code = http.StatusNotFound
+		}
+		writeJSON(w, code, map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "message": message})
+}
+
 func (wc *WebConsole) handleFleetTag(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		IPs []string `json:"ips"`
@@ -405,12 +430,27 @@ func (wc *WebConsole) handleFleetDiagnose(w http.ResponseWriter, r *http.Request
 		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "缺少 ip 参数"})
 		return
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
+	ctx, cancel := context.WithTimeout(r.Context(), 120*time.Second)
 	defer cancel()
-	report := wc.fleet.DiagnoseMiner(ctx, ip)
-	data, _ := json.MarshalIndent(report, "", "  ")
-	filename := fmt.Sprintf("miner-diagnose-%s.json", strings.ReplaceAll(ip, ".", "_"))
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	stamp := time.Now().Format("20060102-150405")
+	if strings.EqualFold(strings.TrimSpace(r.URL.Query().Get("format")), "json") {
+		report := wc.fleet.DiagnoseMiner(ctx, ip)
+		data, _ := json.MarshalIndent(report, "", "  ")
+		filename := fmt.Sprintf("miner-diagnose-%s.json", strings.ReplaceAll(ip, ".", "_"))
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, filename))
+		w.Header().Set("Cache-Control", "no-store")
+		_, _ = w.Write(data)
+		return
+	}
+	symptom := strings.TrimSpace(r.URL.Query().Get("symptom"))
+	data, err := wc.fleet.BuildDiagnosticBundle(ctx, ip, symptom, wc.version)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]any{"ok": false, "error": "生成诊断包失败: " + err.Error()})
+		return
+	}
+	filename := fmt.Sprintf("aerotunnel-diagnose-%s-%s.zip", strings.ReplaceAll(ip, ".", "_"), stamp)
+	w.Header().Set("Content-Type", "application/zip")
 	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, filename))
 	w.Header().Set("Cache-Control", "no-store")
 	_, _ = w.Write(data)
