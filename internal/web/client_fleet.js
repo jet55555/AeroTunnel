@@ -992,7 +992,7 @@
         <div class="fl-d-box">
           <div style="font-size:11px;color:var(--fl-muted)">功耗 / 能效</div>
           <div class="fl-num" style="font-size:14px;font-weight:700;margin-top:3px">${C.esc(pwrValText)}</div>
-          <div class="fl-num" style="font-size:11px;color:var(--fl-text-2)">${m.power_rate_jt > 0 ? m.power_rate_jt.toFixed(1) + ' J/T' : (POWER_LABELS[m.power_mode] || '正常')}</div>
+          <div class="fl-num" style="font-size:11px;color:var(--fl-text-2)">${m.power_rate_jt > 0 ? m.power_rate_jt.toFixed(1) + ' J/T' : C.esc(POWER_LABELS[m.power_mode] || m.power_mode || '-')}</div>
         </div>
       </div>
 
@@ -1416,7 +1416,7 @@
       const isSel = selectedIPs.has(m.ip);
       const pool0 = (m.pools && m.pools[0]) || {};
       const safeIP = C.esc(m.ip);
-      const pwrMode = POWER_LABELS[m.power_mode] || m.power_mode || '正常';
+      const pwrMode = C.esc(POWER_LABELS[m.power_mode] || m.power_mode || '-');
       const blinkDot = m.blink_on ? ' <span class="fl-brand-pill" style="margin:0 0 0 4px;background:var(--fl-warn-soft);color:var(--fl-warn)">灯</span>' : '';
 
       const useProxy = !fleetConfig || fleetConfig.auto_login_proxy !== false;
@@ -1444,7 +1444,7 @@
         <td>${coolingCellHTML(m)}</td>
         <td class="fl-r fl-num">
           ${pwrHTML}
-          <span style="font-size:11px;color:var(--fl-muted);margin-left:4px">${C.esc(pwrMode)}</span>
+          <span style="font-size:11px;color:var(--fl-muted);margin-left:4px">${pwrMode}</span>
         </td>
         <td><span class="fl-num fl-trunc" title="${C.esc(pool0.user || '')}">${C.esc(pool0.user || '-')}</span></td>
         <td><span class="fl-num" style="color:var(--fl-text-2)" title="${C.esc(pool0.url || '')}">${C.esc(shortPoolURL(pool0.url) || '-')}</span></td>

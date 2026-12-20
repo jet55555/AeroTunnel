@@ -91,10 +91,14 @@ func (d *WhatsMinerDriver) fetchWithVersion(ctx context.Context, ip string, verM
 		IP:          ip,
 		Brand:       BrandWhatsMiner,
 		Status:      StatusOnline,
-		PowerMode:   PowerNormal,
 		CanWrite:    true,
 		UpdatedAtTs: time.Now().UnixMilli(),
 	}
+	statusMode, statusKnown := "", false
+	if statusResp, statusErr := d.sendCmd(ctx, ip, map[string]any{"cmd": "status"}); statusErr == nil {
+		statusMode, statusKnown = whatsMinerStatusPowerMode(statusResp)
+	}
+	summaryPowerMode := ""
 
 	if len(verMsg) > 0 {
 		fw := jsonStr(verMsg, "fw_ver")
@@ -167,16 +171,18 @@ func (d *WhatsMinerDriver) fetchWithVersion(ctx context.Context, ip string, verM
 			snap.MAC = jsonStr(s, "MAC")
 		}
 
-		pm := strings.ToLower(jsonStr(s, "Power Mode"))
-		switch {
-		case strings.Contains(pm, "low"):
-			snap.PowerMode = PowerLow
-		case strings.Contains(pm, "sleep") || strings.Contains(pm, "off"):
-			snap.PowerMode = PowerSleep
-		default:
-			snap.PowerMode = PowerNormal
-		}
+		summaryPowerMode = normalizeWhatsMinerPowerMode(jsonStr(s, "Power Mode"))
 		snap.Algorithm = "SHA256"
+	}
+	// `status` is the live BTMiner state. summary's "Power Mode" can remain stale
+	// (for example "Normal"/"Low") after power_off, so it is only a legacy fallback.
+	switch {
+	case statusMode != "":
+		snap.PowerMode = statusMode
+	case summaryPowerMode != "":
+		snap.PowerMode = summaryPowerMode
+	case statusKnown:
+		snap.PowerMode = PowerNormal
 	}
 
 	if infoResp, err := d.sendCmd(ctx, ip, map[string]any{"cmd": "get_miner_info"}); err == nil {
@@ -275,6 +281,76 @@ func (d *WhatsMinerDriver) fetchWithVersion(ctx context.Context, ip string, verM
 		snap.Model = "WhatsMiner"
 	}
 	return snap, nil
+}
+
+// whatsMinerStatusPowerMode reads the live mining/power state from the plaintext
+// `status` command. Firmware variants either wrap fields in Msg or return them at
+// the top level (an older build nests them in SUMMARY). A stopped BTMiner is
+// reported as sleep regardless of the last active power mode.
+func whatsMinerStatusPowerMode(resp map[string]any) (mode string, known bool) {
+	if len(resp) == 0 {
+		return "", false
+	}
+	status := resp
+	if msg, ok := resp["Msg"].(map[string]any); ok {
+		status = msg
+	} else if sums := jsonMapSlice(resp, "SUMMARY"); len(sums) > 0 {
+		status = sums[0]
+	}
+
+	for _, key := range []string{"mineroff", "btmineroff"} {
+		raw, ok := status[key]
+		if !ok {
+			continue
+		}
+		off, valid := whatsMinerBool(raw)
+		if !valid {
+			continue
+		}
+		known = true
+		if off {
+			return PowerSleep, true
+		}
+	}
+
+	if m := normalizeWhatsMinerPowerMode(jsonStr(status, "power_mode", "Power Mode", "PowerMode")); m != "" {
+		return m, true
+	}
+	return "", known
+}
+
+// normalizeWhatsMinerPowerMode maps firmware-specific power mode names onto the
+// snapshot's stable normal/low/sleep values. Empty input stays unknown so callers
+// can distinguish a missing field from a genuine "Normal" report.
+func normalizeWhatsMinerPowerMode(raw string) string {
+	pm := strings.ToLower(strings.TrimSpace(raw))
+	switch {
+	case pm == "":
+		return ""
+	case strings.Contains(pm, "sleep") || strings.Contains(pm, "off") || strings.Contains(pm, "stop"):
+		return PowerSleep
+	case strings.Contains(pm, "low"):
+		return PowerLow
+	default:
+		return PowerNormal
+	}
+}
+
+func whatsMinerBool(raw any) (bool, bool) {
+	switch v := raw.(type) {
+	case bool:
+		return v, true
+	case float64:
+		return v != 0, true
+	case string:
+		switch strings.ToLower(strings.TrimSpace(v)) {
+		case "true", "1", "yes", "on":
+			return true, true
+		case "false", "0", "no", "off":
+			return false, true
+		}
+	}
+	return false, false
 }
 
 func (d *WhatsMinerDriver) SetPools(ctx context.Context, ip string, pools []PoolEntry, creds []Credential) error {

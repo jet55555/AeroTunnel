@@ -3,6 +3,17 @@
 All notable changes to AeroTunnel are documented here.
 The project uses a unified product version for server and client releases.
 
+## v1.1.2
+
+- Fixed the client's passwordless WhatsMiner Web UI reverse proxy (`internal/client/fleet_webproxy.go`, `internal/client/http_api.go`) returning `{"error":"未知接口","ok":false}`:
+  - Rewrote root `<base href="/">` and remaining root-relative attributes so miner LuCI static files, AJAX calls and dynamic navigation stay inside `/api/fleet/webproxy/<ip>/` (including custom console base paths).
+  - Propagated same-origin Referer for proxied pages and redirected escaped root-relative requests (including top-level navigation and POSTs) back under the per-miner proxy with HTTP 307 instead of letting them hit the client console API.
+  - Namespaced upstream cookies per miner, forced `Path=/; HttpOnly`, and filtered cookies before forwarding so sessions survive escaped-request recovery without leaking the console session or other miners' cookies. Removed restrictive upstream `no-referrer` policies/meta tags for proxied pages.
+- Fixed inaccurate WhatsMiner power-mode telemetry while the miner is idle/suspended (`internal/miner/driver_whatsminer.go`):
+  - Reads the plaintext `status` command and treats `mineroff`/`btmineroff` or `power_mode` sleep/off as `sleep`, overriding the stale `Power Mode` still reported by `summary`.
+  - Supports Msg-wrapped, top-level and legacy SUMMARY status shapes while retaining summary mode as a fallback for older firmware; updated the client fleet UI to show `-` rather than assuming `正常` when a mode is genuinely unknown.
+- Added regression coverage for WhatsMiner status shapes, stale summary after power-off, LuCI root-path rewriting, namespaced cookie round-trips, escaped-request 307 recovery and custom console base paths (`internal/miner/miner_test.go`, `internal/client/fleet_webproxy_test.go`).
+
 ## v1.1.1
 
 - Highlighted the core 2-in-1 product positioning (**"Encrypted Tunnel + Multi-Brand LAN Miner Fleet in One ~7 MB Zero-Dependency Binary"**) in `README.md`, adding a head-to-head comparison table against fragmented multi-tool setups and a complete Merged Mining (`AuxPoW`) & Dual Mining architecture and configuration guide.

@@ -3,6 +3,7 @@ package client
 import (
 	"bytes"
 	"crypto/tls"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -21,9 +22,10 @@ import (
 var webProxyUpstreamHook func(ip string) string
 
 var (
-	reRootAttr = regexp.MustCompile(`(?i)\b(href|src|action)=(["'])/([^/"'])`)
-	reHeadOpen = regexp.MustCompile(`(?i)<head\b[^>]*>`)
-	reBodyEnd  = regexp.MustCompile(`(?i)</body>`)
+	reRootAttr     = regexp.MustCompile(`(?i)\b(href|src|action)\s*=\s*(["'])(/[^"']*)`)
+	reHeadOpen     = regexp.MustCompile(`(?i)<head\b[^>]*>`)
+	reBodyEnd      = regexp.MustCompile(`(?i)</body>`)
+	reMetaReferrer = regexp.MustCompile(`(?is)<meta\b[^>]*\bname\s*=\s*["']?referrer\b[^>]*>`)
 )
 
 func (wc *WebConsole) handleFleetWebProxy(w http.ResponseWriter, r *http.Request, relPath string) {
@@ -109,7 +111,7 @@ func (wc *WebConsole) handleFleetWebProxy(w http.ResponseWriter, r *http.Request
 			if v := r.Header.Get(h); v != "" {
 				// Do not leak AeroTunnel's own admin session cookie to LAN miners.
 				if h == "Cookie" {
-					v = stripAeroCookies(v)
+					v = proxyUpstreamCookieHeader(v, ipStr)
 					if v == "" {
 						continue
 					}
@@ -179,7 +181,7 @@ func (wc *WebConsole) handleFleetWebProxy(w http.ResponseWriter, r *http.Request
 		lk := strings.ToLower(k)
 		switch lk {
 		case "content-length", "transfer-encoding", "connection", "content-encoding",
-			"content-security-policy", "x-frame-options", "strict-transport-security":
+			"content-security-policy", "x-frame-options", "strict-transport-security", "referrer-policy":
 			continue
 		case "location":
 			for _, v := range vals {
@@ -187,7 +189,7 @@ func (wc *WebConsole) handleFleetWebProxy(w http.ResponseWriter, r *http.Request
 			}
 		case "set-cookie":
 			for _, v := range vals {
-				w.Header().Add("Set-Cookie", rewriteProxyCookie(v, proxyBase))
+				w.Header().Add("Set-Cookie", rewriteProxyCookieForMiner(v, ipStr))
 			}
 		default:
 			for _, v := range vals {
@@ -195,6 +197,10 @@ func (wc *WebConsole) handleFleetWebProxy(w http.ResponseWriter, r *http.Request
 			}
 		}
 	}
+	// The proxied miner is an SPA/LuCI page whose root-relative requests may escape
+	// the proxy prefix. Keep same-origin Referer on those requests so route() can
+	// send them back through this miner's proxy instead of hitting the client API.
+	w.Header().Set("Referrer-Policy", "same-origin")
 
 	// Allow embedded page scripts and rewrite root-relative paths + inject one-shot form autofill.
 	ct := strings.ToLower(resp.Header.Get("Content-Type"))
@@ -222,6 +228,135 @@ func stripAeroCookies(cookieHeader string) string {
 		kept = append(kept, t)
 	}
 	return strings.Join(kept, "; ")
+}
+
+// webProxyCookiePrefix namespaces upstream cookies per miner. All proxied miner
+// cookies must use Path=/ so they also travel with root-relative requests that
+// temporarily escape the proxy prefix.
+func webProxyCookiePrefix(ipStr string) string {
+	ip := net.ParseIP(ipStr).To4()
+	if ip == nil {
+		return "aero_wp_unknown_"
+	}
+	return "aero_wp_" + hex.EncodeToString(ip) + "_"
+}
+
+func rewriteProxyCookieForMiner(raw, ipStr string) string {
+	parts := strings.Split(raw, ";")
+	if len(parts) == 0 {
+		return raw
+	}
+	first := strings.TrimSpace(parts[0])
+	eq := strings.IndexByte(first, '=')
+	if eq <= 0 {
+		return raw
+	}
+	out := make([]string, 0, len(parts)+2)
+	out = append(out, webProxyCookiePrefix(ipStr)+first)
+	for _, p := range parts[1:] {
+		t := strings.TrimSpace(p)
+		lt := strings.ToLower(t)
+		if lt == "" || lt == "secure" || lt == "httponly" || strings.HasPrefix(lt, "domain=") ||
+			strings.HasPrefix(lt, "path=") || strings.HasPrefix(lt, "samesite=") {
+			continue
+		}
+		out = append(out, t)
+	}
+	out = append(out, "Path=/", "HttpOnly")
+	return strings.Join(out, "; ")
+}
+
+// proxyUpstreamCookieHeader restores only the target miner's namespaced cookies
+// and never forwards the AeroTunnel console session or another miner's cookies.
+func proxyUpstreamCookieHeader(cookieHeader, ipStr string) string {
+	prefix := webProxyCookiePrefix(ipStr)
+	parts := strings.Split(cookieHeader, ";")
+	kept := make([]string, 0, len(parts))
+	for _, p := range parts {
+		t := strings.TrimSpace(p)
+		if t == "" {
+			continue
+		}
+		eq := strings.IndexByte(t, '=')
+		if eq <= 0 {
+			continue
+		}
+		name := t[:eq]
+		if strings.HasPrefix(name, prefix) {
+			kept = append(kept, strings.TrimPrefix(name, prefix)+t[eq:])
+		}
+	}
+	return strings.Join(kept, "; ")
+}
+
+// webProxyTargetFromReferer returns the miner IP when the request originates
+// from a page served by the per-miner web proxy under the current client origin.
+func webProxyTargetFromReferer(r *http.Request, basePath string) string {
+	ref := strings.TrimSpace(r.Header.Get("Referer"))
+	if ref == "" {
+		return ""
+	}
+	u, err := url.Parse(ref)
+	if err != nil || u.Host == "" || !strings.EqualFold(u.Host, r.Host) {
+		return ""
+	}
+	p := u.Path
+	if basePath != "/" {
+		if !strings.HasPrefix(p, basePath+"/") {
+			return ""
+		}
+		p = strings.TrimPrefix(p, basePath)
+	}
+	const prefix = "/api/fleet/webproxy/"
+	if !strings.HasPrefix(p, prefix) {
+		return ""
+	}
+	rest := strings.TrimPrefix(p, prefix)
+	if idx := strings.IndexByte(rest, '/'); idx >= 0 {
+		rest = rest[:idx]
+	}
+	ip := net.ParseIP(strings.TrimSpace(rest)).To4()
+	if ip == nil {
+		return ""
+	}
+	return ip.String()
+}
+
+// redirectEscapedWebProxy catches root-relative navigation/resources emitted by
+// miner pages (notably WhatsMiner LuCI) that leave the /api/fleet/webproxy/<ip>/
+// prefix. A temporary redirect puts the browser back under the proxy without
+// changing the method/body, preventing accidental hits on the client console API
+// (which previously answered {"error":"未知接口","ok":false}).
+func (wc *WebConsole) redirectEscapedWebProxy(w http.ResponseWriter, r *http.Request, rawPath, basePath string) bool {
+	if wc.fleet == nil {
+		return false
+	}
+	// Root-relative URLs emitted by a miner page usually bypass a custom console
+	// base path too. Normalize only for the prefix check; the escaped path itself
+	// must be preserved verbatim when re-attaching it to the miner proxy.
+	path := rawPath
+	if basePath != "/" {
+		if path == basePath {
+			path = "/"
+		} else if strings.HasPrefix(path, basePath+"/") {
+			path = strings.TrimPrefix(path, basePath)
+		}
+	}
+	if strings.HasPrefix(path, "/api/fleet/webproxy/") {
+		return false
+	}
+	ip := webProxyTargetFromReferer(r, basePath)
+	if ip == "" {
+		return false
+	}
+	targetPath := "/api/fleet/webproxy/" + ip + path
+	if basePath != "/" {
+		targetPath = basePath + targetPath
+	}
+	target := (&url.URL{Path: targetPath, RawQuery: r.URL.RawQuery}).RequestURI()
+	w.Header().Set("Referrer-Policy", "same-origin")
+	http.Redirect(w, r, target, http.StatusTemporaryRedirect)
+	return true
 }
 
 func rewriteProxyLocation(loc, ipStr, proxyBase string) string {
@@ -262,12 +397,22 @@ func rewriteProxyCookie(raw, proxyBase string) string {
 
 func rewriteMinerHTML(raw []byte, ipStr, proxyBase string, cred *miner.Credential) []byte {
 	html := string(raw)
-	// Rewrite root-relative static links: href="/foo" -> href="<proxyBase>/foo"
-	html = reRootAttr.ReplaceAllString(html, `$1=$2`+proxyBase+`/$3`)
+	// Rewrite root-relative static links, including <base href="/"> so relative
+	// LuCI/SPA URLs resolve inside the per-miner proxy.
+	html = reRootAttr.ReplaceAllStringFunc(html, func(match string) string {
+		m := reRootAttr.FindStringSubmatch(match)
+		if len(m) != 4 || strings.HasPrefix(m[3], "//") || m[3] == proxyBase || strings.HasPrefix(m[3], proxyBase+"/") {
+			return match
+		}
+		return m[1] + "=" + m[2] + proxyBase + m[3]
+	})
+	// Upstream pages must not suppress the same-origin Referer used to recover
+	// escaped root-relative requests.
+	html = reMetaReferrer.ReplaceAllString(html, "")
 
 	// Inject lightweight fetch/XHR root-path rewriter so miner SPA/AJAX (/cgi-bin/...) stays inside proxy.
 	baseJSON, _ := json.Marshal(proxyBase)
-	patchScript := fmt.Sprintf(`<script>(function(){var B=%s;function rw(u){if(typeof u==='string'&&u.charAt(0)==='/'&&u.charAt(1)!=='/'&&u.indexOf(B+'/')!==0)return B+u;return u;}if(window.fetch){var f=window.fetch;window.fetch=function(i,o){if(typeof i==='string')i=rw(i);return f.call(this,i,o);};}if(window.XMLHttpRequest){var xo=XMLHttpRequest.prototype.open;XMLHttpRequest.prototype.open=function(m,u){arguments[1]=rw(u);return xo.apply(this,arguments);};}})();</script>`, string(baseJSON))
+	patchScript := fmt.Sprintf(`<meta name="referrer" content="same-origin"><script>(function(){var B=%s;function rw(u){if(typeof u==='string'&&u.charAt(0)==='/'&&u.charAt(1)!=='/'&&u.indexOf(B+'/')!==0)return B+u;return u;}if(window.fetch){var f=window.fetch;window.fetch=function(i,o){if(typeof i==='string')i=rw(i);return f.call(this,i,o);};}if(window.XMLHttpRequest){var xo=XMLHttpRequest.prototype.open;XMLHttpRequest.prototype.open=function(m,u){arguments[1]=rw(u);return xo.apply(this,arguments);};}})();</script>`, string(baseJSON))
 
 	if loc := reHeadOpen.FindStringIndex(html); loc != nil {
 		html = html[:loc[1]] + patchScript + html[loc[1]:]

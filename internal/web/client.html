@@ -1134,7 +1134,7 @@ document.querySelectorAll('[data-view-set]').forEach(b => b.onclick = () => setC
 window.AeroClient = { api, apiURL, toast, esc, fmtClock, fmtStamp, fmtDur, parseIPv4Num, getToken: () => cliToken, getActiveView: () => activeCliView };
 (function loadFleetModule() {
   const s = document.createElement('script');
-  s.src = apiURL('/assets/client_fleet.js?v=1.1.0-ui4');
+  s.src = apiURL('/assets/client_fleet.js?v=1.1.2');
   s.defer = true;
   s.onload = () => setCliView(activeCliView);
   document.body.appendChild(s);

@@ -395,6 +395,102 @@ func TestWhatsMinerDriver_Mock(t *testing.T) {
 	}
 }
 
+func TestWhatsMinerStatusPowerMode(t *testing.T) {
+	tests := []struct {
+		name      string
+		resp      map[string]any
+		wantMode  string
+		wantKnown bool
+	}{
+		{
+			name: "suspended_overrides_stale_mode",
+			resp: map[string]any{"STATUS": "S", "Msg": map[string]any{
+				"mineroff": "true", "power_mode": "normal",
+			}},
+			wantMode: PowerSleep, wantKnown: true,
+		},
+		{
+			name: "live_low_mode",
+			resp: map[string]any{"STATUS": "S", "Msg": map[string]any{
+				"mineroff": "false", "power_mode": "low",
+			}},
+			wantMode: PowerLow, wantKnown: true,
+		},
+		{
+			name:     "top_level_legacy_shape",
+			resp:     map[string]any{"btmineroff": "false", "power_mode": "Normal"},
+			wantMode: PowerNormal, wantKnown: true,
+		},
+		{
+			name: "legacy_summary_shape_off",
+			resp: map[string]any{"SUMMARY": []any{map[string]any{
+				"btmineroff": "true", "Power Mode": "Normal",
+			}}},
+			wantMode: PowerSleep, wantKnown: true,
+		},
+		{
+			name: "off_reason_maps_to_sleep",
+			resp: map[string]any{"Msg": map[string]any{
+				"mineroff": "false", "power_mode": "power_off",
+			}},
+			wantMode: PowerSleep, wantKnown: true,
+		},
+		{
+			name: "known_mining_without_mode",
+			resp: map[string]any{"Msg": map[string]any{
+				"mineroff": "false",
+			}},
+			wantMode: "", wantKnown: true,
+		},
+		{
+			name:     "unsupported_error_response",
+			resp:     map[string]any{"STATUS": "E", "Code": 14, "Msg": "invalid command"},
+			wantMode: "", wantKnown: false,
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			mode, known := whatsMinerStatusPowerMode(tc.resp)
+			if mode != tc.wantMode || known != tc.wantKnown {
+				t.Fatalf("mode=%q known=%v, want mode=%q known=%v", mode, known, tc.wantMode, tc.wantKnown)
+			}
+		})
+	}
+}
+
+func TestWhatsMinerDriver_SuspendedUsesStatusInsteadOfStaleSummary(t *testing.T) {
+	ip, cgPort, stopCG := startMockTCPServer(t, func(req []byte) []byte {
+		var m map[string]any
+		_ = json.Unmarshal(req, &m)
+		switch jsonStr(m, "cmd", "command") {
+		case "summary":
+			// Real BTMiner keeps reporting the last active mode after power_off.
+			return []byte(`{"SUMMARY":[{"MHS 5s":0,"MHS av":0,"Power":0,"Power Mode":"Normal","Elapsed":3600}]}`)
+		case "status":
+			return []byte(`{"STATUS":"S","Code":131,"Msg":{"mineroff":"true","power_mode":"sleep"}}`)
+		case "edevs":
+			return []byte(`{"DEVS":[{"MHS 5s":0,"MHS av":0},{"MHS 5s":0,"MHS av":0},{"MHS 5s":0,"MHS av":0}]}`)
+		default:
+			return []byte(`{"STATUS":"E","Code":14,"Msg":"unknown"}`)
+		}
+	})
+	defer stopCG()
+
+	drv := NewWhatsMinerDriver(2 * time.Second)
+	drv.cg.Port = cgPort
+	snap, err := drv.fetchWithVersion(context.Background(), ip, nil)
+	if err != nil {
+		t.Fatalf("fetchWithVersion: %v", err)
+	}
+	if snap.PowerMode != PowerSleep {
+		t.Fatalf("PowerMode=%q, want %q (status must override stale summary)", snap.PowerMode, PowerSleep)
+	}
+	EvaluateHealth(snap, 85)
+	if snap.Status != StatusOnline || len(snap.Alerts) != 0 {
+		t.Fatalf("sleeping miner health=%q alerts=%v, want online without zero-hash alert", snap.Status, snap.Alerts)
+	}
+}
+
 func TestAvalonDriver_Mock(t *testing.T) {
 	var mu sync.Mutex
 	var lastAscset []string

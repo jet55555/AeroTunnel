@@ -89,6 +89,9 @@ func (wc *WebConsole) route(w http.ResponseWriter, r *http.Request) {
 	wc.cfg.RUnlock()
 
 	path := r.URL.Path
+	if wc.redirectEscapedWebProxy(w, r, path, basePath) {
+		return
+	}
 	if basePath != "/" {
 		if path == basePath {
 			http.Redirect(w, r, basePath+"/", http.StatusFound)

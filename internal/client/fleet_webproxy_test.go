@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 
 	"aerotunnel/internal/config"
@@ -107,5 +108,152 @@ func TestFleetWebProxy_DigestAutoAuthAndSSRFGuard(t *testing.T) {
 	}
 	if !strings.Contains(body, `href="/api/fleet/webproxy/192.168.8.51/css/app.css"`) {
 		t.Fatalf("expected root-relative href rewritten, got: %s", body)
+	}
+}
+
+func TestFleetWebProxy_WhatsMinerRootPathsCookiesAndEscapedRequests(t *testing.T) {
+	const ipStr = "192.168.8.52"
+	const statusPath = "/cgi-bin/luci/admin/status/overview"
+	const marker = "WhatsMiner LuCI status: mining"
+
+	var mu sync.Mutex
+	lastCookie := ""
+	mockMiner := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/cgi-bin/luci/":
+			http.SetCookie(w, &http.Cookie{Name: "sysauth_http", Value: "wm-session", Path: "/cgi-bin/luci/"})
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			w.Header().Set("Referrer-Policy", "no-referrer")
+			_, _ = w.Write([]byte(`<html><head><base href="/"><meta name="referrer" content="no-referrer"><script src="/luci-static/app.js"></script></head><body><a href="/cgi-bin/luci/admin/status/overview">Status</a></body></html>`))
+		case statusPath:
+			mu.Lock()
+			lastCookie = r.Header.Get("Cookie")
+			mu.Unlock()
+			if r.Header.Get("Cookie") != "sysauth_http=wm-session" {
+				http.Error(w, "missing upstream session", http.StatusUnauthorized)
+				return
+			}
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"ok":true,"marker":"` + marker + `"}`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer mockMiner.Close()
+
+	prevHook := webProxyUpstreamHook
+	webProxyUpstreamHook = func(ip string) string {
+		if ip == ipStr {
+			return mockMiner.URL
+		}
+		return ""
+	}
+	defer func() { webProxyUpstreamHook = prevHook }()
+
+	for _, basePath := range []string{"/", "/console"} {
+		t.Run("base="+basePath, func(t *testing.T) {
+			cfgPath := filepath.Join(t.TempDir(), "client-config.json")
+			cfg, err := config.LoadOrCreateClientConfig(cfgPath)
+			if err != nil {
+				t.Fatalf("LoadOrCreateClientConfig: %v", err)
+			}
+			cfg.WebBasePath = basePath
+			logger := proxy.NewLogBuffer(100)
+			engine := NewEngine(cfg, logger)
+			defer engine.Shutdown()
+			fm := miner.NewManager(filepath.Join(t.TempDir(), "fleet.json"), miner.FleetConfig{Enabled: true}, logger)
+			defer fm.Close()
+			wc := NewWebConsole(cfg, engine, logger, "1.1.2")
+			wc.SetFleetManager(fm)
+
+			proxyRoot := "/api/fleet/webproxy/" + ipStr
+			if basePath != "/" {
+				proxyRoot = basePath + proxyRoot
+			}
+			pagePath := proxyRoot + "/cgi-bin/luci/"
+
+			// 1. The LuCI entry page must keep all root/base URLs inside this miner's proxy.
+			recPage := httptest.NewRecorder()
+			reqPage := httptest.NewRequest(http.MethodGet, pagePath, nil)
+			wc.route(recPage, reqPage)
+			if recPage.Code != http.StatusOK {
+				t.Fatalf("proxy page status=%d body=%s", recPage.Code, recPage.Body.String())
+			}
+			page := recPage.Body.String()
+			for _, want := range []string{
+				`<base href="` + proxyRoot + `/">`,
+				`<script src="` + proxyRoot + `/luci-static/app.js">`,
+				`<a href="` + proxyRoot + `/cgi-bin/luci/admin/status/overview">`,
+			} {
+				if !strings.Contains(page, want) {
+					t.Fatalf("rewritten LuCI page missing %q: %s", want, page)
+				}
+			}
+			if strings.Contains(page, "no-referrer") {
+				t.Fatalf("upstream no-referrer policy must be removed: %s", page)
+			}
+			if got := recPage.Header().Get("Referrer-Policy"); got != "same-origin" {
+				t.Fatalf("Referrer-Policy=%q, want same-origin", got)
+			}
+
+			// 2. Upstream session cookies are namespaced and scoped to the console origin
+			// so escaped root requests can carry them without cross-miner collisions.
+			cookieName := webProxyCookiePrefix(ipStr) + "sysauth_http"
+			var gotCookie *http.Cookie
+			for _, c := range recPage.Result().Cookies() {
+				if c.Name == cookieName {
+					gotCookie = c
+					break
+				}
+			}
+			if gotCookie == nil || gotCookie.Value != "wm-session" || gotCookie.Path != "/" || !gotCookie.HttpOnly {
+				t.Fatalf("namespaced Set-Cookie missing/malformed: %v (headers=%v)", gotCookie, recPage.Header().Values("Set-Cookie"))
+			}
+
+			// 3. A root-relative LuCI request escaping the proxy prefix must be sent
+			// back under the proxy (not answered by the client API as 未知接口).
+			escapedReq := httptest.NewRequest(http.MethodGet, statusPath+"?tab=1", nil)
+			escapedReq.Header.Set("Referer", "http://example.com"+pagePath)
+			escapedReq.Header.Set("Cookie", cookieName+"=wm-session; aero_cli_session=console-secret; aero_wp_other=other-secret; legacy_session=old")
+			recEscape := httptest.NewRecorder()
+			wc.route(recEscape, escapedReq)
+			if recEscape.Code != http.StatusTemporaryRedirect {
+				t.Fatalf("escaped request status=%d body=%s, want 307", recEscape.Code, recEscape.Body.String())
+			}
+			wantLocation := proxyRoot + statusPath + "?tab=1"
+			if got := recEscape.Header().Get("Location"); got != wantLocation {
+				t.Fatalf("escaped redirect Location=%q, want %q", got, wantLocation)
+			}
+			if strings.Contains(recEscape.Body.String(), "未知接口") {
+				t.Fatalf("escaped request incorrectly hit client API: %s", recEscape.Body.String())
+			}
+
+			// 4. Following the redirect must reach the miner with only its restored
+			// session cookie; console/other-miner cookies must never leak upstream.
+			followReq := httptest.NewRequest(http.MethodGet, wantLocation, nil)
+			followReq.Header.Set("Cookie", escapedReq.Header.Get("Cookie"))
+			recFollow := httptest.NewRecorder()
+			wc.route(recFollow, followReq)
+			if recFollow.Code != http.StatusOK || !strings.Contains(recFollow.Body.String(), marker) {
+				t.Fatalf("follow-up status=%d cookie=%q body=%s", recFollow.Code, lastCookie, recFollow.Body.String())
+			}
+			mu.Lock()
+			gotUpstreamCookie := lastCookie
+			mu.Unlock()
+			if gotUpstreamCookie != "sysauth_http=wm-session" {
+				t.Fatalf("upstream Cookie=%q, want only restored miner session", gotUpstreamCookie)
+			}
+
+			// 5. Requests with no proxied-page context keep the console's normal 404.
+			unknownPath := "/api/unknown-interface"
+			if basePath != "/" {
+				unknownPath = basePath + unknownPath
+			}
+			recPlain := httptest.NewRecorder()
+			wc.route(recPlain, httptest.NewRequest(http.MethodGet, unknownPath, nil))
+			if recPlain.Code != http.StatusNotFound || !strings.Contains(recPlain.Body.String(), "未知接口") {
+				t.Fatalf("non-proxy request changed behavior: status=%d body=%s", recPlain.Code, recPlain.Body.String())
+			}
+		})
 	}
 }
