@@ -1,4 +1,4 @@
-﻿param(
+param(
     [string]$Version = "",
     [string]$Repo = "https://github.com/jet55555/AeroTunnel",
     [string]$GoBin = "",
@@ -96,7 +96,7 @@ pause
 Write-TextNoBom (Join-Path $WinCliStage "更新客户端.bat") @"
 @echo off
 chcp 65001 >nul
-powershell -ExecutionPolicy Bypass -File "%~dp0update-client.ps1" -InstallDir "%~dp0."
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0update-client.ps1" -InstallDir "%~dp0." %*
 pause
 "@
 
@@ -114,10 +114,9 @@ AeroTunnel 本地加密客户端（Windows 商用绿色版）
 2. 客户端采用原生无黑框运行并驻留任务栏右下角系统托盘：单击托盘图标可打开控制台 http://127.0.0.1:43000/ ，右键托盘图标可打开控制台、查看运行日志、打开数据目录或优雅退出。
 3. 在首页顶部【快速导入服务端接入码】粘贴服务端复制的 AT1.xxx 接入码，点击【一键导入并测速】。
 4. 矿机 / HiveOS 飞行表矿池地址填写：本机局域网IP:映射端口（无需在矿机开启 SSL）。
-5. 升级客户端：先阅读《升级说明.txt》。把新版本 aerotunnel-client.exe 复制到旧客户端目录并改名为
-   aerotunnel-client-windows-amd64.exe，双击【更新客户端.bat】；脚本会自动停止、备份旧版本、替换并重启，
-   最后显示新版本号。data 目录不会被改动。重启会短暂断开矿机，通常几秒内自动重连；
-   如需回滚执行 update-client.ps1 -Rollback。
+5. 升级客户端：双击【更新客户端.bat】即可自动检查 GitHub 最新 Release、下载并校验 SHA-256、备份旧版本、替换并重启，最后显示新版本号；
+   data 目录不会被改动，重启会短暂断开矿机，通常几秒内自动重连。离线环境可把新 exe 改名为 aerotunnel-client-windows-amd64.exe 后执行
+   update-client.bat -NewExe .\aerotunnel-client-windows-amd64.exe；如需回滚执行 update-client.ps1 -Rollback。详情见《升级说明.txt》。
 6. 反馈问题：请附上【版本信息.txt】与 data\client.log（仅运行日志，不含密钥）。
 7. 技术支持与商用授权：联系 QQ 3440413。
 "@ | Set-Content -Path (Join-Path $WinCliStage "使用说明.txt") -Encoding UTF8

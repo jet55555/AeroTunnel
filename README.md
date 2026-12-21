@@ -197,10 +197,13 @@ AeroTunnel 针对**合并挖矿（单连接一机多收）**与**双挖（单机
 ### 4. Windows 客户端升级（配置不动，矿机自动重连）
 新版包文件名带版本号，例如 `AeroTunnel-Client-Windows-x64-v1.6.0.zip`，包内附 **《升级说明.txt》**。
 
-1. 把新版 `aerotunnel-client.exe` 复制到旧客户端目录，并改名为 `aerotunnel-client-windows-amd64.exe`（不要直接覆盖正在运行的 exe）。
-2. 把包内 `update-client.ps1`、`update-client.bat`、`stop-client.ps1`、`stop-client.bat` 复制到旧目录（旧目录已有可跳过）。
-3. 双击 **`更新客户端.bat`**（或 `update-client.bat`）：自动停止计划任务/进程 → 备份旧文件为 `aerotunnel-client.exe.bak-<时间戳>` → 替换 → 重启 → 打印**新版本号**、`client.log` 末尾和到隧道服务器的连接数。
+**推荐一键自动升级**：
+1. 直接双击客户端目录的 **`更新客户端.bat`**（或 `update-client.bat`），无需先手动下载新版。
+2. 脚本调用客户端内置更新引擎：读取 GitHub 最新 Release 的 `latest.json` → 自动下载 Windows 客户端包 → SHA-256 校验 → 停止计划任务/进程 → 备份旧 exe 为 `aerotunnel-client.exe.bak-<时间戳>` → 替换 → 自动重启并打印新版本号。
+3. `data/` 目录不会改动；矿机连接会短暂断开几秒后自动重连。
 
+- **离线升级**：解压新版 zip，把 `aerotunnel-client.exe` 复制到旧目录并改名为 `aerotunnel-client-windows-amd64.exe`，然后执行 `update-client.bat -NewExe .\aerotunnel-client-windows-amd64.exe`（旧版批处理可执行 `powershell -ExecutionPolicy Bypass -File .\update-client.ps1 -InstallDir . -NewExe .\aerotunnel-client-windows-amd64.exe`）。
+- **旧版目录自动升级**：若旧目录的 `update-client.ps1` 还是旧版，可先执行 `irm https://github.com/jet55555/AeroTunnel/releases/latest/download/update.ps1 | iex` 或手动更新脚本；新包已内置自动下载逻辑。
 - **连接影响**：客户端是单进程 TCP 转发，替换 exe 必须重启，现有矿机 TCP 连接会短暂断开（通常几秒），矿机会自动重连；请安排在低峰时段，无法做到真正 0 断线。
 - **配置保留**：`data/` 目录（`client-config.json`、PSK、日志、`node-token.txt`）全程不改动，不需要重新导入接入码。
 - 只想先停客户端（手动替换 exe）：双击 **`stop-client.bat`**，或执行 `stop-client.ps1`；它只停止计划任务与进程，**不删除**计划任务。

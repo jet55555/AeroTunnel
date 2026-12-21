@@ -9,24 +9,26 @@ AeroTunnel Windows 客户端升级说明
    请尽量安排在低峰时段操作。当前客户端是单进程转发，无法做到真正 0 断线。
 4. 升级只替换程序文件，不修改 data\，不需要重新导入接入码，也不需要改矿机指向。
 
-二、推荐升级方式（自动备份、自动重启）
-1. 解压新版客户端 zip 到临时目录。
-2. 把新版 aerotunnel-client.exe 复制到旧客户端目录，并改名为：
-   aerotunnel-client-windows-amd64.exe
-   注意：不要直接覆盖正在运行的 aerotunnel-client.exe，否则会提示文件被占用。
-3. 如果旧客户端目录没有新版 update-client.ps1 / update-client.bat，请一并复制过去；
-   包内的【更新客户端.bat】也可以直接使用。
-4. 双击【更新客户端.bat】（或 update-client.bat）。
-   脚本会自动执行：停止计划任务/进程 -> 备份旧 exe 为 aerotunnel-client.exe.bak-<时间戳>
-   -> 替换 exe -> 重启客户端 -> 显示版本号、client.log 末尾和隧道连接数。
-5. 看到 AeroTunnel Client v__VERSION__ 即表示升级成功。
+二、推荐升级方式（点击批处理，自动下载 GitHub 最新版）
+1. 直接双击客户端目录中的【更新客户端.bat】（或 update-client.bat），无需先手动下载新版。
+2. 脚本会调用客户端内置更新引擎：读取 GitHub 最新 Release 的 latest.json -> 下载 Windows 客户端包
+   -> SHA-256 校验 -> 停止计划任务/进程 -> 备份旧 exe 为 aerotunnel-client.exe.bak-<时间戳>
+   -> 替换 exe -> 自动重启客户端 -> 显示版本号。
+3. 升级过程中 data\ 配置、PSK、接入码、日志均不会被修改，也不需要重新导入接入码。
+4. 看到 AeroTunnel Client v__VERSION__ 即表示升级成功。
+5. 如 GitHub 访问较慢，可先设置镜像代理再双击批处理：在命令提示符执行
+   set AEROTUNNEL_PROXY=https://ghfast.top/
+   然后在同一窗口执行【更新客户端.bat】即可。
+6. 旧版包里的 update-client.ps1 需要先更新到包含自动更新逻辑的版本；新包已内置。
 
-三、手动升级方式（脚本不可用时）
-1. 双击【停止客户端.bat】，只停止计划任务和进程，不卸载、不删除 data\。
-2. 备份旧 aerotunnel-client.exe（建议改名为 aerotunnel-client.exe.bak-<时间戳>）。
-3. 用新版 exe 覆盖 aerotunnel-client.exe。
-4. 重新双击【双击启动客户端.bat】，或重新运行【安装开机无黑框后台自启.bat】。
-5. 打开 http://127.0.0.1:43000/ 确认客户端在线；矿机会自动重连。
+三、离线升级方式（无法访问 GitHub 时）
+1. 下载新版 zip 并解压，把新版 aerotunnel-client.exe 复制到旧客户端目录，改名为：
+   aerotunnel-client-windows-amd64.exe（不要直接覆盖运行中的 aerotunnel-client.exe）。
+2. 在旧目录执行：
+   powershell -ExecutionPolicy Bypass -File .\update-client.ps1 -InstallDir . -NewExe .\aerotunnel-client-windows-amd64.exe
+   或在批处理参数中传入 -NewExe：update-client.bat -NewExe .\aerotunnel-client-windows-amd64.exe
+3. 脚本会自动停止计划任务/进程、备份旧 exe、替换并重启；data\ 目录不会被改动。
+4. 打开 http://127.0.0.1:43000/ 确认客户端在线；矿机会自动重连。
 
 四、回滚
 在旧客户端目录执行：

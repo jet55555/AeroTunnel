@@ -1,7 +1,9 @@
 ﻿param(
     [string]$InstallDir = $PSScriptRoot,
     [string]$NewExe = "",
-    [switch]$Rollback
+    [switch]$Rollback,
+    [string]$UpdateUrl = "",
+    [switch]$NoRestart
 )
 
 $ErrorActionPreference = "Stop"
@@ -19,6 +21,34 @@ $Log = Join-Path $DataDir "client.log"
 
 if (-not (Test-Path $InstallDir)) { throw "安装目录不存在: $InstallDir" }
 if (-not (Test-Path $Config)) { throw "找不到客户端配置: $Config（请把本脚本放到客户端 exe 所在目录运行）" }
+
+if (-not $Rollback -and [string]::IsNullOrWhiteSpace($NewExe)) {
+    $helpText = ""
+    $prevEap = $ErrorActionPreference
+    try {
+        $ErrorActionPreference = "Continue"
+        $helpText = (& $Exe -h 2>&1 | Out-String)
+    } catch {} finally {
+        $ErrorActionPreference = $prevEap
+    }
+    if ($helpText -match "-update") {
+        $cliArgs = @("-update")
+        $manifest = if (-not [string]::IsNullOrWhiteSpace($UpdateUrl)) { $UpdateUrl.Trim() } else { $env:AEROTUNNEL_MANIFEST }
+        if (-not [string]::IsNullOrWhiteSpace($manifest)) { $cliArgs += @("-update-url", $manifest.Trim()) }
+        if (-not [string]::IsNullOrWhiteSpace($env:AEROTUNNEL_PROXY)) { $cliArgs += @("-update-proxy", $env:AEROTUNNEL_PROXY.Trim()) }
+        if ($env:AEROTUNNEL_FORCE -eq "1" -or $env:AEROTUNNEL_FORCE -eq "true") { $cliArgs += "-update-force" }
+        if ($NoRestart) { $cliArgs += "-update-no-restart" }
+        Write-Host "[提示] 自动升级会短暂断开当前矿机连接（通常几秒，矿机会自动重连）；data\ 配置不会被修改。" -ForegroundColor Yellow
+        Write-Step "自动检查 GitHub 最新版本并升级"
+        $proc = Start-Process -FilePath $Exe -ArgumentList $cliArgs -Wait -PassThru -NoNewWindow
+        $code = $proc.ExitCode
+        if ($code -ne 0) { throw "自动更新失败（退出码 $code）。请检查网络后重试；离线环境可使用 -NewExe 指定本地新版 exe。" }
+        $verNow = (& $Exe -version 2>&1 | Out-String).Trim()
+        if (-not [string]::IsNullOrWhiteSpace($verNow)) { Write-Ok "自动更新流程完成，当前文件版本: $verNow" }
+        exit 0
+    }
+    Write-Warn "当前客户端不支持内置自动更新（低于 v1.0.13）；将尝试本地离线升级。"
+}
 
 if (-not $Rollback) {
     if ([string]::IsNullOrWhiteSpace($NewExe)) {

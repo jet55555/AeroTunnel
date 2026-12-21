@@ -50,13 +50,23 @@
 
 ## Windows
 
+**一键自动升级（推荐）**：
+1. 直接双击旧客户端目录的 **`更新客户端.bat`**（或执行 `update-client.bat`）。
+2. 脚本调用客户端内置更新引擎：读取 GitHub 最新 Release 的 `latest.json`，自动下载 Windows 客户端包、校验 SHA-256、停止计划任务/进程、备份旧 exe、替换并重启。
+3. 最后会显示新版本号；也可执行 `aerotunnel-client.exe -version` 确认版本。
+4. `data/` 不会被修改，矿机通常几秒内自动重连。
+
+> 旧版目录的 `update-client.ps1` 若尚未包含自动更新逻辑，可先执行
+> `irm https://github.com/jet55555/AeroTunnel/releases/latest/download/update.ps1 | iex`，
+> 或使用新包内的 `update-client.ps1` / `update-client.bat` 覆盖旧脚本后再双击。
+> 网络无法直连 GitHub 时，可在同一命令行先设 `set AEROTUNNEL_PROXY=https://ghfast.top/` 再双击批处理。
+
+**离线升级**：
 1. 下载新版 `AeroTunnel-Client-Windows-x64-v<版本>.zip` 并解压。
-2. 将包内 `aerotunnel-client.exe` 复制到旧客户端目录，改名为
-   `aerotunnel-client-windows-amd64.exe`（不要直接覆盖运行中的 exe）。
-3. 双击旧目录的 **`更新客户端.bat`**。
-4. 脚本会自动停止计划任务/进程、备份旧 exe、替换并重启，最后显示版本号和
-   `client.log` 末尾。
-5. 执行 `aerotunnel-client.exe -version` 确认版本。
+2. 将包内 `aerotunnel-client.exe` 复制到旧客户端目录，改名为 `aerotunnel-client-windows-amd64.exe`。
+3. 执行 `update-client.bat -NewExe .\aerotunnel-client-windows-amd64.exe`；旧批处理可直接执行
+   `powershell -ExecutionPolicy Bypass -File .\update-client.ps1 -InstallDir . -NewExe .\aerotunnel-client-windows-amd64.exe`。
+4. 脚本会自动停止计划任务/进程、备份旧 exe、替换并重启，最后显示版本号。
 
 回滚：
 
@@ -103,5 +113,6 @@ systemctl start aerotunnel
 
 - 技术支持与商用授权联系 QQ：**3440413**
 
-升级仍需手动下载对应平台的新包并按上文步骤操作。发布页同时提供
-`latest.json` 和 `SHA256SUMS`，下载后建议先校验 SHA-256，不要运行来源不明的更新包。
+Windows 客户端可直接双击 `更新客户端.bat` 自动从 GitHub 最新 Release 下载并校验升级；
+Linux / OpenWrt 仍按下文步骤下载对应新包或执行 `-update`。发布页同时提供
+`latest.json` 和 `SHA256SUMS`；如手动下载，建议先校验 SHA-256，不要运行来源不明的更新包。
