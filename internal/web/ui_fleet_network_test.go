@@ -13,6 +13,7 @@ func TestFleetBatchNetworkAndNonLiveHistoryContract(t *testing.T) {
 		`id="flBatchNetRows"`,
 		`id="flDoBatchNetBtn"`,
 		`id="flBatchNetMode"`,
+		`/?aero_proxy=1`,
 		`function openBatchNetworkModal`,
 		`function syncBatchNetworkFields`,
 		`function submitBatchNetwork`,

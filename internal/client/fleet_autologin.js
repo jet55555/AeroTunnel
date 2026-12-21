@@ -172,8 +172,11 @@
   // is shared with this classic script; wait for it instead of guessing by
   // timing. Its own checkLogin rejects empty passwords with alert(), so skip
   // empty candidates for this hash-challenge form.
-  function avalonHashAuthState() {
-    if (!document.getElementById || !document.getElementById('passwd')) return 'none';
+  function avalonHashAuthState(pw) {
+    var marker = document.getElementById ? document.getElementById('passwd') : null;
+    // Legacy Avalon index.html uses id="passwd" on the visible password input.
+    // Only a separate hidden #passwd plus top-level globalAuth marks K230 hash login.
+    if (!marker || marker === pw || String(marker.type || '').toLowerCase() !== 'hidden') return 'none';
     try {
       if (typeof globalAuth === 'undefined') return 'wait';
       return globalAuth ? 'ready' : 'wait';
@@ -191,7 +194,7 @@
     }
     var pw = findPassword();
     if (!pw || now < nextTryAt) return;
-    var authState = avalonHashAuthState();
+    var authState = avalonHashAuthState(pw);
     if (authState === 'wait') return;
     if (authState === 'ready') {
       var before = index;

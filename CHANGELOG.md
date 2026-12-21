@@ -3,6 +3,12 @@
 All notable changes to AeroTunnel are documented here.
 The project uses a unified product version for server and client releases.
 
+## v1.6.6
+
+- **阿瓦隆旧版登录页兼容**：v1.6.5 用 `document.getElementById('passwd')` 判断 K230 哈希挑战页，但旧版 `index.html` 把可见密码输入框本身命名为 `id="passwd"`，会被误判为“等待 globalAuth”而永不提交。现仅当存在**独立的隐藏 `#passwd` 标记**时才按哈希挑战页等待；旧版页面仍走通用自动填充并提交，不再卡住。
+- **免密代理禁止缓存**：所有矿机 Web 代理响应强制 `Cache-Control: no-store`（不沿用上游缓存头），且群控的代理链接带一次性版本查询参数，防止 Edge/Chrome 在客户端升级后继续使用旧注入脚本；直连矿机地址的链接保持不变，仍不自动注入凭据。
+- **回归**：自动登录 Fake DOM 场景增至 7 个（新增旧版可见 `#passwd` 页面），并断言代理登录页返回 `Cache-Control: no-store`。
+
 ## v1.6.5
 
 - **阿瓦隆 K230 真实固件免密登录修复**：只读分析公开官方 15xHY/A1566HA 固件（`2025111202_773bb92`）发现，登录页载入 1 秒后才由 `get_auth.cgi` 注入 `globalAuth` 挑战，登录提交值为 `globalAuth + sha256(password).hex[:24]`，且 `checkLogin()` 明确拒绝空密码。自动填充脚本现等待该挑战就绪后再填写并点击，并在此哈希登录页跳过空密码候选，不再提前提交错误哈希或触发空密码 alert。另为代理页面注入 `document.cookie` 按矿机前缀命名空间（Path 限定到该矿机代理路径），使登录页脚本设置的 `auth` Cookie 经代理还原后送达矿机，同时不与其他矿机/控制台 Cookie 混用。

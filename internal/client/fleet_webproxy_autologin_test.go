@@ -140,6 +140,9 @@ func TestFleetWebProxy_AvalonMockLoginPageInjection(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("proxy status=%d body=%s", rec.Code, rec.Body.String())
 	}
+	if got := rec.Header().Get("Cache-Control"); got != "no-store" {
+		t.Fatalf("proxied login page Cache-Control=%q, want no-store", got)
+	}
 	body := rec.Body.String()
 	if err := validateInjectedAutoLoginConfig(body, ipStr, []string{"root:root", "root:"}); err != nil {
 		t.Fatal(err)

@@ -200,7 +200,7 @@ func (wc *WebConsole) handleFleetWebProxy(w http.ResponseWriter, r *http.Request
 		lk := strings.ToLower(k)
 		switch lk {
 		case "content-length", "transfer-encoding", "connection", "content-encoding",
-			"content-security-policy", "x-frame-options", "strict-transport-security", "referrer-policy":
+			"content-security-policy", "x-frame-options", "strict-transport-security", "referrer-policy", "cache-control":
 			continue
 		case "location":
 			for _, v := range vals {
@@ -220,6 +220,10 @@ func (wc *WebConsole) handleFleetWebProxy(w http.ResponseWriter, r *http.Request
 	// the proxy prefix. Keep same-origin Referer on those requests so route() can
 	// send them back through this miner's proxy instead of hitting the client API.
 	w.Header().Set("Referrer-Policy", "same-origin")
+	// Proxied pages carry an injected auto-login script/auth hooks whose behavior
+	// changes with each client update. Never let Edge/Chrome reuse an older
+	// proxied login page or CGI response from disk cache after an upgrade.
+	w.Header().Set("Cache-Control", "no-store")
 
 	// Allow embedded page scripts and rewrite root-relative paths + inject one-shot form autofill.
 	ct := strings.ToLower(resp.Header.Get("Content-Type"))

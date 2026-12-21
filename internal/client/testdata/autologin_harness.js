@@ -481,6 +481,28 @@ async function testAvalonHashChallengeWaitsAndSkipsEmptyPassword() {
   }
 }
 
+async function testLegacyAvalonPasswordIdIsNotMistakenForHashLogin() {
+  const doc = new FakeDocument();
+  const storage = new FakeStorage();
+  const submissions = [];
+  const ui = addLoginForm(doc, ({ user, pass }) => {
+    submissions.push([user.value, pass.value]);
+    pass.hidden = true;
+  });
+  // Older Avalon index.html uses id="passwd" directly on the visible password
+  // field and has no globalAuth. It must keep the normal fill-and-click path.
+  ui.user.setAttribute('id', 'username');
+  ui.pass.setAttribute('id', 'passwd');
+  const run = boot(doc, storage, config([{ u: 'root', p: 'root' }]));
+  try {
+    await waitFor(() => submissions.length === 1, 'legacy Avalon #passwd login');
+    assert.deepStrictEqual(submissions[0], ['root', 'root']);
+    assert.strictEqual(ui.btn.clickCount, 1);
+  } finally {
+    run.stop();
+  }
+}
+
 (async () => {
   await testEmptyPasswordAndButtonSelection();
   await testDynamicFormPolling();
@@ -488,7 +510,8 @@ async function testAvalonHashChallengeWaitsAndSkipsEmptyPassword() {
   await testAttemptIndexSurvivesReload();
   await testRequestSubmitFallback();
   await testAvalonHashChallengeWaitsAndSkipsEmptyPassword();
-  console.log('autologin harness: 6 scenarios passed');
+  await testLegacyAvalonPasswordIdIsNotMistakenForHashLogin();
+  console.log('autologin harness: 7 scenarios passed');
 })().catch((err) => {
   console.error(err && err.stack ? err.stack : err);
   process.exitCode = 1;

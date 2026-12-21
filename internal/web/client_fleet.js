@@ -1620,7 +1620,8 @@
         <div class="fl-d-kv"><span style="color:var(--fl-muted)">矿工名</span><span class="fl-num" style="word-break:break-all;text-align:right">${C.esc(p.user || '-')}</span></div>
       </div>`).join('') : '<div style="font-size:12px;color:var(--fl-muted)">暂无矿池信息</div>';
 
-    const proxyHref = C.apiURL('/api/fleet/webproxy/' + encodeURIComponent(m.ip) + '/');
+    // Bust any pre-v1.6.6 cached proxied login page; the server also sends no-store now.
+    const proxyHref = C.apiURL('/api/fleet/webproxy/' + encodeURIComponent(m.ip) + '/?aero_proxy=1');
     const directHref = 'http://' + m.ip + '/';
     const pwrValText = m.power_watts > 0 ? ((m.power_estimated ? '~' : '') + m.power_watts + ' W' + (m.power_estimated ? ' (估)' : '')) : '-';
     const net = m.network || {};
@@ -2525,7 +2526,7 @@
         : '';
 
       const useProxy = !fleetConfig || fleetConfig.auto_login_proxy !== false;
-      const webHref = useProxy ? C.apiURL('/api/fleet/webproxy/' + encodeURIComponent(m.ip) + '/') : ('http://' + m.ip + '/');
+      const webHref = useProxy ? C.apiURL('/api/fleet/webproxy/' + encodeURIComponent(m.ip) + '/?aero_proxy=1') : ('http://' + m.ip + '/');
       const webTip = useProxy ? '本机代理免密打开矿机后台（点击行右侧详情可切换原始直连）' : '直连打开矿机原厂后台';
       const pwrHTML = m.power_watts > 0
         ? (m.power_estimated
