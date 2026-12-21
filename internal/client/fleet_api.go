@@ -78,6 +78,8 @@ func (wc *WebConsole) routeFleet(w http.ResponseWriter, r *http.Request, path st
 		wc.handleFleetPreviewPools(w, r)
 	case path == "/api/fleet/batch/pools" && r.Method == http.MethodPost:
 		wc.handleFleetBatchPools(w, r)
+	case path == "/api/fleet/batch/network" && r.Method == http.MethodPost:
+		wc.handleFleetBatchNetwork(w, r)
 	case path == "/api/fleet/batch/action" && r.Method == http.MethodPost:
 		wc.handleFleetBatchAction(w, r)
 	case path == "/api/fleet/miners/network" && r.Method == http.MethodPost:
@@ -360,6 +362,24 @@ func (wc *WebConsole) handleFleetBatchAction(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	job, err := wc.fleet.StartBatchAction(req.IPs, req.Action)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "job": job})
+}
+
+func (wc *WebConsole) handleFleetBatchNetwork(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		IPs     []string            `json:"ips"`
+		Config  miner.NetworkConfig `json:"config"`
+		Targets map[string]string   `json:"targets"`
+	}
+	if err := decodeJSON(r, &req); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "批量网络配置请求格式错误"})
+		return
+	}
+	job, err := wc.fleet.StartBatchNetwork(req.IPs, req.Config, req.Targets)
 	if err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": err.Error()})
 		return

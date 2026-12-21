@@ -514,6 +514,15 @@ func (m *Manager) mergeMinerLocked(snap MinerSnapshot) {
 		if snap.MAC == "" {
 			snap.MAC = prev.MAC
 		}
+		// NetworkApplied is local issuance history, not telemetry: drivers never
+		// report it, so a fresh poll must not erase it. Preserve it only for the
+		// same observed device (brand and, when both are known, MAC), never for a
+		// replacement miner that happened to take over the same IP.
+		sameBrand := snap.Brand == "" || prev.Brand == "" || strings.EqualFold(snap.Brand, prev.Brand)
+		sameMAC := snap.MAC == "" || prev.MAC == "" || strings.EqualFold(snap.MAC, prev.MAC)
+		if sameBrand && sameMAC {
+			snap.NetworkApplied = cloneNetworkApplyRecord(prev.NetworkApplied)
+		}
 	}
 	if snap.FirstSeenTs == 0 {
 		snap.FirstSeenTs = snap.UpdatedAtTs
@@ -765,6 +774,10 @@ func (m *Manager) setPowerModeFlag(ip string, mode string) {
 }
 
 func (m *Manager) startBatchJob(action, summary string, ips []string, execFn func(ctx context.Context, drv Driver, snap MinerSnapshot, creds []Credential) (string, error)) (*BatchJob, error) {
+	return m.startBatchJobWithLimit(action, summary, ips, 0, 0, execFn)
+}
+
+func (m *Manager) startBatchJobWithLimit(action, summary string, ips []string, workerLimit int, operationTimeout time.Duration, execFn func(ctx context.Context, drv Driver, snap MinerSnapshot, creds []Credential) (string, error)) (*BatchJob, error) {
 	cleanIPs := uniqueTrimmedStrings(ips)
 	if len(cleanIPs) == 0 {
 		return nil, errors.New("请至少选择一台矿机")
@@ -806,6 +819,9 @@ func (m *Manager) startBatchJob(action, summary string, ips []string, execFn fun
 	m.activeJob = job
 	m.jobCancel = cancel
 	concurrency := m.cfg.Concurrency
+	if workerLimit > 0 && workerLimit < concurrency {
+		concurrency = workerLimit
+	}
 	if concurrency > 32 {
 		concurrency = 32 // keep write burst gentler than read scan
 	}
@@ -815,6 +831,12 @@ func (m *Manager) startBatchJob(action, summary string, ips []string, execFn fun
 	timeout := time.Duration(m.cfg.TimeoutMS) * time.Millisecond
 	if timeout < 4*time.Second {
 		timeout = 4 * time.Second
+	}
+	itemTimeout := timeout * 2
+	if operationTimeout > 0 {
+		// Network writes may involve an old-syntax retry plus DNS and reboot;
+		// keep the same 30s per-miner budget as the single-miner endpoint.
+		itemTimeout = operationTimeout
 	}
 	creds := append([]Credential(nil), m.cfg.Credentials...)
 	driverMap := make(map[string]Driver, len(m.driverMap))
@@ -875,7 +897,7 @@ func (m *Manager) startBatchJob(action, summary string, ips []string, execFn fun
 						m.markJobItem(jobID, t.idx, "failed", "未知品牌驱动")
 						continue
 					}
-					opCtx, opCancel := context.WithTimeout(ctx, timeout*2)
+					opCtx, opCancel := context.WithTimeout(ctx, itemTimeout)
 					orderedCreds := MatchCredentialsForMiner(creds, t.snap.Brand, t.snap.Model, t.snap.IP)
 					msg, err := execFn(opCtx, drv, t.snap, orderedCreds)
 					opCancel()

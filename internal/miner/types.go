@@ -84,48 +84,60 @@ type Credential struct {
 	Password string `json:"password"`
 }
 
+// NetworkApplyRecord is the last network configuration this AeroTunnel
+// instance successfully submitted to a miner. It is intentionally kept apart
+// from MinerSnapshot.Network: it is a history record, not a live readback, and
+// must never be presented as the miner's currently active configuration.
+type NetworkApplyRecord struct {
+	Config       NetworkConfig `json:"config"`
+	AppliedAtTs  int64         `json:"applied_at_ts"`
+	Source       string        `json:"source,omitempty"`        // single / batch
+	RebootStatus string        `json:"reboot_status,omitempty"` // requested / automatic / failed / not_required
+}
+
 // MinerSnapshot holds the latest observed state and inventory metadata of one miner.
 type MinerSnapshot struct {
-	IP               string         `json:"ip"`
-	MAC              string         `json:"mac,omitempty"`
-	Brand            string         `json:"brand"`
-	Model            string         `json:"model,omitempty"`
-	Network          *NetworkConfig `json:"network,omitempty"`
-	WorkerSuffix     string         `json:"worker_suffix,omitempty"`
-	WorkerIPMismatch bool           `json:"worker_ip_mismatch,omitempty"`
-	Firmware         string         `json:"firmware,omitempty"`
-	Algorithm        string         `json:"algorithm,omitempty"`
-	HashUnit         string         `json:"hash_unit,omitempty"` // TH/s, GH/s, MH/s
-	HashrateRT       float64        `json:"hashrate_rt"`         // real-time hashrate in HashUnit
-	HashrateAvg      float64        `json:"hashrate_avg"`        // average hashrate in HashUnit
-	HashrateGHS      float64        `json:"hashrate_ghs"`        // normalized GH/s for aggregation
-	HashrateAvgGHS   float64        `json:"hashrate_avg_ghs,omitempty"`
-	RatedHashGHS     float64        `json:"rated_hash_ghs,omitempty"` // factory / nominal GH/s
-	TempChipMax      float64        `json:"temp_chip_max"`
-	TempChipAvg      float64        `json:"temp_chip_avg,omitempty"`
-	TempBoardMax     float64        `json:"temp_board_max"`
-	CoolingType      string         `json:"cooling_type,omitempty"` // hydro / air
-	FanRPMs          []int          `json:"fan_rpms,omitempty"`
-	PowerWatts       int            `json:"power_watts,omitempty"`
-	PowerEstimated   bool           `json:"power_estimated,omitempty"` // true when power is estimated by model efficiency
-	PowerRateJT      float64        `json:"power_rate_jt,omitempty"`   // J/TH efficiency
-	PowerMode        string         `json:"power_mode,omitempty"`      // normal / low / sleep
-	UptimeSec        int64          `json:"uptime_sec,omitempty"`
-	ChainsTotal      int            `json:"chains_total,omitempty"`
-	ChainsAlive      int            `json:"chains_alive,omitempty"`
-	Accepted         int64          `json:"accepted,omitempty"`
-	Rejected         int64          `json:"rejected,omitempty"`
-	RejectRate       float64        `json:"reject_rate,omitempty"`
-	Pools            []PoolEntry    `json:"pools,omitempty"`
-	Status           string         `json:"status"` // online / warn / error / offline
-	Alerts           []string       `json:"alerts,omitempty"`
-	LastError        string         `json:"last_error,omitempty"`
-	Tag              string         `json:"tag,omitempty"` // rack / shelf / owner note
-	BlinkOn          bool           `json:"blink_on,omitempty"`
-	CanWrite         bool           `json:"can_write"`
-	UpdatedAtTs      int64          `json:"updated_at_ts"`
-	FirstSeenTs      int64          `json:"first_seen_ts,omitempty"`
-	ConsecFailures   int            `json:"consec_failures,omitempty"`
+	IP               string              `json:"ip"`
+	MAC              string              `json:"mac,omitempty"`
+	Brand            string              `json:"brand"`
+	Model            string              `json:"model,omitempty"`
+	Network          *NetworkConfig      `json:"network,omitempty"`
+	NetworkApplied   *NetworkApplyRecord `json:"network_applied,omitempty"`
+	WorkerSuffix     string              `json:"worker_suffix,omitempty"`
+	WorkerIPMismatch bool                `json:"worker_ip_mismatch,omitempty"`
+	Firmware         string              `json:"firmware,omitempty"`
+	Algorithm        string              `json:"algorithm,omitempty"`
+	HashUnit         string              `json:"hash_unit,omitempty"` // TH/s, GH/s, MH/s
+	HashrateRT       float64             `json:"hashrate_rt"`         // real-time hashrate in HashUnit
+	HashrateAvg      float64             `json:"hashrate_avg"`        // average hashrate in HashUnit
+	HashrateGHS      float64             `json:"hashrate_ghs"`        // normalized GH/s for aggregation
+	HashrateAvgGHS   float64             `json:"hashrate_avg_ghs,omitempty"`
+	RatedHashGHS     float64             `json:"rated_hash_ghs,omitempty"` // factory / nominal GH/s
+	TempChipMax      float64             `json:"temp_chip_max"`
+	TempChipAvg      float64             `json:"temp_chip_avg,omitempty"`
+	TempBoardMax     float64             `json:"temp_board_max"`
+	CoolingType      string              `json:"cooling_type,omitempty"` // hydro / air
+	FanRPMs          []int               `json:"fan_rpms,omitempty"`
+	PowerWatts       int                 `json:"power_watts,omitempty"`
+	PowerEstimated   bool                `json:"power_estimated,omitempty"` // true when power is estimated by model efficiency
+	PowerRateJT      float64             `json:"power_rate_jt,omitempty"`   // J/TH efficiency
+	PowerMode        string              `json:"power_mode,omitempty"`      // normal / low / sleep
+	UptimeSec        int64               `json:"uptime_sec,omitempty"`
+	ChainsTotal      int                 `json:"chains_total,omitempty"`
+	ChainsAlive      int                 `json:"chains_alive,omitempty"`
+	Accepted         int64               `json:"accepted,omitempty"`
+	Rejected         int64               `json:"rejected,omitempty"`
+	RejectRate       float64             `json:"reject_rate,omitempty"`
+	Pools            []PoolEntry         `json:"pools,omitempty"`
+	Status           string              `json:"status"` // online / warn / error / offline
+	Alerts           []string            `json:"alerts,omitempty"`
+	LastError        string              `json:"last_error,omitempty"`
+	Tag              string              `json:"tag,omitempty"` // rack / shelf / owner note
+	BlinkOn          bool                `json:"blink_on,omitempty"`
+	CanWrite         bool                `json:"can_write"`
+	UpdatedAtTs      int64               `json:"updated_at_ts"`
+	FirstSeenTs      int64               `json:"first_seen_ts,omitempty"`
+	ConsecFailures   int                 `json:"consec_failures,omitempty"`
 }
 
 // FleetConfig controls scanning, polling, alert thresholds and credentials.
@@ -147,6 +159,7 @@ func DefaultCredentials() []Credential {
 		{Brand: BrandAntminer, Username: "root", Password: "root"},
 		{Brand: BrandWhatsMiner, Username: "admin", Password: "admin"},
 		{Brand: BrandAvalon, Username: "root", Password: ""},
+		{Brand: BrandAvalon, Username: "root", Password: "root"},
 		{Brand: BrandAvalon, Username: "admin", Password: "admin"},
 		{Brand: BrandIceRiver, Username: "admin", Password: "12345678"},
 		{Brand: BrandAuradine, Username: "admin", Password: "admin"},
@@ -186,7 +199,7 @@ type BatchJobItem struct {
 // BatchJob tracks an asynchronous bulk operation over selected miners.
 type BatchJob struct {
 	ID          string         `json:"id"`
-	Action      string         `json:"action"` // set_pools / reboot / blink_on / blink_off / power_normal / power_low / power_sleep / refresh
+	Action      string         `json:"action"` // set_pools / set_network / reboot / blink_on / blink_off / power_normal / power_low / power_sleep / refresh
 	Summary     string         `json:"summary"`
 	Running     bool           `json:"running"`
 	Cancelled   bool           `json:"cancelled,omitempty"`

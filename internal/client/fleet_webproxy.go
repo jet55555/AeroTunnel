@@ -3,6 +3,7 @@ package client
 import (
 	"bytes"
 	"crypto/tls"
+	_ "embed"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -27,6 +28,24 @@ var (
 	reBodyEnd      = regexp.MustCompile(`(?i)</body>`)
 	reMetaReferrer = regexp.MustCompile(`(?is)<meta\b[^>]*\bname\s*=\s*["']?referrer\b[^>]*>`)
 )
+
+//go:embed fleet_autologin.js
+var fleetAutoLoginScript string
+
+const fleetAutoLoginConfigMarker = "/*__AERO_AUTOLOGIN_CONFIG__*/null"
+
+type fleetAutoLoginCredential struct {
+	Username string `json:"u"`
+	Password string `json:"p"`
+}
+
+type fleetAutoLoginConfig struct {
+	Key         string                     `json:"key"`
+	Credentials []fleetAutoLoginCredential `json:"creds"`
+	RetryMS     int                        `json:"retry_ms"`
+	MaxWaitMS   int                        `json:"max_wait_ms"`
+	CooldownMS  int                        `json:"cooldown_ms"`
+}
 
 func (wc *WebConsole) handleFleetWebProxy(w http.ResponseWriter, r *http.Request, relPath string) {
 	// relPath starts with "/api/fleet/webproxy/"
@@ -205,12 +224,8 @@ func (wc *WebConsole) handleFleetWebProxy(w http.ResponseWriter, r *http.Request
 	// Allow embedded page scripts and rewrite root-relative paths + inject one-shot form autofill.
 	ct := strings.ToLower(resp.Header.Get("Content-Type"))
 	if strings.Contains(ct, "text/html") && len(body) > 0 {
-		var autoCred *miner.Credential
-		if len(creds) > 0 {
-			c := creds[0]
-			autoCred = &c
-		}
-		body = rewriteMinerHTML(body, ipStr, proxyBase, autoCred)
+		autoCreds := fleetAutoLoginCandidates(snap.Brand, creds)
+		body = rewriteMinerHTML(body, ipStr, proxyBase, autoCreds)
 	}
 
 	w.WriteHeader(resp.StatusCode)
@@ -395,7 +410,43 @@ func rewriteProxyCookie(raw, proxyBase string) string {
 	return strings.Join(out, "; ")
 }
 
-func rewriteMinerHTML(raw []byte, ipStr, proxyBase string, cred *miner.Credential) []byte {
+// fleetAutoLoginCandidates chooses credentials injected into a login page.
+// Normal brands use only the highest-priority matched credential. Avalon's
+// documented root/root and root/empty-password defaults differ across
+// generations, so for an Avalon "root" candidate whose password is either of
+// those two factory defaults we allow the other one as a single fallback.
+// A custom non-default password is never extended into a password guess list.
+func fleetAutoLoginCandidates(brand string, matched []miner.Credential) []miner.Credential {
+	if len(matched) == 0 {
+		return nil
+	}
+	first := matched[0]
+	if !strings.EqualFold(strings.TrimSpace(brand), miner.BrandAvalon) {
+		return []miner.Credential{first}
+	}
+	if strings.TrimSpace(first.Username) != "root" || (first.Password != "" && first.Password != "root") {
+		return []miner.Credential{first}
+	}
+	altPassword := "root"
+	if first.Password == "root" {
+		altPassword = ""
+	}
+	for _, c := range matched[1:] {
+		if strings.TrimSpace(c.Username) == "root" && c.Password == altPassword {
+			alt := first
+			alt.Password = altPassword
+			if first.Password == "" {
+				// Manuals for newer A15/A1566-class firmware document root/root;
+				// keep root/empty as the limited fallback for older firmware.
+				return []miner.Credential{alt, first}
+			}
+			return []miner.Credential{first, alt}
+		}
+	}
+	return []miner.Credential{first}
+}
+
+func rewriteMinerHTML(raw []byte, ipStr, proxyBase string, creds []miner.Credential) []byte {
 	html := string(raw)
 	// Rewrite root-relative static links, including <base href="/"> so relative
 	// LuCI/SPA URLs resolve inside the per-miner proxy.
@@ -420,14 +471,21 @@ func rewriteMinerHTML(raw []byte, ipStr, proxyBase string, cred *miner.Credentia
 		html = patchScript + html
 	}
 
-	// Inject one-shot form autofill helper for form-based miner login pages (WhatsMiner / Avalon).
-	// Runs at most once per tab+IP via sessionStorage to avoid infinite submit loops if password changed.
-	if cred != nil {
-		uJSON, _ := json.Marshal(cred.Username)
-		pJSON, _ := json.Marshal(cred.Password)
-		kJSON, _ := json.Marshal("aero_autologin_" + ipStr)
-		autoScript := fmt.Sprintf(`<script>(function(){var K=%s,U=%s,P=%s;function tryFill(){var pw=document.querySelector('input[type="password"]');if(!pw)return;if(sessionStorage.getItem(K)==='1')return;var form=pw.form||pw.closest('form')||document;var usr=form.querySelector('input[type="text"],input[name*="user" i],input[name*="name" i],input[id*="user" i]');if(usr&&!usr.value){usr.value=U;usr.dispatchEvent(new Event('input',{bubbles:true}));}if(!pw.value){pw.value=P;pw.dispatchEvent(new Event('input',{bubbles:true}));}sessionStorage.setItem(K,'1');var btn=form.querySelector('button[type="submit"],input[type="submit"],button');if(btn&&P!==''){setTimeout(function(){btn.click();},150);}}if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',function(){setTimeout(tryFill,250);});}else{setTimeout(tryFill,250);}})();</script>`,
-			string(kJSON), string(uJSON), string(pJSON))
+	// Inject the finite auto-login helper for form-based miner login pages
+	// (WhatsMiner / Avalon). It waits for dynamic forms and tries at most the
+	// explicitly supplied candidates; per-IP attempt state prevents reload loops.
+	if len(creds) > 0 {
+		autoCfg := fleetAutoLoginConfig{
+			Key:        "aero_autologin_" + ipStr,
+			RetryMS:    3000,
+			MaxWaitMS:  30000,
+			CooldownMS: 300000,
+		}
+		for _, c := range creds {
+			autoCfg.Credentials = append(autoCfg.Credentials, fleetAutoLoginCredential{Username: c.Username, Password: c.Password})
+		}
+		cfgJSON, _ := json.Marshal(autoCfg)
+		autoScript := "<script>" + strings.Replace(fleetAutoLoginScript, fleetAutoLoginConfigMarker, string(cfgJSON), 1) + "</script>"
 		if loc := reBodyEnd.FindStringIndex(html); loc != nil {
 			html = html[:loc[0]] + autoScript + html[loc[0]:]
 		} else {

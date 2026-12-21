@@ -92,6 +92,7 @@
   let mounted = false;
   let pollTimer = null;
   let poolModalTargetIPs = [];
+  let batchNetTargetIPs = [];
   let drawerIP = '';
   let netTargetIP = '';
   let netTargetCaps = null;
@@ -768,8 +769,50 @@
 
   function netModeCellHTML(m) {
     const mode = m.network && m.network.mode;
-    if (!mode) return '<span style="color:var(--fl-muted)">-</span>';
-    return `<span class="fl-tag-pill" style="background:${mode === 'static' ? 'var(--fl-accent-soft)' : 'var(--fl-surface-2)'};color:${mode === 'static' ? 'var(--fl-accent)' : 'var(--fl-text-2)'}">${C.esc(IP_MODE_LABELS[mode] || mode)}</span>`;
+    if (mode) {
+      return `<span class="fl-tag-pill" style="background:${mode === 'static' ? 'var(--fl-accent-soft)' : 'var(--fl-surface-2)'};color:${mode === 'static' ? 'var(--fl-accent)' : 'var(--fl-text-2)'}">${C.esc(IP_MODE_LABELS[mode] || mode)}</span>`;
+    }
+    const savedMode = m.network_applied && m.network_applied.config && m.network_applied.config.mode;
+    if (!savedMode) return '<span style="color:var(--fl-muted)">-</span>';
+    return `<span class="fl-tag-pill" style="background:var(--fl-surface-2);color:var(--fl-muted)" title="未读取到当前分配方式">IP未知</span><span class="fl-tag-pill" style="margin-left:4px;background:var(--fl-surface-2);color:var(--fl-text-2)" title="最近一次本系统下发（非实时回读），不代表当前状态">下发：${C.esc(IP_MODE_LABELS[savedMode] || savedMode)}（非实时）</span>`;
+  }
+
+  function networkAppliedHTML(m, netCaps) {
+    const rec = m.network_applied;
+    const cfg = (rec && rec.config) || {};
+    if (!rec || !cfg.mode) return '';
+    const modeLabel = IP_MODE_LABELS[cfg.mode] || cfg.mode;
+    const dnsText = (Array.isArray(cfg.dns) && cfg.dns.length) ? cfg.dns.join(' / ') : '-';
+    const sourceLabels = { single: '单台设置', batch: '批量任务' };
+    const rebootLabels = {
+      requested: '已请求重启',
+      automatic: '设备自动重启',
+      failed: '重启响应异常',
+      not_required: '无需额外重启'
+    };
+    const source = sourceLabels[rec.source] || rec.source || '-';
+    const reboot = rebootLabels[rec.reboot_status] || rec.reboot_status || '-';
+    const staticRows = cfg.mode === 'static' ? `
+        <div class="fl-d-kv"><span style="color:var(--fl-muted)">下发 IP / 掩码</span><span class="fl-num">${C.esc(cfg.ip || '-')} / ${C.esc(cfg.netmask || '-')}</span></div>
+        <div class="fl-d-kv"><span style="color:var(--fl-muted)">下发网关</span><span class="fl-num">${C.esc(cfg.gateway || '-')}</span></div>` : '';
+    const hostRow = cfg.hostname ? `<div class="fl-d-kv"><span style="color:var(--fl-muted)">下发主机名</span><span class="fl-num">${C.esc(cfg.hostname)}</span></div>` : '';
+    const appliesAt = rec.applied_at_ts ? C.fmtStamp(rec.applied_at_ts) : '-';
+    const note = netCaps.read
+      ? '上方为矿机实时回读；本记录仅表示本系统最近一次成功下发，不替代实时状态。'
+      : '仅表示本系统最近一次成功提交的配置，不代表矿机当前已生效；该品牌不支持可靠回读。';
+    return `
+        <div style="margin-top:9px;padding-top:9px;border-top:1px dashed var(--fl-border-strong)">
+          <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center">
+            <span style="font-size:11.5px;font-weight:650;color:var(--fl-accent)">最近一次本系统下发（非实时回读）</span>
+            <span class="fl-num" style="font-size:10.5px;color:var(--fl-muted)">${C.esc(appliesAt)}</span>
+          </div>
+          <div class="fl-d-kv"><span style="color:var(--fl-muted)">下发内容</span><span style="font-weight:600">${C.esc(modeLabel)}</span></div>
+          ${staticRows}
+          <div class="fl-d-kv"><span style="color:var(--fl-muted)">下发 DNS</span><span class="fl-num" style="word-break:break-all;text-align:right">${C.esc(dnsText)}</span></div>
+          ${hostRow}
+          <div class="fl-d-kv"><span style="color:var(--fl-muted)">来源 / 重启</span><span>${C.esc(source)} · ${C.esc(reboot)}</span></div>
+          <div style="font-size:11px;color:${netCaps.read ? 'var(--fl-muted)' : 'var(--fl-warn)'};line-height:1.5;margin-top:4px">${C.esc(note)}</div>
+        </div>`;
   }
 
   function lastErrorCellHTML(m) {
@@ -978,6 +1021,7 @@
           </span>
           <span class="fl-dock-sep"></span>
           <button type="button" class="fl-btn fl-btn-primary" id="flBatchPoolBtn">⚡ 批量改矿池</button>
+          <button type="button" class="fl-btn" id="flBatchNetBtn">🌐 批量改网络</button>
           <button type="button" class="fl-btn" id="flBatchRefreshBtn">↻ 刷新</button>
           <button type="button" class="fl-btn" id="flBatchBlinkOnBtn">💡 点灯</button>
           <button type="button" class="fl-btn" id="flBatchBlinkOffBtn">熄灯</button>
@@ -1056,7 +1100,7 @@
               <div class="row" style="gap:6px">
                 <span class="fl-brand-pill" style="margin:0;width:62px;text-align:center;color:var(--fl-ba);background:var(--fl-ba-soft)">阿瓦隆</span>
                 <input id="flDefAvUser" class="mono" style="flex:1" placeholder="默认账号 (root)" value="root" />
-                <input id="flDefAvPass" type="password" class="mono" style="flex:1" placeholder="出厂留空或自定义" />
+                <input id="flDefAvPass" type="password" class="mono" style="flex:1" placeholder="留空按出厂默认（root 或空密码）" />
                 <span class="stat-label" style="width:74px;text-align:right">自动填充</span>
               </div>
               <div class="row" style="gap:6px">
@@ -1191,6 +1235,58 @@
           <div class="row" style="justify-content:flex-end">
             <button type="button" id="flCancelNetBtn">取消</button>
             <button type="button" class="btn-primary" id="flSaveNetBtn">确认下发</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- BATCH NETWORK MODAL -->
+      <div id="flBatchNetModal" class="modal-mask hidden">
+        <div class="sheet" style="max-width:760px;max-height:92vh;overflow-y:auto">
+          <div class="card-head">
+            <div class="card-title">批量网络配置（已选 <span id="flBatchNetSelCnt">0</span> 台）</div>
+            <button type="button" class="btn-sm" id="flCloseBatchNetBtn">✕</button>
+          </div>
+          <div id="flBatchNetHint" class="stat-label" style="line-height:1.6;margin-bottom:10px"></div>
+          <div class="field">
+            <label>IP 分配方式（统一）</label>
+            <select id="flBatchNetMode" style="width:100%">
+              <option value="static">静态 IP</option>
+              <option value="dhcp">DHCP 自动获取（由路由器分配）</option>
+            </select>
+          </div>
+          <div id="flBatchNetStaticFields">
+            <div class="row-2">
+              <div class="field"><label>统一子网掩码</label><input id="flBatchNetMask" class="mono" placeholder="255.255.255.0" autocomplete="off" /></div>
+              <div class="field"><label>统一默认网关</label><input id="flBatchNetGateway" class="mono" placeholder="192.168.2.1" autocomplete="off" /></div>
+            </div>
+          </div>
+          <div id="flBatchNetDnsWrap">
+            <div class="row-2">
+              <div class="field"><label>首选 DNS <span id="flBatchNetDnsReq">*</span></label><input id="flBatchNetDNS1" class="mono" placeholder="192.168.2.1" autocomplete="off" /></div>
+              <div class="field" id="flBatchNetDNS2Wrap"><label>备用 DNS（可选）</label><input id="flBatchNetDNS2" class="mono" placeholder="8.8.8.8" autocomplete="off" /></div>
+            </div>
+            <div id="flBatchNetDnsHint" class="stat-label" style="line-height:1.5;margin:-4px 0 8px"></div>
+          </div>
+          <div class="field">
+            <label>逐台目标 IP（静态模式默认保留当前 IP，可逐台修改）</label>
+            <div style="max-height:270px;overflow:auto;border:1px solid var(--fl-border);border-radius:var(--fl-r-btn);background:var(--fl-surface-2)">
+              <table style="width:100%;border-collapse:collapse;font-size:12px">
+                <thead><tr style="color:var(--fl-muted);font-weight:500">
+                  <th style="padding:7px 9px;text-align:left">当前台账 IP</th>
+                  <th style="padding:7px 9px;text-align:left">型号</th>
+                  <th style="padding:7px 9px;text-align:left">目标 IP（静态）</th>
+                  <th style="padding:7px 9px;text-align:left">本次状态</th>
+                </tr></thead>
+                <tbody id="flBatchNetRows"></tbody>
+              </table>
+            </div>
+          </div>
+          <div class="card" style="padding:10px 12px;margin-bottom:14px;background:var(--surface-2)">
+            <div id="flBatchNetWarn" style="font-size:12px;color:var(--fl-warn);line-height:1.6"></div>
+          </div>
+          <div class="row" style="justify-content:flex-end">
+            <button type="button" id="flCancelBatchNetBtn">取消</button>
+            <button type="button" class="btn-primary" id="flDoBatchNetBtn">确认批量下发</button>
           </div>
         </div>
       </div>
@@ -1444,6 +1540,14 @@
     document.getElementById('flSaveNetBtn').onclick = submitNetworkConfig;
     document.getElementById('flNetModal').onclick = e => { if (e.target.id === 'flNetModal') closeNetworkModal(); };
 
+    // Batch network configuration modal
+    document.getElementById('flBatchNetBtn').onclick = () => openBatchNetworkModal(Array.from(selectedIPs));
+    document.getElementById('flBatchNetMode').onchange = syncBatchNetworkFields;
+    document.getElementById('flCloseBatchNetBtn').onclick = closeBatchNetworkModal;
+    document.getElementById('flCancelBatchNetBtn').onclick = closeBatchNetworkModal;
+    document.getElementById('flDoBatchNetBtn').onclick = submitBatchNetwork;
+    document.getElementById('flBatchNetModal').onclick = e => { if (e.target.id === 'flBatchNetModal') closeBatchNetworkModal(); };
+
     // Job card controls
     document.getElementById('flJobToggleDetail').onclick = () => {
       jobDetailOpen = !jobDetailOpen;
@@ -1548,6 +1652,7 @@
         <div class="fl-d-kv"><span style="color:var(--fl-muted)">DNS 服务器</span><span class="fl-num" style="word-break:break-all;text-align:right">${C.esc(netDNS)}</span></div>
         ${(net.hostname || netCaps.hostname) ? `<div class="fl-d-kv"><span style="color:var(--fl-muted)">主机名</span><span class="fl-num">${C.esc(net.hostname || '-')}</span></div>` : ''}
         ${netReadHint ? `<div style="font-size:11px;color:var(--fl-muted);line-height:1.5;margin-top:4px">${C.esc(netReadHint)}</div>` : ''}
+        ${networkAppliedHTML(m, netCaps)}
       </div>`;
 
     document.getElementById('flDrawerBody').innerHTML = `
@@ -1661,7 +1766,10 @@
     if (!(caps.static_ip || caps.dhcp)) return C.toast('该品牌/固件暂不支持下发网络配置', true);
     netTargetIP = ip;
     netTargetCaps = caps;
-    const net = m.network || {};
+    const liveNet = m.network || {};
+    const savedNet = (m.network_applied && m.network_applied.config) || {};
+    const useSaved = !liveNet.mode && !!savedNet.mode;
+    const net = useSaved ? savedNet : liveNet;
     document.getElementById('flNetMiner').textContent = `${m.ip} · ${m.model || BRAND_FULL[m.brand] || m.brand || ''}`;
     const modes = [];
     if (caps.static_ip) modes.push(['static', '静态 IP']);
@@ -1679,10 +1787,11 @@
     let hint = '';
     if (!caps.read) {
       hint = '该品牌固件不提供当前网络参数回读：显示“未知”不代表 DHCP；仍可按实际支持的字段下发配置。';
+      if (useSaved) hint += ' 表单已带入最近一次本系统下发记录（非实时回读），请按现场情况核对后再下发。';
     } else if (!net.mode) {
       hint = '暂未读取到当前网络参数，请手动确认后下发。';
     } else {
-      hint = `已读取当前配置：${net.mode === 'static' ? '静态 IP' : 'DHCP 自动获取'}。`;
+      hint = `${useSaved ? '表单已带入最近一次本系统下发记录（非实时回读）' : '已读取当前配置'}：${net.mode === 'static' ? '静态 IP' : 'DHCP 自动获取'}。`;
     }
     hint += (caps.auto_reboot || caps.reboot_required) ? ' 下发后矿机将重启并短暂断线；如 IP 变化，请重新扫描新网段。' : ' 修改网络可能立即断开当前连接，请确认参数无误。';
     if (!caps.hostname) hint += ' 该品牌不支持设置主机名。';
@@ -1743,6 +1852,212 @@
     } finally {
       btn.disabled = false;
       btn.textContent = oldText;
+    }
+  }
+
+  function batchNetworkSelectedMiners() {
+    const all = (fleetState && fleetState.miners) || [];
+    const byIP = new Map(all.map(m => [m.ip, m]));
+    return batchNetTargetIPs.map(ip => byIP.get(ip)).filter(Boolean);
+  }
+
+  function openBatchNetworkModal(ips) {
+    if (!ips.length) return C.toast('请先勾选至少一台矿机', true);
+    const all = (fleetState && fleetState.miners) || [];
+    const byIP = new Map(all.map(m => [m.ip, m]));
+    const chosen = ips.map(ip => byIP.get(ip)).filter(Boolean);
+    if (!chosen.length) return C.toast('所选矿机已不在台账中，请刷新后重试', true);
+    const capsMap = (fleetState && fleetState.network_capabilities) || {};
+    const supports = (m, mode) => {
+      const c = capsMap[m.brand] || {};
+      return mode === 'static' ? !!c.static_ip : !!c.dhcp;
+    };
+    const anyStatic = chosen.some(m => supports(m, 'static'));
+    const anyDHCP = chosen.some(m => supports(m, 'dhcp'));
+    if (!anyStatic && !anyDHCP) return C.toast('所选矿机均不支持下发网络配置', true);
+
+    batchNetTargetIPs = chosen.map(m => m.ip);
+    document.getElementById('flBatchNetSelCnt').textContent = String(chosen.length);
+    const modeSel = document.getElementById('flBatchNetMode');
+    modeSel.value = anyStatic ? 'static' : 'dhcp';
+
+    // Prefill shared fields from the first live readback (preferred) or from a
+    // clearly-labelled local history record. Target IPs always default to each
+    // miner's current ledger IP and stay individually editable.
+    let seed = chosen.map(m => m.network).find(n => n && n.mode) ||
+      chosen.map(m => m.network_applied && m.network_applied.config).find(c => c && c.mode) || {};
+    document.getElementById('flBatchNetMask').value = seed.netmask || '255.255.255.0';
+    document.getElementById('flBatchNetGateway').value = seed.gateway || '';
+    const dnses = Array.isArray(seed.dns) ? seed.dns : [];
+    document.getElementById('flBatchNetDNS1').value = dnses[0] || '';
+    document.getElementById('flBatchNetDNS2').value = dnses[1] || '';
+
+    document.getElementById('flBatchNetRows').innerHTML = chosen.map(m => {
+      const c = capsMap[m.brand] || {};
+      return `<tr data-batch-net-ip="${C.esc(m.ip)}" data-static="${c.static_ip ? '1' : '0'}" data-dhcp="${c.dhcp ? '1' : '0'}" style="border-top:1px solid var(--fl-border)">
+        <td class="fl-num" style="padding:6px 9px">${C.esc(m.ip)}</td>
+        <td style="padding:6px 9px">${C.esc(m.model || BRAND_FULL[m.brand] || m.brand || '-')}</td>
+        <td style="padding:6px 9px"><input type="text" class="mono fl-batch-net-target" data-ip="${C.esc(m.ip)}" value="${C.esc(m.ip)}" autocomplete="off" style="width:140px" /></td>
+        <td class="fl-batch-net-state" style="padding:6px 9px;color:var(--fl-muted)"></td>
+      </tr>`;
+    }).join('');
+    document.getElementById('flBatchNetModal').classList.remove('hidden');
+    syncBatchNetworkFields();
+  }
+
+  function closeBatchNetworkModal() {
+    const el = document.getElementById('flBatchNetModal');
+    if (el) el.classList.add('hidden');
+    batchNetTargetIPs = [];
+  }
+
+  function syncBatchNetworkFields() {
+    const modeEl = document.getElementById('flBatchNetMode');
+    if (!modeEl) return;
+    const mode = modeEl.value === 'dhcp' ? 'dhcp' : 'static';
+    const isStatic = mode === 'static';
+    const capsMap = (fleetState && fleetState.network_capabilities) || {};
+    const chosen = batchNetworkSelectedMiners();
+    const capsFor = m => capsMap[m.brand] || {};
+    const supports = (m, want) => {
+      const c = capsFor(m);
+      return want === 'static' ? !!c.static_ip : !!c.dhcp;
+    };
+    const eligible = chosen.filter(m => supports(m, mode));
+    const allCanDnsOnDHCP = eligible.length > 0 && eligible.every(m => !!capsFor(m).dns_on_dhcp);
+    const showDNS = isStatic || allCanDnsOnDHCP;
+    const anyDNS2 = eligible.some(m => (capsFor(m).dns_max || 0) >= 2);
+
+    document.getElementById('flBatchNetStaticFields').classList.toggle('hidden', !isStatic);
+    document.getElementById('flBatchNetDnsWrap').classList.toggle('hidden', !showDNS);
+    document.getElementById('flBatchNetDnsReq').style.display = isStatic ? '' : 'none';
+    document.getElementById('flBatchNetDNS2Wrap').classList.toggle('hidden', !showDNS || !anyDNS2);
+
+    const dnsHint = document.getElementById('flBatchNetDnsHint');
+    if (isStatic) {
+      const limited = eligible.filter(m => (capsFor(m).dns_max || 0) < 2).length;
+      dnsHint.textContent = (limited > 0 && anyDNS2)
+        ? '所选品牌 DNS 上限不同：部分品牌最多 1 个 DNS，填写备用 DNS 时这些矿机会逐项报错，不会中断其他矿机。'
+        : '静态模式必须填写首选 DNS；品牌支持时可填写备用 DNS。';
+    } else if (showDNS) {
+      dnsHint.textContent = '所选可下发品牌均支持 DHCP 同时设置 DNS；DNS 可留空。';
+    } else {
+      dnsHint.textContent = '所选可下发品牌并非都支持 DHCP 下设置 DNS，本次不发送 DNS 字段。';
+    }
+
+    document.querySelectorAll('#flBatchNetRows tr[data-batch-net-ip]').forEach(tr => {
+      const m = chosen.find(x => x.ip === tr.dataset.batchNetIp);
+      const ok = !!m && supports(m, mode);
+      const input = tr.querySelector('.fl-batch-net-target');
+      if (input) input.disabled = !isStatic || !ok;
+      tr.style.opacity = ok ? '1' : '.68';
+      const state = tr.querySelector('.fl-batch-net-state');
+      if (!state) return;
+      if (ok) {
+        state.textContent = isStatic ? '将下发静态 IP' : '将切换 DHCP';
+        state.style.color = 'var(--fl-accent)';
+      } else {
+        state.textContent = '不支持此模式，将逐项报错';
+        state.style.color = 'var(--fl-warn)';
+      }
+    });
+
+    const ignored = chosen.length - eligible.length;
+    let hint = `已选 ${chosen.length} 台，可下发 ${eligible.length} 台。任务将按列表顺序串行执行：逐台写入并等待重启结果后再处理下一台。`;
+    if (ignored > 0) hint += ` 另有 ${ignored} 台不支持当前模式，将在任务明细中逐项报错。`;
+    if (!isStatic && eligible.length > 0 && !showDNS) hint += ' 本次不会下发 DNS。';
+    document.getElementById('flBatchNetHint').textContent = hint;
+    document.getElementById('flBatchNetWarn').textContent = isStatic
+      ? '仅对所选矿机生效。静态模式默认保留每台当前 IP，可逐台修改目标 IP；请确认掩码/网关同网段且 DNS 可用。沿用当前 DHCP 地址转静态时，请在路由器 DHCP 池中排除这些地址，避免后续再次分配冲突。下发后矿机将重启/短暂断线，错误配置可能导致失联，改 IP 后需重新扫描新网段。'
+      : '仅对所选矿机生效。切换 DHCP 后矿机将重启并从路由器重新获取地址，原静态地址可能失效；请在路由器确认地址后重新扫描网段。';
+    document.getElementById('flDoBatchNetBtn').disabled = eligible.length === 0;
+  }
+
+  async function submitBatchNetwork() {
+    const chosen = batchNetworkSelectedMiners();
+    if (!chosen.length || !batchNetTargetIPs.length) return C.toast('请先选择要配置的矿机', true);
+    const mode = document.getElementById('flBatchNetMode').value === 'dhcp' ? 'dhcp' : 'static';
+    const isStatic = mode === 'static';
+    const capsMap = (fleetState && fleetState.network_capabilities) || {};
+    const eligible = chosen.filter(m => {
+      const c = capsMap[m.brand] || {};
+      return isStatic ? !!c.static_ip : !!c.dhcp;
+    });
+    if (!eligible.length) return C.toast('所选矿机没有支持当前模式的设备', true);
+
+    const showDNS = !document.getElementById('flBatchNetDnsWrap').classList.contains('hidden');
+    const dns = [];
+    if (showDNS) {
+      const d1 = document.getElementById('flBatchNetDNS1').value.trim();
+      if (d1) dns.push(d1);
+      if (!document.getElementById('flBatchNetDNS2Wrap').classList.contains('hidden')) {
+        const d2 = document.getElementById('flBatchNetDNS2').value.trim();
+        if (d2) dns.push(d2);
+      }
+    }
+
+    const cfg = { mode };
+    const targets = {};
+    if (isStatic) {
+      cfg.netmask = document.getElementById('flBatchNetMask').value.trim();
+      cfg.gateway = document.getElementById('flBatchNetGateway').value.trim();
+      if (!cfg.netmask || !cfg.gateway) return C.toast('静态 IP 模式必须填写子网掩码和默认网关', true);
+      if (!dns.length) return C.toast('静态 IP 模式至少填写首选 DNS', true);
+      cfg.dns = dns;
+      const inputs = {};
+      document.querySelectorAll('#flBatchNetRows .fl-batch-net-target').forEach(inp => { inputs[inp.dataset.ip] = inp; });
+      const seen = new Map();
+      for (const m of eligible) {
+        const inp = inputs[m.ip];
+        const target = inp ? inp.value.trim() : '';
+        if (!target) return C.toast(`请填写 ${m.ip} 的目标 IP`, true);
+        if (C.parseIPv4Num(target) === null) return C.toast(`目标 IP 格式无效：${target}`, true);
+        if (seen.has(target)) return C.toast(`目标 IP 重复：${target}（${seen.get(target)} 与 ${m.ip}）`, true);
+        seen.set(target, m.ip);
+        targets[m.ip] = target;
+      }
+    } else if (showDNS && dns.length) {
+      cfg.dns = dns;
+    }
+
+    let targetSummary = '';
+    if (isStatic) {
+      const preview = eligible.slice(0, 8).map(m => `${m.ip} → ${targets[m.ip]}`).join('\n');
+      targetSummary = `\n目标 IP（前 ${Math.min(eligible.length, 8)} 台）：\n${preview}` +
+        (eligible.length > 8 ? `\n… 其余 ${eligible.length - 8} 台按弹窗列表执行` : '');
+    }
+    const modeLine = isStatic
+      ? `静态 IP，掩码 ${cfg.netmask}，网关 ${cfg.gateway}，DNS ${dns.join(' / ')}`
+      : `DHCP 自动获取${showDNS && dns.length ? '，DNS ' + dns.join(' / ') : ''}`;
+    const ignored = chosen.length - eligible.length;
+    const ignoredLine = ignored > 0 ? `\n另有 ${ignored} 台不支持当前模式，将在任务明细中逐项报错。` : '';
+    const dhcpPoolWarn = isStatic ? '\n如沿用当前 DHCP 地址转静态，请在路由器 DHCP 池中排除这些地址，以免后续再分配冲突。' : '';
+    const confirmText = `确认向 ${eligible.length} 台矿机批量下发以下配置？\n${modeLine}${targetSummary}${ignoredLine}\n任务将串行执行；矿机将重启/短暂断线，错误配置可能导致失联。${dhcpPoolWarn}`;
+    if (!window.confirm(confirmText)) return;
+
+    const btn = document.getElementById('flDoBatchNetBtn');
+    const oldText = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = '下发中...';
+    try {
+      const d = await C.api('/api/fleet/batch/network', 'POST', {
+        ips: batchNetTargetIPs,
+        config: cfg,
+        targets: isStatic ? targets : {}
+      });
+      if (!d.ok) {
+        C.toast(d.error || '批量网络配置下发失败', true);
+        return;
+      }
+      closeBatchNetworkModal();
+      document.getElementById('flJobCard').classList.remove('hidden');
+      C.toast('批量改网络任务已启动（串行执行）');
+      fetchState();
+    } catch (e) {
+      C.toast(e.message || '批量网络配置下发失败', true);
+    } finally {
+      btn.textContent = oldText;
+      syncBatchNetworkFields();
     }
   }
 
@@ -1878,7 +2193,7 @@
     };
     fillDef('flDefAntUser', 'flDefAntPass', brandDefs.antminer, 'root', '出厂默认 root (留空用默认)');
     fillDef('flDefWmUser', 'flDefWmPass', brandDefs.whatsminer, 'admin', '出厂默认 admin (留空用默认)');
-    fillDef('flDefAvUser', 'flDefAvPass', brandDefs.avalon, 'root', '出厂默认空密码');
+    fillDef('flDefAvUser', 'flDefAvPass', brandDefs.avalon, 'root', '出厂常见 root 或空密码');
     fillDef('flDefIrUser', 'flDefIrPass', brandDefs.iceriver, 'admin', '出厂默认 12345678 (留空用默认)');
     fillDef('flDefAuUser', 'flDefAuPass', brandDefs.auradine, 'admin', '出厂默认 admin (留空用默认)');
 
@@ -2012,7 +2327,8 @@
       if (filterQuery) {
         const pool0 = (m.pools && m.pools[0]) || {};
         const net = m.network || {};
-        const hay = `${m.ip} ${m.model || ''} ${m.brand || ''} ${m.tag || ''} ${m.mac || ''} ${m.worker_suffix || ''} ${pool0.url || ''} ${pool0.user || ''} ${net.ip || ''} ${net.gateway || ''} ${net.hostname || ''} ${(net.dns || []).join(' ')}`.toLowerCase();
+        const appliedNet = (m.network_applied && m.network_applied.config) || {};
+        const hay = `${m.ip} ${m.model || ''} ${m.brand || ''} ${m.tag || ''} ${m.mac || ''} ${m.worker_suffix || ''} ${pool0.url || ''} ${pool0.user || ''} ${net.ip || ''} ${net.gateway || ''} ${net.hostname || ''} ${(net.dns || []).join(' ')} ${appliedNet.ip || ''} ${appliedNet.gateway || ''} ${appliedNet.hostname || ''} ${(appliedNet.dns || []).join(' ')}`.toLowerCase();
         if (!hay.includes(filterQuery)) return false;
       }
       return true;

@@ -7,11 +7,20 @@ import (
 	"net"
 	"strconv"
 	"strings"
+	"time"
 )
 
 const (
 	IPModeDHCP   = "dhcp"
 	IPModeStatic = "static"
+
+	NetworkApplySourceSingle = "single"
+	NetworkApplySourceBatch  = "batch"
+
+	NetworkRebootRequested   = "requested"
+	NetworkRebootAutomatic   = "automatic"
+	NetworkRebootFailed      = "failed"
+	NetworkRebootNotRequired = "not_required"
 )
 
 // NetworkConfig is both the observed network state and the desired static/DHCP
@@ -120,21 +129,24 @@ func NormalizeDNSList(in []string) []string {
 // brand's actual capabilities. Addresses are intentionally restricted to IPv4
 // because the supported brand APIs only configure IPv4 LAN networking.
 func ValidateNetworkConfig(cfg NetworkConfig, brand string) error {
-	caps := NetworkCapabilitiesForBrand(brand)
+	return validateNetworkConfig(cfg, BrandLabel(brand), NetworkCapabilitiesForBrand(brand))
+}
+
+func validateNetworkConfig(cfg NetworkConfig, label string, caps NetworkCapabilities) error {
 	cfg = NormalizeNetworkConfig(cfg)
 	switch cfg.Mode {
 	case "":
 		return errors.New("请选择 IP 分配方式（静态 IP 或 DHCP）")
 	case IPModeDHCP:
 		if !caps.DHCP {
-			return fmt.Errorf("%s不支持切换 DHCP", BrandLabel(brand))
+			return fmt.Errorf("%s不支持切换 DHCP", label)
 		}
 		if err := validateOptionalHostname(cfg.Hostname, caps); err != nil {
 			return err
 		}
 		if len(cfg.DNS) > 0 {
 			if !caps.DNSOnDHCP {
-				return fmt.Errorf("%s切换 DHCP 时不支持同时设置 DNS", BrandLabel(brand))
+				return fmt.Errorf("%s切换 DHCP 时不支持同时设置 DNS", label)
 			}
 			if err := validateDNSList(cfg.DNS, caps); err != nil {
 				return err
@@ -143,7 +155,7 @@ func ValidateNetworkConfig(cfg NetworkConfig, brand string) error {
 		return nil
 	case IPModeStatic:
 		if !caps.StaticIP {
-			return fmt.Errorf("%s不支持设置静态 IP", BrandLabel(brand))
+			return fmt.Errorf("%s不支持设置静态 IP", label)
 		}
 		if cfg.IP == "" || cfg.Netmask == "" || cfg.Gateway == "" {
 			return errors.New("静态 IP 模式必须填写 IP 地址、子网掩码和网关")
@@ -189,6 +201,20 @@ func ValidateNetworkConfig(cfg NetworkConfig, brand string) error {
 	default:
 		return errors.New("仅支持设置为静态 IP 或 DHCP")
 	}
+}
+
+func cloneNetworkConfig(cfg NetworkConfig) NetworkConfig {
+	cfg.DNS = append([]string(nil), cfg.DNS...)
+	return cfg
+}
+
+func cloneNetworkApplyRecord(rec *NetworkApplyRecord) *NetworkApplyRecord {
+	if rec == nil {
+		return nil
+	}
+	cp := *rec
+	cp.Config = cloneNetworkConfig(rec.Config)
+	return &cp
 }
 
 func usableUnicastIPv4(ip net.IP) bool {
@@ -276,6 +302,65 @@ func annotateWorkerIP(m *MinerSnapshot) {
 	}
 }
 
+// applyMinerNetwork validates a network change against the brand capability
+// matrix, sends it through the brand's real Driver, and records the successful
+// submission as a non-live history entry. It never rewrites the ledger IP
+// before the miner confirms the change; callers should re-scan the new subnet
+// after an IP change/reboot.
+func (m *Manager) applyMinerNetwork(ctx context.Context, drv Driver, snap MinerSnapshot, creds []Credential, cfg NetworkConfig, source string) (string, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	cfg = NormalizeNetworkConfig(cfg)
+	if err := ValidateNetworkConfig(cfg, snap.Brand); err != nil {
+		return "", err
+	}
+	nd, ok := drv.(NetworkDriver)
+	if !ok {
+		return "", fmt.Errorf("%s暂不支持下发网络配置", BrandLabel(snap.Brand))
+	}
+	if err := nd.SetNetworkConfig(ctx, snap.IP, cfg, creds); err != nil {
+		return "", err
+	}
+
+	caps := NetworkCapabilitiesForBrand(snap.Brand)
+	rebootStatus := NetworkRebootNotRequired
+	rebootNote := ""
+	if caps.RebootRequired {
+		if err := drv.Reboot(ctx, snap.IP, creds); err != nil {
+			// The configuration write already succeeded; a reboot command over
+			// the changing network may legitimately disconnect before replying.
+			m.logger.Warn("fleet", "矿机 %s [%s] 网络配置已写入，但自动重启下发失败: %v", snap.IP, BrandLabel(snap.Brand), err)
+			rebootStatus = NetworkRebootFailed
+			rebootNote = "；自动重启响应异常，若网络未生效请手动重启矿机"
+		} else {
+			rebootStatus = NetworkRebootRequested
+			rebootNote = "；已请求矿机重启"
+		}
+	} else if caps.AutoReboot {
+		rebootStatus = NetworkRebootAutomatic
+	}
+
+	m.mu.Lock()
+	if cur, exists := m.miners[snap.IP]; exists {
+		cur.NetworkApplied = &NetworkApplyRecord{
+			Config:       cloneNetworkConfig(cfg),
+			AppliedAtTs:  time.Now().UnixMilli(),
+			Source:       source,
+			RebootStatus: rebootStatus,
+		}
+		m.miners[snap.IP] = cur
+	}
+	m.mu.Unlock()
+	m.saveState()
+
+	m.logger.Info("fleet", "已下发矿机网络配置: %s [%s] mode=%s ip=%s", snap.IP, BrandLabel(snap.Brand), cfg.Mode, cfg.IP)
+	if cfg.Mode == IPModeDHCP {
+		return "已下发 DHCP 切换配置，矿机重新获取地址后请重新扫描网段" + rebootNote, nil
+	}
+	return "网络配置已下发；如更改了 IP，请等待重启/生效后重新扫描新网段" + rebootNote, nil
+}
+
 // SetMinerNetwork validates a single-miner network change against the brand
 // capability matrix and sends it through that brand's real Driver. It never
 // rewrites the ledger IP before the miner confirms the change; callers should
@@ -300,33 +385,113 @@ func (m *Manager) SetMinerNetwork(ctx context.Context, ip string, cfg NetworkCon
 	if drv == nil {
 		return "", fmt.Errorf("未找到 %s 的矿机驱动", BrandLabel(snap.Brand))
 	}
+	return m.applyMinerNetwork(ctx, drv, snap, creds, cfg, NetworkApplySourceSingle)
+}
+
+func batchNetworkValidationCapabilities() NetworkCapabilities {
+	// Shared batch fields are checked independently from the per-brand limits:
+	// unsupported brands or brand-specific DNS/hostname restrictions are
+	// reported on their individual job items so they do not block other miners.
+	return NetworkCapabilities{
+		Read:      true,
+		StaticIP:  true,
+		DHCP:      true,
+		Hostname:  true,
+		DNSMax:    2,
+		DNSOnDHCP: true,
+	}
+}
+
+// StartBatchNetwork launches a serial asynchronous batch network update.
+// Static mode keeps each miner's current ledger IP unless targets maps its
+// original IP to another desired IPv4 address. In DHCP mode targets is unused.
+// Shared mask/gateway/DNS come from cfg; cfg.IP is ignored in favor of targets.
+func (m *Manager) StartBatchNetwork(ips []string, cfg NetworkConfig, targets map[string]string) (*BatchJob, error) {
+	cleanIPs := uniqueTrimmedStrings(ips)
+	if len(cleanIPs) == 0 {
+		return nil, errors.New("请至少选择一台矿机")
+	}
 	cfg = NormalizeNetworkConfig(cfg)
-	if err := ValidateNetworkConfig(cfg, snap.Brand); err != nil {
-		return "", err
+	switch cfg.Mode {
+	case IPModeStatic, IPModeDHCP:
+	case "":
+		return nil, errors.New("请选择 IP 分配方式（静态 IP 或 DHCP）")
+	default:
+		return nil, errors.New("仅支持设置为静态 IP 或 DHCP")
 	}
-	nd, ok := drv.(NetworkDriver)
-	if !ok {
-		return "", fmt.Errorf("%s暂不支持下发网络配置", BrandLabel(snap.Brand))
-	}
-	if err := nd.SetNetworkConfig(ctx, ip, cfg, creds); err != nil {
-		return "", err
+	if cfg.Mode == IPModeDHCP && len(targets) > 0 {
+		return nil, errors.New("DHCP 模式不需要逐台目标 IP 映射")
 	}
 
-	caps := NetworkCapabilitiesForBrand(snap.Brand)
-	rebootNote := ""
-	if caps.RebootRequired {
-		if err := drv.Reboot(ctx, ip, creds); err != nil {
-			// The configuration write already succeeded; a reboot command over
-			// the changing network may legitimately disconnect before replying.
-			m.logger.Warn("fleet", "矿机 %s [%s] 网络配置已写入，但自动重启下发失败: %v", ip, BrandLabel(snap.Brand), err)
-			rebootNote = "；自动重启响应异常，若网络未生效请手动重启矿机"
-		} else {
-			rebootNote = "；已请求矿机重启"
+	cleanTargets := make(map[string]string, len(targets))
+	for rawIP, rawTarget := range targets {
+		if sourceIP := strings.TrimSpace(rawIP); sourceIP != "" {
+			cleanTargets[sourceIP] = strings.TrimSpace(rawTarget)
 		}
 	}
-	m.logger.Info("fleet", "已下发矿机网络配置: %s [%s] mode=%s ip=%s", ip, BrandLabel(snap.Brand), cfg.Mode, cfg.IP)
-	if cfg.Mode == IPModeDHCP {
-		return "已下发 DHCP 切换配置，矿机重新获取地址后请重新扫描网段" + rebootNote, nil
+
+	m.mu.RLock()
+	snaps := make([]MinerSnapshot, 0, len(cleanIPs))
+	inventoryIPs := make(map[string]bool, len(m.miners))
+	for ip := range m.miners {
+		inventoryIPs[ip] = true
 	}
-	return "网络配置已下发；如更改了 IP，请等待重启/生效后重新扫描新网段" + rebootNote, nil
+	for _, ip := range cleanIPs {
+		snap, ok := m.miners[ip]
+		if !ok {
+			m.mu.RUnlock()
+			return nil, fmt.Errorf("未找到已纳管矿机: %s", ip)
+		}
+		snaps = append(snaps, snap)
+	}
+	m.mu.RUnlock()
+
+	plans := make(map[string]NetworkConfig, len(snaps))
+	targetOwners := make(map[string]string, len(snaps))
+	eligible := 0
+	for _, snap := range snaps {
+		itemCfg := cloneNetworkConfig(cfg)
+		if itemCfg.Mode == IPModeStatic {
+			target := cleanTargets[snap.IP]
+			if target == "" {
+				target = snap.IP // default: keep the current DHCP/static address
+			}
+			itemCfg.IP = target
+		}
+		if err := validateNetworkConfig(itemCfg, "批量网络配置", batchNetworkValidationCapabilities()); err != nil {
+			return nil, fmt.Errorf("矿机 %s: %w", snap.IP, err)
+		}
+		if itemCfg.Mode == IPModeStatic {
+			// Store the canonical dotted IPv4 after validation.
+			itemCfg.IP = net.ParseIP(itemCfg.IP).To4().String()
+		}
+
+		caps := NetworkCapabilitiesForBrand(snap.Brand)
+		supported := (itemCfg.Mode == IPModeStatic && caps.StaticIP) || (itemCfg.Mode == IPModeDHCP && caps.DHCP)
+		if supported {
+			eligible++
+			if itemCfg.Mode == IPModeStatic {
+				if owner, exists := targetOwners[itemCfg.IP]; exists {
+					return nil, fmt.Errorf("目标 IP %s 重复：矿机 %s 与 %s 不能使用同一地址", itemCfg.IP, owner, snap.IP)
+				}
+				if inventoryIPs[itemCfg.IP] && itemCfg.IP != snap.IP {
+					return nil, fmt.Errorf("目标 IP %s 已被已纳管矿机占用，请先确认该地址空闲或从台账移除旧矿机", itemCfg.IP)
+				}
+				targetOwners[itemCfg.IP] = snap.IP
+			}
+		}
+		plans[snap.IP] = itemCfg
+	}
+	if eligible == 0 {
+		return nil, errors.New("所选矿机均不支持下发网络配置")
+	}
+
+	summary := fmt.Sprintf("批量修改网络（%d 台）", len(cleanIPs))
+	return m.startBatchJobWithLimit("set_network", summary, cleanIPs, 1, 30*time.Second, func(ctx context.Context, drv Driver, snap MinerSnapshot, creds []Credential) (string, error) {
+		itemCfg, ok := plans[snap.IP]
+		if !ok {
+			return "", errors.New("缺少该矿机的网络下发参数")
+		}
+		return m.applyMinerNetwork(ctx, drv, snap, creds, itemCfg, NetworkApplySourceBatch)
+	})
 }
