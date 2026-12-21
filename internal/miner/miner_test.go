@@ -540,6 +540,7 @@ func TestAvalonDriver_Mock(t *testing.T) {
 
 	drv := NewAvalonDriver(2 * time.Second)
 	drv.cg.Port = cgPort
+	drv.webPort = 0 // this mock covers the 4028 telemetry path only
 
 	ctx := context.Background()
 	matched, snap, err := drv.Detect(ctx, ip, nil)
@@ -754,6 +755,7 @@ func TestAvalonDriver_Hydro_1566HA_TempCalibration(t *testing.T) {
 
 	drv := NewAvalonDriver(2 * time.Second)
 	drv.cg.Port = cgPort
+	drv.webPort = 0 // this mock covers the 4028 telemetry path only
 
 	matched, snap, err := drv.Detect(context.Background(), ip, nil)
 	if err != nil || !matched || snap == nil {

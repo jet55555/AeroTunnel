@@ -3,6 +3,12 @@
 All notable changes to AeroTunnel are documented here.
 The project uses a unified product version for server and client releases.
 
+## v1.6.5
+
+- **阿瓦隆 K230 真实固件免密登录修复**：只读分析公开官方 15xHY/A1566HA 固件（`2025111202_773bb92`）发现，登录页载入 1 秒后才由 `get_auth.cgi` 注入 `globalAuth` 挑战，登录提交值为 `globalAuth + sha256(password).hex[:24]`，且 `checkLogin()` 明确拒绝空密码。自动填充脚本现等待该挑战就绪后再填写并点击，并在此哈希登录页跳过空密码候选，不再提前提交错误哈希或触发空密码 alert。另为代理页面注入 `document.cookie` 按矿机前缀命名空间（Path 限定到该矿机代理路径），使登录页脚本设置的 `auth` Cookie 经代理还原后送达矿机，同时不与其他矿机/控制台 Cookie 混用。
+- **阿瓦隆 IP 状态真实回读**：新增 `internal/miner/avalon_web.go`，按固件真实流程执行 `get_auth.cgi` → 挑战 + SHA-256 截断 → `login.cgi` → `updatenetwork.cgi`，解析 `NetworkCallback({ip,mask,gateway,dns,dnsbak,protocal,apssid})`（`protocal` 0=DHCP、1=Static）并回填台账的实时 `network`。仅使用最高优先级的非空匹配凭据（自动跳过 UI 保存的 root/空密码规则后使用 root/root），单次轮询最多登录一次；Web 回读为 best-effort，旧固件或鉴权失败时保持 `IP未知` 且不影响 4028 算力/温度遥测。Avalon 能力矩阵 `read` 调整为 `true`，界面历史记录提示按是否实际取得实时回读区分。
+- **验证**：新增阿瓦隆 K230 哈希登录/挑战等待、Cookie 命名空间、`updatenetwork.cgi` 静态/DHCP 解析、遥测不被 Web 失败拖垮等回归；用真实公开固件 `login.html` + `sha256.min.js` 在无头 Chrome 中端到端通过，并验证代理场景只发送带 `aero_wp_<hex>_` 前缀的 auth Cookie。用户现场 `25070402_a664a0f`、`25102201_785effc` 真机尚未实际联机复测。
+
 ## v1.6.4
 
 - **阿瓦隆最近下发记录（非实时回读）**：矿机台账新增 `network_applied`（下发配置、时间、单台/批量来源、重启状态，新字段 `omitempty` 向后兼容）；仅在品牌驱动成功提交网络配置后记录，刷新、重启与落盘后保留。列表、详情抽屉与单台表单明确区分矿机实时回读和本系统最近一次成功下发，阿瓦隆实时分配方式仍显示“未知”，不会用历史记录冒充当前状态。

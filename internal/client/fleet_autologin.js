@@ -166,6 +166,22 @@
     }
   }
 
+  // K230 Avalon login.html schedules get_auth.cgi one second after load and
+  // validates submit as globalAuth + sha256(password)[:24]. Clicking before
+  // globalAuth is populated submits a bad hash. The page's globalAuth binding
+  // is shared with this classic script; wait for it instead of guessing by
+  // timing. Its own checkLogin rejects empty passwords with alert(), so skip
+  // empty candidates for this hash-challenge form.
+  function avalonHashAuthState() {
+    if (!document.getElementById || !document.getElementById('passwd')) return 'none';
+    try {
+      if (typeof globalAuth === 'undefined') return 'wait';
+      return globalAuth ? 'ready' : 'wait';
+    } catch (e) {
+      return 'wait';
+    }
+  }
+
   function tick() {
     if (stopped) return;
     var now = Date.now();
@@ -175,6 +191,17 @@
     }
     var pw = findPassword();
     if (!pw || now < nextTryAt) return;
+    var authState = avalonHashAuthState();
+    if (authState === 'wait') return;
+    if (authState === 'ready') {
+      var before = index;
+      while (index < CREDS.length && !(CREDS[index].p == null ? '' : String(CREDS[index].p))) index++;
+      if (index !== before) saveAttempt(index);
+      if (index >= CREDS.length) {
+        stop();
+        return;
+      }
+    }
     attempt(pw);
   }
 

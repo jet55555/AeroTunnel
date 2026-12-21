@@ -52,7 +52,7 @@ func TestNetworkCapabilitiesAndValidation(t *testing.T) {
 	wantCaps := map[string]NetworkCapabilities{
 		BrandAntminer:   {Read: true, StaticIP: true, DHCP: true, Hostname: true, DNSMax: 1},
 		BrandWhatsMiner: {Read: true, StaticIP: true, DHCP: true, Hostname: true, DNSMax: 2, AutoReboot: true},
-		BrandAvalon:     {Read: false, StaticIP: true, DHCP: true, DNSMax: 2, DNSOnDHCP: true, RebootRequired: true},
+		BrandAvalon:     {Read: true, StaticIP: true, DHCP: true, DNSMax: 2, DNSOnDHCP: true, RebootRequired: true},
 		BrandIceRiver:   {Read: true},
 		BrandGeneric:    {},
 	}
@@ -261,7 +261,7 @@ func TestManagerAnnotatesWorkerSuffixAndSummary(t *testing.T) {
 		t.Fatalf("unknown suffix flagged: %+v", byIP["192.168.2.47"])
 	}
 	caps := snap.NetworkCapabilities
-	if !caps[BrandAntminer].Read || caps[BrandAvalon].Read || !caps[BrandAvalon].StaticIP || caps[BrandGeneric].StaticIP {
+	if !caps[BrandAntminer].Read || !caps[BrandAvalon].Read || !caps[BrandAvalon].StaticIP || caps[BrandGeneric].StaticIP {
 		t.Fatalf("unexpected network capability snapshot: %+v", caps)
 	}
 }

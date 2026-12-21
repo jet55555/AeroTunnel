@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"regexp"
 	"strconv"
 	"strings"
@@ -13,21 +14,24 @@ import (
 // AvalonDriver supports Canaan Avalon miners (A10/A11/A12/A13/A14/A15 series)
 // via TCP 4028 CGMiner API (`version`, `summary`, `estats`, `pools`, `ascset`).
 type AvalonDriver struct {
-	cg *CGMinerClient
+	cg         *CGMinerClient
+	webPort    int
+	webBaseURL string
+	webClient  *http.Client
 }
 
 func NewAvalonDriver(timeout time.Duration) *AvalonDriver {
 	if timeout <= 0 {
 		timeout = 4 * time.Second
 	}
-	return &AvalonDriver{cg: NewCGMinerClient(timeout)}
+	return &AvalonDriver{cg: NewCGMinerClient(timeout), webPort: 80, webClient: &http.Client{Timeout: timeout}}
 }
 
 func (d *AvalonDriver) Brand() string { return BrandAvalon }
 
 var avalonKVRe = regexp.MustCompile(`([A-Za-z0-9_ ]+)\[([^\]]*)\]`)
 
-func (d *AvalonDriver) Detect(ctx context.Context, ip string, _ []Credential) (bool, *MinerSnapshot, error) {
+func (d *AvalonDriver) Detect(ctx context.Context, ip string, creds []Credential) (bool, *MinerSnapshot, error) {
 	isAvalon := false
 	var verInfo map[string]any
 
@@ -69,17 +73,27 @@ func (d *AvalonDriver) Detect(ctx context.Context, ip string, _ []Credential) (b
 	if err != nil {
 		return true, nil, err
 	}
+	if network := d.fetchNetworkViaWeb(ctx, ip, snap.Model, creds); network != nil {
+		snap.Network = network
+	}
 	return true, snap, nil
 }
 
-func (d *AvalonDriver) FetchStats(ctx context.Context, ip string, _ []Credential) (*MinerSnapshot, error) {
+func (d *AvalonDriver) FetchStats(ctx context.Context, ip string, creds []Credential) (*MinerSnapshot, error) {
 	var verInfo map[string]any
 	if verResp, _, err := d.cg.Command(ctx, ip, "version", ""); err == nil {
 		if vers := jsonMapSlice(verResp, "VERSION"); len(vers) > 0 {
 			verInfo = vers[0]
 		}
 	}
-	return d.fetchWithCache(ctx, ip, verInfo, nil)
+	snap, err := d.fetchWithCache(ctx, ip, verInfo, nil)
+	if err != nil {
+		return nil, err
+	}
+	if network := d.fetchNetworkViaWeb(ctx, ip, snap.Model, creds); network != nil {
+		snap.Network = network
+	}
+	return snap, nil
 }
 
 func (d *AvalonDriver) fetchWithCache(ctx context.Context, ip string, verInfo map[string]any, estatsResp map[string]any) (*MinerSnapshot, error) {
@@ -307,7 +321,8 @@ func (d *AvalonDriver) NetworkCapabilities() NetworkCapabilities {
 // SetNetworkConfig uses Avalon's numeric ascset API. Newer controllers accept
 // ip,static/dhcp; older A10 firmware documents ip,s/d, so a rejected new format
 // falls back to the legacy tokens. Firmware does not expose reliable network
-// readback, hence snapshots keep Network nil and the UI labels the mode unknown.
+// readback on older firmware; newer K230 Web UIs expose a best-effort readback
+// through updatenetwork.cgi, implemented in avalon_web.go.
 func (d *AvalonDriver) SetNetworkConfig(ctx context.Context, ip string, cfg NetworkConfig, creds []Credential) error {
 	cfg = NormalizeNetworkConfig(cfg)
 	if err := ValidateNetworkConfig(cfg, BrandAvalon); err != nil {

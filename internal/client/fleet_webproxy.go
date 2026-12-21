@@ -462,8 +462,12 @@ func rewriteMinerHTML(raw []byte, ipStr, proxyBase string, creds []miner.Credent
 	html = reMetaReferrer.ReplaceAllString(html, "")
 
 	// Inject lightweight fetch/XHR root-path rewriter so miner SPA/AJAX (/cgi-bin/...) stays inside proxy.
+	// Also namespace document.cookie writes per miner: newer Avalon firmware
+	// computes an auth cookie in page JavaScript and POSTs it immediately; the
+	// upstream cookie filter must still isolate it from other miners/console.
 	baseJSON, _ := json.Marshal(proxyBase)
-	patchScript := fmt.Sprintf(`<meta name="referrer" content="same-origin"><script>(function(){var B=%s;function rw(u){if(typeof u==='string'&&u.charAt(0)==='/'&&u.charAt(1)!=='/'&&u.indexOf(B+'/')!==0)return B+u;return u;}if(window.fetch){var f=window.fetch;window.fetch=function(i,o){if(typeof i==='string')i=rw(i);return f.call(this,i,o);};}if(window.XMLHttpRequest){var xo=XMLHttpRequest.prototype.open;XMLHttpRequest.prototype.open=function(m,u){arguments[1]=rw(u);return xo.apply(this,arguments);};}})();</script>`, string(baseJSON))
+	cookiePrefixJSON, _ := json.Marshal(webProxyCookiePrefix(ipStr))
+	patchScript := fmt.Sprintf(`<meta name="referrer" content="same-origin"><script>(function(){var B=%s,P=%s;function rw(u){if(typeof u==='string'&&u.charAt(0)==='/'&&u.charAt(1)!=='/'&&u.indexOf(B+'/')!==0)return B+u;return u;}if(window.fetch){var f=window.fetch;window.fetch=function(i,o){if(typeof i==='string')i=rw(i);return f.call(this,i,o);};}if(window.XMLHttpRequest){var xo=XMLHttpRequest.prototype.open;XMLHttpRequest.prototype.open=function(m,u){arguments[1]=rw(u);return xo.apply(this,arguments);};}var desc=null;try{for(var o=document;o&&!desc;o=Object.getPrototypeOf(o)){var d=Object.getOwnPropertyDescriptor(o,'cookie');if(d&&d.get&&d.set)desc=d;}}catch(e){}if(desc){var ng=desc.get,ns=desc.set;try{Object.defineProperty(document,'cookie',{configurable:true,get:function(){var raw=ng.call(this)||'';if(!raw)return raw;return raw.split('; ').map(function(p){return p.indexOf(P)===0?p.slice(P.length):p;}).join('; ');},set:function(v){v=String(v);var parts=v.split(';');var eq=parts[0].indexOf('=');if(eq<=0){ns.call(this,v);return;}var n=parts[0].slice(0,eq).trim();var out=[(n.indexOf(P)===0?n:P+n)+parts[0].slice(eq)];for(var i=1;i<parts.length;i++){var a=parts[i].trim();if(!a)continue;var l=a.toLowerCase();if(l.indexOf('path=')===0||l.indexOf('domain=')===0||l==='secure')continue;out.push(a);}out.push('path='+B+'/');ns.call(this,out.join('; '));}});}catch(e){}}})();</script>`, string(baseJSON), string(cookiePrefixJSON))
 
 	if loc := reHeadOpen.FindStringIndex(html); loc != nil {
 		html = html[:loc[1]] + patchScript + html[loc[1]:]

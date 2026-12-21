@@ -32,7 +32,7 @@ func newFleetNetworkTestConsole(t *testing.T, persisted string) *WebConsole {
 	}
 	fm := miner.NewManager(statePath, miner.FleetConfig{Enabled: false}, logger)
 	t.Cleanup(fm.Close)
-	wc := NewWebConsole(cfg, engine, logger, "1.6.4")
+	wc := NewWebConsole(cfg, engine, logger, "1.6.5")
 	wc.SetFleetManager(fm)
 	return wc
 }
@@ -64,7 +64,7 @@ func TestFleetNetworkEndpoint_ValidationAndCapabilities(t *testing.T) {
 		caps := resp.State.NetworkCapabilities
 		if !caps[miner.BrandAntminer].StaticIP || !caps[miner.BrandAntminer].Read ||
 			!caps[miner.BrandWhatsMiner].AutoReboot || caps[miner.BrandWhatsMiner].RebootRequired ||
-			caps[miner.BrandAvalon].Read || !caps[miner.BrandAvalon].StaticIP ||
+			!caps[miner.BrandAvalon].Read || !caps[miner.BrandAvalon].StaticIP ||
 			caps[miner.BrandGeneric].StaticIP {
 			t.Fatalf("unexpected capabilities payload: %+v", caps)
 		}

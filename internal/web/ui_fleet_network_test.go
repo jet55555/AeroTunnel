@@ -28,7 +28,7 @@ func TestFleetBatchNetworkAndNonLiveHistoryContract(t *testing.T) {
 		`最近一次本系统下发（非实时回读）`,
 		`最近一次本系统下发记录（非实时回读）`,
 		`上方为矿机实时回读；本记录仅表示本系统最近一次成功下发，不替代实时状态。`,
-		`仅表示本系统最近一次成功提交的配置，不代表矿机当前已生效；该品牌不支持可靠回读。`,
+		`仅表示本系统最近一次成功下发的配置，不代表矿机当前已生效；本次未取得实时回读。`,
 	} {
 		if !strings.Contains(js, want) {
 			t.Fatalf("client_fleet.js missing fleet network/history contract: %s", want)

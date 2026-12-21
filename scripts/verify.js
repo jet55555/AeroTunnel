@@ -4,7 +4,7 @@
  *
  * 在工作区根目录执行：node scripts/verify.js
  * 自动定位 Go 代码根（本目录或 ./aerotunnel），依次运行：
- *   frontend  internal/web/*.html 内嵌 JS 语法编译（只编译不执行）
+ *   frontend  internal/web/*.html 内嵌 JS / *.js 语法检查 + 自动登录 Fake DOM 回归
  *   fmt       gofmt -l（仅提示，不阻断）
  *   vet       go vet ./...
  *   test      go test ./... -count=1
@@ -92,6 +92,29 @@ function checkFrontend() {
       }
     }
     if (idx > 0) log(`${f}: ${idx} 个脚本块语法 OK`);
+  }
+  const jsFiles = fs.readdirSync(webDir).filter((f) => f.endsWith(".js"));
+  for (const jf of jsFiles) {
+    const code = fs.readFileSync(path.join(webDir, jf), "utf8");
+    try {
+      new vm.Script(code, { filename: jf });
+      log(`${jf}: 语法 OK`);
+    } catch (e) {
+      ok = false;
+      err(`${jf} 语法错误：${e.message}`);
+    }
+  }
+  // 阿瓦隆哈希登录注入脚本由 Fake DOM 回归实际执行（仅测试，不进入产物）。
+  const autoLoginHarness = path.join(CODE_ROOT, "internal", "client", "testdata", "autologin_harness.js");
+  const autoLoginScript = path.join(CODE_ROOT, "internal", "client", "fleet_autologin.js");
+  if (fs.existsSync(autoLoginHarness) && fs.existsSync(autoLoginScript)) {
+    const r = spawnSync(process.execPath, [autoLoginHarness, autoLoginScript], { cwd: CODE_ROOT, encoding: "utf8" });
+    if (r.status !== 0) {
+      ok = false;
+      err(`fleet_autologin.js Fake DOM 行为回归失败：${(r.stderr || r.stdout || r.error || "").trim()}`);
+    } else {
+      log((r.stdout || "").trim() || "fleet_autologin.js Fake DOM 行为回归 OK");
+    }
   }
   return ok;
 }

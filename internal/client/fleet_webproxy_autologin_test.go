@@ -65,6 +65,16 @@ func TestRewriteMinerHTML_AvalonAutoLoginConfig(t *testing.T) {
 	if strings.Contains(out, "P!==''") {
 		t.Fatal("legacy empty-password guard must be removed")
 	}
+	prefix := webProxyCookiePrefix("192.168.2.50")
+	for _, want := range []string{
+		`var B="/api/fleet/webproxy/192.168.2.50",P="` + prefix + `"`,
+		`Object.defineProperty(document,'cookie'`,
+		`out.push('path='+B+'/')`,
+	} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("proxied HTML missing JS cookie namespace contract %q", want)
+		}
+	}
 	if !strings.Contains(out, `href="/api/fleet/webproxy/192.168.2.50/login.cgi"`) && !strings.Contains(out, `action="/api/fleet/webproxy/192.168.2.50/login.cgi"`) {
 		t.Fatalf("login form action was not kept inside proxy: %s", out)
 	}
@@ -136,5 +146,8 @@ func TestFleetWebProxy_AvalonMockLoginPageInjection(t *testing.T) {
 	}
 	if !strings.Contains(body, "AvalonMiner 15xHY") || !strings.Contains(body, `id="password"`) {
 		t.Fatalf("mock login page content missing: %s", body)
+	}
+	if !strings.Contains(body, webProxyCookiePrefix(ipStr)) || !strings.Contains(body, `Object.defineProperty(document,'cookie'`) {
+		t.Fatalf("mock login page missing per-miner JS cookie namespace patch: %s", body)
 	}
 }

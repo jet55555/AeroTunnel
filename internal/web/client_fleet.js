@@ -777,7 +777,7 @@
     return `<span class="fl-tag-pill" style="background:var(--fl-surface-2);color:var(--fl-muted)" title="未读取到当前分配方式">IP未知</span><span class="fl-tag-pill" style="margin-left:4px;background:var(--fl-surface-2);color:var(--fl-text-2)" title="最近一次本系统下发（非实时回读），不代表当前状态">下发：${C.esc(IP_MODE_LABELS[savedMode] || savedMode)}（非实时）</span>`;
   }
 
-  function networkAppliedHTML(m, netCaps) {
+  function networkAppliedHTML(m) {
     const rec = m.network_applied;
     const cfg = (rec && rec.config) || {};
     if (!rec || !cfg.mode) return '';
@@ -797,9 +797,10 @@
         <div class="fl-d-kv"><span style="color:var(--fl-muted)">下发网关</span><span class="fl-num">${C.esc(cfg.gateway || '-')}</span></div>` : '';
     const hostRow = cfg.hostname ? `<div class="fl-d-kv"><span style="color:var(--fl-muted)">下发主机名</span><span class="fl-num">${C.esc(cfg.hostname)}</span></div>` : '';
     const appliesAt = rec.applied_at_ts ? C.fmtStamp(rec.applied_at_ts) : '-';
-    const note = netCaps.read
+    const hasLive = !!(m.network && m.network.mode);
+    const note = hasLive
       ? '上方为矿机实时回读；本记录仅表示本系统最近一次成功下发，不替代实时状态。'
-      : '仅表示本系统最近一次成功提交的配置，不代表矿机当前已生效；该品牌不支持可靠回读。';
+      : '仅表示本系统最近一次成功下发的配置，不代表矿机当前已生效；本次未取得实时回读。';
     return `
         <div style="margin-top:9px;padding-top:9px;border-top:1px dashed var(--fl-border-strong)">
           <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center">
@@ -1652,7 +1653,7 @@
         <div class="fl-d-kv"><span style="color:var(--fl-muted)">DNS 服务器</span><span class="fl-num" style="word-break:break-all;text-align:right">${C.esc(netDNS)}</span></div>
         ${(net.hostname || netCaps.hostname) ? `<div class="fl-d-kv"><span style="color:var(--fl-muted)">主机名</span><span class="fl-num">${C.esc(net.hostname || '-')}</span></div>` : ''}
         ${netReadHint ? `<div style="font-size:11px;color:var(--fl-muted);line-height:1.5;margin-top:4px">${C.esc(netReadHint)}</div>` : ''}
-        ${networkAppliedHTML(m, netCaps)}
+        ${networkAppliedHTML(m)}
       </div>`;
 
     document.getElementById('flDrawerBody').innerHTML = `

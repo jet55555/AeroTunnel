@@ -59,7 +59,8 @@ type NetworkDriver interface {
 // NetworkCapabilitiesForBrand returns the verified capability matrix:
 //   - Antminer: official Digest CGI get_network_info/set_network_conf (one DNS).
 //   - WhatsMiner: get_miner_info + encrypted net_config (up to two DNS, auto reboot).
-//   - Avalon: ascset ip/dns write; firmware has no reliable network readback.
+//   - Avalon: ascset ip/dns write; newer K230 Web UI exposes updatenetwork.cgi
+//     readback while older firmware may not support it (best-effort per miner).
 //   - Generic/unknown: unknown state, read-only.
 func NetworkCapabilitiesForBrand(brand string) NetworkCapabilities {
 	switch strings.ToLower(strings.TrimSpace(brand)) {
@@ -68,7 +69,7 @@ func NetworkCapabilitiesForBrand(brand string) NetworkCapabilities {
 	case BrandWhatsMiner:
 		return NetworkCapabilities{Read: true, StaticIP: true, DHCP: true, Hostname: true, DNSMax: 2, AutoReboot: true}
 	case BrandAvalon:
-		return NetworkCapabilities{Read: false, StaticIP: true, DHCP: true, DNSMax: 2, DNSOnDHCP: true, RebootRequired: true}
+		return NetworkCapabilities{Read: true, StaticIP: true, DHCP: true, DNSMax: 2, DNSOnDHCP: true, RebootRequired: true}
 	case BrandIceRiver:
 		// IceRiver userpanel reports DHCP/static, address, gateway, DNS and host.
 		// Network writes are not enabled in the P0 read-only driver.

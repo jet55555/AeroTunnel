@@ -3,6 +3,7 @@
 // 零依赖的浏览器行为回归：用最小 Fake DOM 执行真实注入脚本 fleet_autologin.js。
 // 覆盖：空密码提交、动态表单轮询、失败后有限重试、页面刷新后的尝试序持久化、精确按钮选择、原生事件。
 const assert = require('assert');
+const crypto = require('crypto');
 const fs = require('fs');
 const vm = require('vm');
 
@@ -185,6 +186,17 @@ class FakeDocument {
   appendChild(child) { return this.root.appendChild(child); }
   querySelectorAll(selector) { return this.root.querySelectorAll(selector); }
   querySelector(selector) { return this.root.querySelector(selector); }
+  getElementById(id) {
+    const walk = (node) => {
+      for (const child of node.children) {
+        if (child.attrs.id === id) return child;
+        const found = walk(child);
+        if (found) return found;
+      }
+      return null;
+    };
+    return walk(this.root);
+  }
   addEventListener(type, fn) {
     if (!this.listeners[type]) this.listeners[type] = [];
     this.listeners[type].push(fn);
@@ -220,7 +232,7 @@ function addLoginForm(doc, onAttempt, options = {}) {
   return { form, decoy, user, pass, btn };
 }
 
-function boot(doc, storage, config) {
+function boot(doc, storage, config, setupCode = '') {
   const intervals = new Set();
   const sandbox = {
     document: doc,
@@ -252,9 +264,11 @@ function boot(doc, storage, config) {
   sandbox.self = sandbox;
   doc.defaultView = sandbox;
   const context = vm.createContext(sandbox);
+  if (setupCode) new vm.Script(setupCode, { filename: 'mock-miner-page.js' }).runInContext(context);
   const code = template.replace(MARKER, JSON.stringify(config));
   new vm.Script(code, { filename: 'fleet_autologin.js' }).runInContext(context);
   return {
+    context,
     stop() {
       for (const id of Array.from(intervals)) clearInterval(id);
       intervals.clear();
@@ -384,13 +398,97 @@ async function testRequestSubmitFallback() {
   }
 }
 
+async function testAvalonHashChallengeWaitsAndSkipsEmptyPassword() {
+  const doc = new FakeDocument();
+  const storage = new FakeStorage();
+  const submissions = [];
+  const errors = [];
+  const ui = addLoginForm(doc, () => {});
+  // Mimic Avalon K230 login.html: hidden #passwd plus top-level `let globalAuth`
+  // populated asynchronously by get_auth.cgi; checkLogin rejects empty input.
+  const hidden = el(doc, 'input', { type: 'hidden', id: 'passwd', name: 'passwd' });
+  ui.form.setAttribute('action', 'login.cgi');
+  ui.form.appendChild(hidden);
+  ui.user.setAttribute('id', 'username');
+  ui.pass.setAttribute('id', 'password');
+  ui.btn.setAttribute('type', 'submit');
+  ui.btn.textContent = 'Login';
+  const setup = [
+    'let globalAuth = "";',
+    'function sha(password) {',
+    '  var c = CFG_CRYPTO.createHash("sha256").update(password).digest("hex").substring(0,24);',
+    '  return c;',
+    '}',
+    'function checkLogin() {',
+    '  var f = document.querySelector("form");',
+    '  var pass = f.querySelectorAll("input").filter(function(i){return i.id==="password";})[0];',
+    '  if (!pass || pass.value === "") { ALERTS.push("Password is null!"); return false; }',
+    '  var token = globalAuth + sha(pass.value);',
+    '  SUBMISSIONS.push({ user: f.querySelectorAll("input").filter(function(i){return i.id==="username";})[0].value, pass: pass.value, token: token, challenge: globalAuth });',
+    '  pass.hidden = true;',
+    '  return false;',
+    '}',
+  ].join('\n');
+  // Sandbox globals needed by the mock page script are injected via closure
+  // properties on the document's defaultView object.
+  const run = (() => {
+    const intervals = new Set();
+    const sandbox = {
+      document: doc,
+      sessionStorage: storage,
+      Event: FakeEvent,
+      HTMLInputElement: FakeInput,
+      HTMLTextAreaElement: FakeTextArea,
+      getComputedStyle(node) { return { display: node.hidden ? 'none' : 'block', visibility: node.hidden ? 'hidden' : 'visible', opacity: '1' }; },
+      setInterval(fn, ms) { const id = setInterval(fn, ms); intervals.add(id); return id; },
+      clearInterval(id) { intervals.delete(id); clearInterval(id); },
+      setTimeout, clearTimeout, console,
+      CFG_CRYPTO: crypto, SUBMISSIONS: submissions, ALERTS: errors,
+    };
+    sandbox.window = sandbox;
+    sandbox.self = sandbox;
+    doc.defaultView = sandbox;
+    const context = vm.createContext(sandbox);
+    ui.btn.onclick = () => vm.runInContext('checkLogin()', context);
+    new vm.Script(setup, { filename: 'mock-avalon-page.js' }).runInContext(context);
+    new vm.Script(template.replace(MARKER, JSON.stringify(config([
+      { u: 'root', p: 'root' },
+      { u: 'root', p: '' },
+    ], 'aero_autologin_192.168.8.214'))), { filename: 'fleet_autologin.js' }).runInContext(context);
+    return {
+      context,
+      stop() { for (const id of Array.from(intervals)) clearInterval(id); intervals.clear(); },
+    };
+  })();
+  try {
+    // Let several polling ticks pass while the miner's get_auth.cgi is still
+    // pending. The old script clicked immediately and submitted a bad hash.
+    await sleep(320);
+    assert.strictEqual(submissions.length, 0, 'must not submit before globalAuth challenge is ready');
+    assert.strictEqual(errors.length, 0, 'must not click while challenge pending');
+    vm.runInContext('globalAuth="CHALLENGE-42";', run.context);
+    await waitFor(() => submissions.length === 1, 'Avalon hash-login submission after challenge ready');
+    const expectedHash = crypto.createHash('sha256').update('root').digest('hex').substring(0, 24);
+    assert.strictEqual(submissions[0].user, 'root');
+    assert.strictEqual(submissions[0].pass, 'root');
+    assert.strictEqual(submissions[0].token, 'CHALLENGE-42' + expectedHash);
+    assert.strictEqual(submissions[0].challenge, 'CHALLENGE-42');
+    await sleep(180);
+    assert.strictEqual(submissions.length, 1, 'Avalon hash login should not retry after success');
+    assert.strictEqual(errors.length, 0, 'empty root/empty fallback must be skipped on K230 login page');
+  } finally {
+    run.stop();
+  }
+}
+
 (async () => {
   await testEmptyPasswordAndButtonSelection();
   await testDynamicFormPolling();
   await testLimitedFallbackAttempts();
   await testAttemptIndexSurvivesReload();
   await testRequestSubmitFallback();
-  console.log('autologin harness: 5 scenarios passed');
+  await testAvalonHashChallengeWaitsAndSkipsEmptyPassword();
+  console.log('autologin harness: 6 scenarios passed');
 })().catch((err) => {
   console.error(err && err.stack ? err.stack : err);
   process.exitCode = 1;
