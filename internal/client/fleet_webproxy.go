@@ -415,39 +415,43 @@ func rewriteProxyCookie(raw, proxyBase string) string {
 }
 
 // fleetAutoLoginCandidates chooses credentials injected into a login page.
-// Normal brands use only the highest-priority matched credential. Avalon's
-// documented root/root and root/empty-password defaults differ across
-// generations, so for an Avalon "root" candidate whose password is either of
-// those two factory defaults we allow the other one as a single fallback.
-// A custom non-default password is never extended into a password guess list.
+// Normal brands use only the highest-priority matched credential. For Avalon
+// the primary must be the same credential the Go Web readback uses: the first
+// matched rule with a non-empty password. This matters when the UI saved its
+// default root/empty Avalon rule and a lower-priority wildcard/custom rule
+// holds the actual password (the K230 login page rejects empty passwords).
+// Only when that primary is the factory root/root pair do we add root/empty as
+// the single documented legacy fallback; arbitrary custom passwords never
+// become a guess list.
 func fleetAutoLoginCandidates(brand string, matched []miner.Credential) []miner.Credential {
 	if len(matched) == 0 {
 		return nil
 	}
-	first := matched[0]
 	if !strings.EqualFold(strings.TrimSpace(brand), miner.BrandAvalon) {
-		return []miner.Credential{first}
+		return []miner.Credential{matched[0]}
 	}
-	if strings.TrimSpace(first.Username) != "root" || (first.Password != "" && first.Password != "root") {
-		return []miner.Credential{first}
-	}
-	altPassword := "root"
-	if first.Password == "root" {
-		altPassword = ""
-	}
-	for _, c := range matched[1:] {
-		if strings.TrimSpace(c.Username) == "root" && c.Password == altPassword {
-			alt := first
-			alt.Password = altPassword
-			if first.Password == "" {
-				// Manuals for newer A15/A1566-class firmware document root/root;
-				// keep root/empty as the limited fallback for older firmware.
-				return []miner.Credential{alt, first}
-			}
-			return []miner.Credential{first, alt}
+	primaryIndex := -1
+	for i, c := range matched {
+		if strings.TrimSpace(c.Username) != "" && c.Password != "" {
+			primaryIndex = i
+			break
 		}
 	}
-	return []miner.Credential{first}
+	if primaryIndex < 0 {
+		return []miner.Credential{matched[0]}
+	}
+	primary := matched[primaryIndex]
+	if strings.TrimSpace(primary.Username) != "root" || primary.Password != "root" {
+		return []miner.Credential{primary}
+	}
+	for i, c := range matched {
+		if i != primaryIndex && strings.TrimSpace(c.Username) == "root" && c.Password == "" {
+			alt := primary
+			alt.Password = ""
+			return []miner.Credential{primary, alt}
+		}
+	}
+	return []miner.Credential{primary}
 }
 
 func rewriteMinerHTML(raw []byte, ipStr, proxyBase string, creds []miner.Credential) []byte {

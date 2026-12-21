@@ -18,6 +18,14 @@ func TestFleetAutoLoginCandidates(t *testing.T) {
 	customStrong := miner.MatchCredentialsForMiner([]miner.Credential{{Brand: miner.BrandAvalon, Username: "root", Password: "one-off-secret"}}, miner.BrandAvalon, "AvalonMiner 15xHY", ip)
 	customRoot := miner.MatchCredentialsForMiner([]miner.Credential{{Brand: miner.BrandAvalon, Username: "root", Password: "root"}}, miner.BrandAvalon, "AvalonMiner 15xHY", ip)
 	customAdmin := miner.MatchCredentialsForMiner([]miner.Credential{{Brand: miner.BrandAvalon, Username: "admin", Password: "admin"}}, miner.BrandAvalon, "AvalonMiner 15xHY", ip)
+	savedEmptyThenWildcard := miner.MatchCredentialsForMiner([]miner.Credential{
+		{Brand: miner.BrandAvalon, Username: "root", Password: ""},
+		{Brand: "*", Username: "root", Password: "wildcard-secret"},
+	}, miner.BrandAvalon, "AvalonMiner 15xHY", ip)
+	savedEmptyThenWildcardAdmin := miner.MatchCredentialsForMiner([]miner.Credential{
+		{Brand: miner.BrandAvalon, Username: "root", Password: ""},
+		{Brand: "*", Username: "admin", Password: "admin"},
+	}, miner.BrandAvalon, "AvalonMiner 15xHY", ip)
 	whatsDefault := miner.MatchCredentialsForMiner(nil, miner.BrandWhatsMiner, "M60S", ip)
 
 	tests := []struct {
@@ -31,6 +39,12 @@ func TestFleetAutoLoginCandidates(t *testing.T) {
 		{"avalon_custom_strong_password_only", miner.BrandAvalon, customStrong, []string{"root:one-off-secret"}},
 		{"avalon_configured_root_root_falls_back_once", miner.BrandAvalon, customRoot, []string{"root:root", "root:"}},
 		{"avalon_custom_admin_only", miner.BrandAvalon, customAdmin, []string{"admin:admin"}},
+		// The UI persists its root/empty brand default even when the real
+		// password comes from a lower-priority wildcard rule. Go Web readback
+		// skips the empty password and logs in with the wildcard credential;
+		// browser autofill must send that same credential first.
+		{"avalon_saved_empty_then_wildcard_custom_matches_readback", miner.BrandAvalon, savedEmptyThenWildcard, []string{"root:wildcard-secret"}},
+		{"avalon_saved_empty_then_wildcard_admin_matches_readback", miner.BrandAvalon, savedEmptyThenWildcardAdmin, []string{"admin:admin"}},
 		{"whatsminer_single_highest_priority", miner.BrandWhatsMiner, whatsDefault, []string{"admin:admin"}},
 		{"avalon_root_without_alternate", miner.BrandAvalon, []miner.Credential{{Brand: miner.BrandAvalon, Username: "root", Password: ""}}, []string{"root:"}},
 		{"no_matched_credentials", miner.BrandAvalon, nil, nil},

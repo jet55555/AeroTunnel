@@ -3,6 +3,11 @@
 All notable changes to AeroTunnel are documented here.
 The project uses a unified product version for server and client releases.
 
+## v1.6.7
+
+- **阿瓦隆免密候选凭据与 IP 回读对齐**：现场已确认 v1.6.5 的 Go Web 回读可以成功登录并显示 IP 状态，但浏览器自动填充仍可能使用不同凭据——配置界面保存的 Avalon 品牌默认规则常为 `root/空密码`，而真正可用的密码可能在其后的通配符/通用规则中。Go 回读会跳过空密码并选第一条非空匹配凭据，而旧自动填充 helper 只从 `root/root`、`root/空密码` 中选，导致浏览器拿到错误密码。现浏览器首个凭据改为与 Go 回读完全一致（第一条非空密码匹配），仅当它恰好是 `root/root` 时仍允许 `root/空密码` 单一回退；自定义/通配符密码不再被忽略。
+- **回归**：新增“保存的空密码品牌规则 + 通配符自定义密码/管理员密码”两组候选回归，确保浏览器自动填充与已成功的 Web 回读使用相同有效凭据。
+
 ## v1.6.6
 
 - **阿瓦隆旧版登录页兼容**：v1.6.5 用 `document.getElementById('passwd')` 判断 K230 哈希挑战页，但旧版 `index.html` 把可见密码输入框本身命名为 `id="passwd"`，会被误判为“等待 globalAuth”而永不提交。现仅当存在**独立的隐藏 `#passwd` 标记**时才按哈希挑战页等待；旧版页面仍走通用自动填充并提交，不再卡住。

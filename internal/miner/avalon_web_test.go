@@ -133,6 +133,17 @@ func TestAvalonWebReadback_DHCPAndCustomCredential(t *testing.T) {
 	}
 }
 
+func TestAvalonWebReadCredential_SkipsSavedEmptyAndSelectsWildcard(t *testing.T) {
+	matched := MatchCredentialsForMiner([]Credential{
+		{Brand: BrandAvalon, Username: "root", Password: ""},
+		{Brand: "*", Username: "root", Password: "wildcard-secret"},
+	}, BrandAvalon, "AvalonMiner 15xHY", "192.168.8.214")
+	got, ok := avalonWebReadCredential(matched)
+	if !ok || got.Username != "root" || got.Password != "wildcard-secret" {
+		t.Fatalf("readback credential=%+v ok=%v, want matching wildcard root credential", got, ok)
+	}
+}
+
 func TestAvalonNetworkCallbackMapping(t *testing.T) {
 	tests := []struct {
 		name     string
