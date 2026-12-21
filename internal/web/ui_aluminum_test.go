@@ -82,3 +82,28 @@ func TestAnodizedAluminiumShellAndFleetContract(t *testing.T) {
 		t.Fatal("fl table must not expose the removed cooling column")
 	}
 }
+
+func TestUpdatePromptHighlightsAndFasterRefresh(t *testing.T) {
+	html := string(ClientHTML)
+	for _, want := range []string{
+		`id="cliUpdTitle"`,
+		`id="cliUpdPublished"`,
+		`id="cliUpdHighlights"`,
+		`id="cliUpdHighlightsEmpty"`,
+		`id="cliUpdAutoTip"`,
+		`d.highlights`,
+		`30 * 60 * 1000`,
+		`visibilitychange`,
+		`更新客户端.bat`,
+	} {
+		if !strings.Contains(html, want) {
+			t.Fatalf("client update UI missing contract: %s", want)
+		}
+	}
+	server := string(ServerHTML)
+	for _, want := range []string{`id="updHighlights"`, `d.highlights`, `visibilitychange`} {
+		if !strings.Contains(server, want) {
+			t.Fatalf("server update UI missing contract: %s", want)
+		}
+	}
+}

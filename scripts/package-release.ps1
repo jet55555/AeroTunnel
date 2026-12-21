@@ -160,6 +160,29 @@ $WinZip = "AeroTunnel-Client-Windows-x64-v$CliVerNum.zip"
 $LinCliZip = "AeroTunnel-Client-Linux-v$CliVerNum.zip"
 $LinSrvZip = "AeroTunnel-Server-Linux-v$CliVerNum.zip"
 
+# Extract release notes and short highlights from CHANGELOG for GitHub Release / latest.json
+$releaseNotes = "AeroTunnel v$CliVerNum"
+$highlights = @()
+$changelogPath = Join-Path $Root "CHANGELOG.md"
+if (Test-Path -LiteralPath $changelogPath) {
+    $changelogText = Get-Content -LiteralPath $changelogPath -Raw -Encoding UTF8
+    $sectionPattern = '(?ms)^## v' + [regex]::Escape($CliVerNum) + '\s*\r?\n(.*?)(?=^## v|\z)'
+    $sectionMatch = [regex]::Match($changelogText, $sectionPattern)
+    if ($sectionMatch.Success) {
+        $sectionBody = $sectionMatch.Groups[1].Value.Trim()
+        if ($sectionBody -ne "") {
+            $releaseNotes = "# AeroTunnel v$CliVerNum`n`n" + $sectionBody
+            foreach ($line in ($sectionBody -split "`r?`n")) {
+                if ($line -match '^- (.+)$') {
+                    $plain = ($Matches[1] -replace '\*\*', '' -replace '`', '').Trim()
+                    if ($plain -ne "") { $highlights += $plain }
+                }
+            }
+        }
+    }
+}
+Write-TextLf (Join-Path $ReleaseDir "RELEASE_NOTES.md") ($releaseNotes + "`n")
+
 $sumLines = @()
 foreach ($name in @($WinZip, $LinCliZip, $LinSrvZip)) {
     $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $ReleaseDir $name)).Hash.ToLowerInvariant()
@@ -172,6 +195,7 @@ $manifest = [ordered]@{
     version      = $CliVerNum
     published_at = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
     notes_url    = "$($Repo.TrimEnd('/'))/releases/tag/v$CliVerNum"
+    highlights   = @($highlights)
     assets       = [ordered]@{
         "windows-client-amd64" = [ordered]@{
             url    = "$baseUrl/$WinZip"

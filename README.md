@@ -25,9 +25,10 @@
 
 ---
 
-## 界面预览与核心卖点（v1.6.0）
+## 界面预览与核心卖点（v1.6.1）
 
 ### 1. 全品牌矿机局域网群控（蚂蚁 / 神马 / 阿瓦隆 / 茉莉 / 金贝 / iPollo / 冰河 / Bitdeer SEALMINER / Auradine Teraflux / 通用 4028 · 阳极铝 / 石墨 / 和纸三皮肤）
+- **v1.6.1 更新体验**：修复新版本提醒不及时——无更新检查结果缓存由 24 小时缩短到 10 分钟，切回控制台自动复查；更新弹窗展示版本、发布时间与「本次更新」要点，推荐双击 `更新客户端.bat` 自动升级；Release 说明与 `latest.json` 更新摘要自动生成。
 - **v1.6.0 UI 重设计**：左侧工作台侧栏 + 可见皮肤切换 **阳极铝 / 石墨 / 和纸**；阳极铝为银白与深空灰金属 + 钴蓝强调，石墨为石墨底 + 薄荷绿，和纸为暖米纸感 + 墨褐侧栏 + 苔绿与柿色；默认主题 **阳极铝夜间、石墨夜间、和纸日间**，可随时切换深浅；群控总览四张 KPI、矿机列表按「零算力 → 高温 → 正常」显式分组（组内 IP 升序），详情抽屉/模态/加密隧道页统一各皮肤材质；冰河品牌色采用独立极地青，避免与告警色混淆；阳极铝与石墨沿用原钛金工业中控的系统字体栈，KPI 与隧道状态大字为系统无衬线粗体，和纸使用衬线标题与数字；全部现有业务交互保留。
 - 纯 Go 零依赖本地网段并发扫描与自动巡检，完整适配**蚂蚁 Antminer**（含 S21e Hyd / S21 Pro / L9 实测与能效估算功耗）、**神马 WhatsMiner**（含 API 2.2.3 / M63S++ 水冷采集）与**阿瓦隆 Avalon**（含 1566HA / 15xHY 水冷均温与峰值阈值校准）；v1.4.0 新增第一批 P0 **只读**品牌 **Jasminer（茉莉）**、**Goldshell（金贝）**、**iPollo**、**IceRiver（冰河）**，v1.5.0 新增第二批 P1 **只读**品牌 **Bitdeer SEALMINER**、**Auradine Teraflux**，支持识别、遥测、矿池、台账与诊断；写入控制待真实样机验证后开放。
 - 矿机列表默认先按 IP 排序，但将 **0 算力（含离线）排在最前、高温告警其次、其余正常最后**；同组内按 IP 数值升序。
@@ -195,12 +196,14 @@ AeroTunnel 针对**合并挖矿（单连接一机多收）**与**双挖（单机
 - **客户端**：将对应架构的 `aerotunnel-client-linux-*` 与 `scripts/install-client.sh` 上传到 Linux/OpenWrt，执行 `bash install-client.sh` 即可完成部署；升级时选择 `6. 升级客户端（保留 data）`。
 
 ### 4. Windows 客户端升级（配置不动，矿机自动重连）
-新版包文件名带版本号，例如 `AeroTunnel-Client-Windows-x64-v1.6.0.zip`，包内附 **《升级说明.txt》**。
+新版包文件名带版本号，例如 `AeroTunnel-Client-Windows-x64-v1.6.1.zip`，包内附 **《升级说明.txt》**。
 
 **推荐一键自动升级**：
 1. 直接双击客户端目录的 **`更新客户端.bat`**（或 `update-client.bat`），无需先手动下载新版。
 2. 脚本调用客户端内置更新引擎：读取 GitHub 最新 Release 的 `latest.json` → 自动下载 Windows 客户端包 → SHA-256 校验 → 停止计划任务/进程 → 备份旧 exe 为 `aerotunnel-client.exe.bak-<时间戳>` → 替换 → 自动重启并打印新版本号。
 3. `data/` 目录不会改动；矿机连接会短暂断开几秒后自动重连。
+
+![客户端新版本弹窗 - 展示发布时间与本次更新要点](docs/screenshots/client-update-modal.png)
 
 - **离线升级**：解压新版 zip，把 `aerotunnel-client.exe` 复制到旧目录并改名为 `aerotunnel-client-windows-amd64.exe`，然后执行 `update-client.bat -NewExe .\aerotunnel-client-windows-amd64.exe`（旧版批处理可执行 `powershell -ExecutionPolicy Bypass -File .\update-client.ps1 -InstallDir . -NewExe .\aerotunnel-client-windows-amd64.exe`）。
 - **旧版目录自动升级**：若旧目录的 `update-client.ps1` 还是旧版，可先执行 `irm https://github.com/jet55555/AeroTunnel/releases/latest/download/update.ps1 | iex` 或手动更新脚本；新包已内置自动下载逻辑。

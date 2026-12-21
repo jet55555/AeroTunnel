@@ -3,6 +3,13 @@
 All notable changes to AeroTunnel are documented here.
 The project uses a unified product version for server and client releases.
 
+## v1.6.1
+
+- **新版本提醒更及时**：修复“已是最新”缓存 24 小时导致新版本发布后不提示；无更新缓存缩短为 10 分钟，发现新版本缓存 24 小时，切回控制台或每 30 分钟自动复查。
+- **更新弹窗升级**：发现新版本时显示当前版本 → 最新版本、发布时间和「本次更新」摘要；推荐双击 `更新客户端.bat` 自动下载升级，命令行、旧版远程脚本与回滚移入可展开区域。
+- **更新清单与 Release 说明**：`latest.json` 新增 `highlights` 更新摘要；GitHub Release 正文改用 `CHANGELOG.md` 对应版本自动生成，不再只有提交列表；服务端控制台同步展示更新摘要。
+- **升级说明优化**：README、UPGRADE、Windows 安装说明与包内升级说明统一为自动更新流程，补充旧版脚本一次性更新与离线升级说明。
+
 ## v1.6.0
 
 - **UI 重设计正式落地 — 阳极铝 / 石墨 / 和纸三皮肤定稿**：

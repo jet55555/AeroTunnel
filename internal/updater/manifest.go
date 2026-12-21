@@ -38,6 +38,7 @@ type Manifest struct {
 	Version     string           `json:"version"`
 	PublishedAt string           `json:"published_at"`
 	NotesURL    string           `json:"notes_url"`
+	Highlights  []string         `json:"highlights,omitempty"`
 	Assets      map[string]Asset `json:"assets"`
 }
 
@@ -49,6 +50,7 @@ type CheckResult struct {
 	UpdateAvailable bool             `json:"update_available"`
 	NotesURL        string           `json:"notes_url,omitempty"`
 	PublishedAt     string           `json:"published_at,omitempty"`
+	Highlights      []string         `json:"highlights,omitempty"`
 	Assets          map[string]Asset `json:"assets,omitempty"`
 	UpdateCommand   string           `json:"update_command,omitempty"`
 	RemoteCommand   string           `json:"remote_command,omitempty"`
@@ -79,6 +81,7 @@ func FetchManifestWithClient(ctx context.Context, hc *http.Client, manifestURL, 
 		return res
 	}
 	req.Header.Set("Accept", "application/json")
+	req.Header.Set("Cache-Control", "no-cache")
 	if strings.TrimSpace(userAgent) != "" {
 		req.Header.Set("User-Agent", userAgent)
 	}
@@ -121,6 +124,16 @@ func FetchManifestWithClient(ctx context.Context, hc *http.Client, manifestURL, 
 	res.UpdateAvailable = CompareVersions(latest, NormalizeVersion(currentVersion)) > 0
 	if nu, err := url.Parse(strings.TrimSpace(m.NotesURL)); err == nil && IsHTTPURL(nu) {
 		res.NotesURL = nu.String()
+	}
+	for _, item := range m.Highlights {
+		item = strings.TrimSpace(item)
+		if item == "" {
+			continue
+		}
+		res.Highlights = append(res.Highlights, item)
+		if len(res.Highlights) >= 20 {
+			break
+		}
 	}
 	if len(m.Assets) > 0 {
 		clean := make(map[string]Asset, len(m.Assets))

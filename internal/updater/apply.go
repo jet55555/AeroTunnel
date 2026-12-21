@@ -111,6 +111,12 @@ func Run(ctx context.Context, opts Options) (*Result, error) {
 		fmt.Fprintf(out, "[OK] 当前已是最新版本 v%s（远程 v%s），无需更新。如需强制重装请加 -update-force。\n", res.CurrentVersion, chk.LatestVersion)
 		return res, nil
 	}
+	if len(chk.Highlights) > 0 {
+		fmt.Fprintln(out, "==> 本次更新:")
+		for _, item := range chk.Highlights {
+			fmt.Fprintf(out, "    - %s\n", item)
+		}
+	}
 
 	assetKey, asset, ok := selectAsset(chk.Assets, opts.Role, goos, goarch)
 	if !ok {

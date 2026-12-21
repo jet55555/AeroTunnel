@@ -20,8 +20,9 @@ import (
 var DefaultUpdateManifestURL = ""
 
 const (
-	updateSuccessTTL = 24 * time.Hour
-	updateFailureTTL = 30 * time.Minute
+	updateAvailableTTL = 24 * time.Hour
+	updateCurrentTTL   = 10 * time.Minute
+	updateFailureTTL   = 10 * time.Minute
 )
 
 type updateAsset = updater.Asset
@@ -68,7 +69,11 @@ func (wc *WebConsole) checkUpdate(ctx context.Context, force bool) updateCheckRe
 	if !force && wc.updater.cached != nil {
 		ttl := updateFailureTTL
 		if wc.updater.cached.OK {
-			ttl = updateSuccessTTL
+			if wc.updater.cached.UpdateAvailable {
+				ttl = updateAvailableTTL
+			} else {
+				ttl = updateCurrentTTL
+			}
 		}
 		if time.Since(wc.updater.last) < ttl {
 			out := *wc.updater.cached

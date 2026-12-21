@@ -18,7 +18,7 @@ func TestServerCheckUpdateCachesAndBuildsCommands(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		atomic.AddInt32(&hits, 1)
 		w.Header().Set("Content-Type", "application/json")
-		fmt.Fprint(w, `{"version":"1.0.14","notes_url":"https://example.com/releases/v1.0.14"}`)
+		fmt.Fprint(w, `{"version":"1.0.14","notes_url":"https://example.com/releases/v1.0.14","highlights":["显示本次更新内容"]}`)
 	}))
 	defer srv.Close()
 
@@ -39,6 +39,9 @@ func TestServerCheckUpdateCachesAndBuildsCommands(t *testing.T) {
 	}
 	if !strings.Contains(first.RemoteCommand, "update.sh") {
 		t.Fatalf("missing remote script command: %q", first.RemoteCommand)
+	}
+	if len(first.Highlights) != 1 || first.Highlights[0] != "显示本次更新内容" {
+		t.Fatalf("missing update highlights: %+v", first.Highlights)
 	}
 
 	second := panel.checkUpdate(context.Background(), false)

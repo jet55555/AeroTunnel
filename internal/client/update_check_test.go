@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"aerotunnel/internal/config"
 	"aerotunnel/internal/proxy"
@@ -39,6 +40,7 @@ func TestFetchUpdateManifest(t *testing.T) {
 			"version":"1.0.10",
 			"published_at":"2026-12-18T00:00:00Z",
 			"notes_url":"https://example.com/releases/v1.0.10",
+			"highlights":[" 更新提示更及时 ","显示本次更新内容",""],
 			"assets":{
 				"windows-client-amd64":{"url":"https://example.com/a.zip","sha256":"ABC"},
 				"evil":{"url":"javascript:alert(1)","sha256":"x"}
@@ -53,6 +55,9 @@ func TestFetchUpdateManifest(t *testing.T) {
 	}
 	if res.LatestVersion != "1.0.10" || res.NotesURL != "https://example.com/releases/v1.0.10" {
 		t.Fatalf("unexpected fields: %+v", res)
+	}
+	if len(res.Highlights) != 2 || res.Highlights[0] != "更新提示更及时" || res.Highlights[1] != "显示本次更新内容" {
+		t.Fatalf("unexpected highlights: %+v", res.Highlights)
 	}
 	if len(res.Assets) != 1 || res.Assets["windows-client-amd64"].SHA256 != "abc" {
 		t.Fatalf("unsafe asset was not filtered: %+v", res.Assets)
@@ -106,9 +111,41 @@ func TestCheckUpdateCachesAndForces(t *testing.T) {
 	if got := atomic.LoadInt32(&hits); got != 1 {
 		t.Fatalf("expected 1 upstream request, got %d", got)
 	}
-	_ = wc.checkUpdate(context.Background(), true)
+	wc.updater.last = time.Now().Add(-updateCurrentTTL - time.Second)
+	third := wc.checkUpdate(context.Background(), false)
+	if third.Cached {
+		t.Fatalf("expected stale up-to-date cache to refresh, got %+v", third)
+	}
 	if got := atomic.LoadInt32(&hits); got != 2 {
+		t.Fatalf("expected stale cache refresh to hit upstream, got %d", got)
+	}
+	_ = wc.checkUpdate(context.Background(), true)
+	if got := atomic.LoadInt32(&hits); got != 3 {
 		t.Fatalf("expected forced refresh to hit upstream, got %d", got)
+	}
+}
+
+func TestCheckUpdateAvailableUsesLongCache(t *testing.T) {
+	var hits int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		atomic.AddInt32(&hits, 1)
+		fmt.Fprint(w, `{"version":"1.0.10","highlights":["更新提示修复"]}`)
+	}))
+	defer srv.Close()
+
+	cfg := &config.ClientConfig{UpdateManifestURL: srv.URL}
+	wc := &WebConsole{cfg: cfg, logger: proxy.NewLogBuffer(50), version: "1.0.9", updater: newUpdateChecker()}
+	first := wc.checkUpdate(context.Background(), false)
+	if !first.OK || !first.UpdateAvailable || len(first.Highlights) != 1 {
+		t.Fatalf("unexpected first result: %+v", first)
+	}
+	wc.updater.last = time.Now().Add(-2 * time.Hour)
+	second := wc.checkUpdate(context.Background(), false)
+	if !second.Cached || !second.UpdateAvailable {
+		t.Fatalf("expected available update to stay cached, got %+v", second)
+	}
+	if got := atomic.LoadInt32(&hits); got != 1 {
+		t.Fatalf("expected 1 upstream request, got %d", got)
 	}
 }
 

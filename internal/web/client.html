@@ -520,6 +520,30 @@ html[data-skin="washi"] .switch-row{border-radius:12px;border-color:var(--line);
 html[data-skin="washi"][data-theme="dark"] .card,
 html[data-skin="washi"][data-theme="dark"] .sheet{background-image:repeating-linear-gradient(25deg,rgba(255,255,255,.025) 0 1px,transparent 1px 6px),repeating-linear-gradient(155deg,rgba(0,0,0,.08) 0 1px,transparent 1px 9px),linear-gradient(150deg,var(--panel-2),var(--panel))}
 html[data-skin="washi"][data-theme="dark"] .aero-live-badge{border-color:var(--ok-soft)}
+
+/* Client update dialog: release highlights + recommended auto-update path */
+.upd-sheet{max-width:640px;max-height:calc(100vh - 32px);overflow-y:auto}
+.upd-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:11px}
+.upd-kicker{font-size:9px;letter-spacing:1.35px;font-weight:720;color:var(--accent);text-transform:uppercase;margin-bottom:4px}
+.upd-title{font-size:20px;line-height:1.3;font-weight:700;letter-spacing:-.25px;color:var(--text)}
+.upd-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.upd-date{font-size:10.5px;color:var(--muted)}
+.upd-meta a.btn-sm{border:1px solid var(--line);border-radius:9px;padding:4px 9px;color:var(--text-2);text-decoration:none;font-size:11px}
+.upd-meta a.btn-sm:hover{color:var(--text);border-color:var(--line-strong)}
+.upd-notes{background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:12px}
+.upd-notes-label{font-size:10px;letter-spacing:1.05px;font-weight:720;color:var(--muted);text-transform:uppercase;margin-bottom:7px}
+.upd-notes-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.upd-notes-list li{position:relative;padding-left:14px;color:var(--text-2);font-size:12px;line-height:1.65}
+.upd-notes-list li::before{content:"";position:absolute;left:0;top:8px;width:5px;height:5px;border-radius:50%;background:var(--accent)}
+.upd-notes-empty{font-size:11.5px;color:var(--text-2);line-height:1.65}
+.upd-autotip{display:flex;align-items:flex-start;gap:9px;padding:10px 12px;border-radius:11px;background:var(--accent-soft);border:1px solid var(--line);margin-bottom:12px;font-size:12px;line-height:1.6;color:var(--text-2)}
+.upd-autotip b{color:var(--text)}
+.upd-autotip code{font-family:var(--mono,ui-monospace,Consolas,monospace);font-size:10.5px;background:var(--panel-3);border-radius:4px;padding:1px 4px}
+.upd-ic{width:17px;height:17px;display:block;flex:0 0 auto;color:var(--accent);margin-top:1px}
+.upd-adv{margin-bottom:12px}
+.upd-adv summary{cursor:pointer;font-size:11.5px;font-weight:600;color:var(--text-2);padding:5px 0;user-select:none;outline:none}
+.upd-adv summary:hover{color:var(--text)}
+.upd-adv[open] summary{margin-bottom:9px;color:var(--text)}
 </style>
 </head>
 <body>
@@ -781,40 +805,56 @@ html[data-skin="washi"][data-theme="dark"] .aero-live-badge{border-color:var(--o
 
 <!-- CLIENT ONE-LINE UPDATE SHEET -->
 <div id="updateModal" class="modal-mask hidden">
-  <div class="sheet" style="max-width:580px">
-    <div class="card-head">
-      <div class="card-title">客户端一行更新</div>
+  <div class="sheet upd-sheet">
+    <div class="upd-head">
+      <div>
+        <div class="upd-kicker">AEROTUNNEL UPDATE</div>
+        <div class="upd-title" id="cliUpdTitle">检查客户端更新</div>
+      </div>
       <button class="btn-sm" id="closeUpdateBtn">✕</button>
     </div>
-    <div class="row" style="justify-content:space-between;margin-bottom:14px">
+    <div class="upd-meta">
       <div class="row" style="gap:8px">
         <span class="badge b-blue nums" id="cliUpdCurVer">当前 v-</span>
         <span class="badge b-green nums" id="cliUpdLatestVer">最新 v-</span>
       </div>
+      <span class="upd-date" id="cliUpdPublished"></span>
       <a id="cliUpdNotesLink" class="btn-sm hidden" target="_blank" rel="noopener" style="text-decoration:none">查看发布说明</a>
     </div>
-    <div class="field">
-      <div class="row" style="justify-content:space-between;margin-bottom:6px">
-        <label style="margin:0">方式一：客户端内置一行更新（推荐，在客户端目录执行）</label>
-        <button type="button" class="btn-sm" id="cliCopyUpdBtn">复制命令</button>
-      </div>
-      <pre id="cliUpdCmd" style="margin:0;padding:10px 12px;border-radius:10px;background:var(--surface-2);border:1px solid var(--border);font-size:12px;white-space:pre-wrap;word-break:break-all"></pre>
+    <div class="upd-notes" id="cliUpdHighlightsWrap">
+      <div class="upd-notes-label" id="cliUpdHighlightsLabel">本次更新</div>
+      <ul class="upd-notes-list" id="cliUpdHighlights"></ul>
+      <div class="upd-notes-empty hidden" id="cliUpdHighlightsEmpty">暂无更新摘要，请查看发布说明了解本次更新内容。</div>
     </div>
-    <div class="field">
-      <div class="row" style="justify-content:space-between;margin-bottom:6px">
-        <label style="margin:0">方式二：远程一行更新脚本（兼容旧版本）</label>
-        <button type="button" class="btn-sm" id="cliCopyRemoteBtn">复制命令</button>
-      </div>
-      <pre id="cliUpdRemoteCmd" style="margin:0;padding:10px 12px;border-radius:10px;background:var(--surface-2);border:1px solid var(--border);font-size:12px;white-space:pre-wrap;word-break:break-all"></pre>
+    <div class="upd-autotip" id="cliUpdAutoTip">
+      <svg class="upd-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 20h14"/></svg>
+      <div>推荐升级：双击客户端目录里的 <b>更新客户端.bat</b>，自动下载、SHA-256 校验、备份旧版并重启；<code>data\</code> 配置保持不变。重启会短暂断开矿机连接，通常几秒内自动重连。</div>
     </div>
-    <div class="field" style="margin-bottom:14px">
-      <div class="row" style="justify-content:space-between;margin-bottom:6px">
-        <label style="margin:0">一键回滚（恢复最近一次备份）</label>
-        <button type="button" class="btn-sm" id="cliCopyRollbackBtn">复制命令</button>
+    <details class="upd-adv" id="cliUpdAdvanced">
+      <summary>命令行更新、旧版远程脚本与回滚</summary>
+      <div class="field">
+        <div class="row" style="justify-content:space-between;margin-bottom:6px">
+          <label style="margin:0">方式一：客户端内置一行更新（在客户端目录执行）</label>
+          <button type="button" class="btn-sm" id="cliCopyUpdBtn">复制命令</button>
+        </div>
+        <pre id="cliUpdCmd" style="margin:0;padding:10px 12px;border-radius:10px;background:var(--surface-2);border:1px solid var(--border);font-size:12px;white-space:pre-wrap;word-break:break-all"></pre>
       </div>
-      <pre id="cliUpdRollbackCmd" style="margin:0;padding:10px 12px;border-radius:10px;background:var(--surface-2);border:1px solid var(--border);font-size:12px;white-space:pre-wrap;word-break:break-all"></pre>
-      <div class="stat-label" style="margin-top:8px;line-height:1.55">升级过程自动校验 SHA-256、备份旧程序并自动重启，不改动 data 目录；重启会短暂断开矿机，几秒内自动重连。</div>
-    </div>
+      <div class="field">
+        <div class="row" style="justify-content:space-between;margin-bottom:6px">
+          <label style="margin:0">方式二：远程一行更新脚本（兼容旧版本）</label>
+          <button type="button" class="btn-sm" id="cliCopyRemoteBtn">复制命令</button>
+        </div>
+        <pre id="cliUpdRemoteCmd" style="margin:0;padding:10px 12px;border-radius:10px;background:var(--surface-2);border:1px solid var(--border);font-size:12px;white-space:pre-wrap;word-break:break-all"></pre>
+      </div>
+      <div class="field" style="margin-bottom:14px">
+        <div class="row" style="justify-content:space-between;margin-bottom:6px">
+          <label style="margin:0">一键回滚（恢复最近一次备份）</label>
+          <button type="button" class="btn-sm" id="cliCopyRollbackBtn">复制命令</button>
+        </div>
+        <pre id="cliUpdRollbackCmd" style="margin:0;padding:10px 12px;border-radius:10px;background:var(--surface-2);border:1px solid var(--border);font-size:12px;white-space:pre-wrap;word-break:break-all"></pre>
+        <div class="stat-label" style="margin-top:8px;line-height:1.55">升级过程自动校验 SHA-256、备份旧程序并自动重启，不改动 data 目录；重启会短暂断开矿机，几秒内自动重连。</div>
+      </div>
+    </details>
     <div class="row" style="justify-content:flex-end">
       <button class="btn-sm" id="cliRecheckUpdBtn">重新检查</button>
       <button class="btn-primary" id="okUpdateBtn">关闭</button>
@@ -1400,16 +1440,32 @@ async function copyText(txt) {
   try { document.execCommand('copy'); toast('已复制到剪贴板'); } catch (e) { toast('复制失败，请手动复制', true); }
   document.body.removeChild(ta);
 }
+function fmtUpdateDate(s) {
+  if (!s) return '';
+  const d = new Date(s);
+  if (isNaN(d.getTime())) return String(s);
+  try {
+    return d.toLocaleString('zh-CN', { year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', hour12:false });
+  } catch (e) { return String(s); }
+}
 function renderClientUpdateModal(d) {
   const cur = (d && d.current_version) ? d.current_version : (document.getElementById('verTag').textContent || '').replace(/^v/, '');
   document.getElementById('cliUpdCurVer').textContent = '当前 v' + (cur || '-');
+  const titleEl = document.getElementById('cliUpdTitle');
+  const autoTip = document.getElementById('cliUpdAutoTip');
+  const publishedEl = document.getElementById('cliUpdPublished');
+  publishedEl.textContent = (d && d.published_at) ? ('发布于 ' + fmtUpdateDate(d.published_at)) : '';
   const latestEl = document.getElementById('cliUpdLatestVer');
   if (d && d.ok && d.latest_version) {
+    titleEl.textContent = d.update_available ? ('发现新版本 v' + d.latest_version) : '客户端已是最新版本';
     latestEl.textContent = (d.update_available ? '新版本 v' : '已是最新 v') + d.latest_version;
     latestEl.className = 'badge nums ' + (d.update_available ? 'b-warn' : 'b-green');
+    autoTip.classList.toggle('hidden', !d.update_available);
   } else {
+    titleEl.textContent = '检查客户端更新';
     latestEl.textContent = (d && d.error) ? d.error : '未获取到远程版本';
     latestEl.className = 'badge b-gray';
+    autoTip.classList.add('hidden');
   }
   const link = document.getElementById('cliUpdNotesLink');
   if (d && d.notes_url && isSafeLink(d.notes_url)) {
@@ -1417,6 +1473,25 @@ function renderClientUpdateModal(d) {
     link.classList.remove('hidden');
   } else {
     link.classList.add('hidden');
+  }
+  const hlWrap = document.getElementById('cliUpdHighlightsWrap');
+  const hlList = document.getElementById('cliUpdHighlights');
+  const hlEmpty = document.getElementById('cliUpdHighlightsEmpty');
+  const hlLabel = document.getElementById('cliUpdHighlightsLabel');
+  const highlights = (d && Array.isArray(d.highlights)) ? d.highlights.filter(x => typeof x === 'string' && x.trim()) : [];
+  hlList.innerHTML = '';
+  if (d && d.ok && d.latest_version) {
+    hlWrap.classList.remove('hidden');
+    hlLabel.textContent = d.update_available ? '本次更新' : '当前版本更新内容';
+    highlights.slice(0, 12).forEach(item => {
+      const li = document.createElement('li');
+      li.textContent = item.trim();
+      hlList.appendChild(li);
+    });
+    hlList.classList.toggle('hidden', highlights.length === 0);
+    hlEmpty.classList.toggle('hidden', highlights.length > 0);
+  } else {
+    hlWrap.classList.add('hidden');
   }
   const cliCmd = (d && d.update_command) || '.\\aerotunnel-client.exe -update';
   document.getElementById('cliUpdCmd').textContent = cliCmd;
@@ -1499,7 +1574,7 @@ document.querySelectorAll('[data-view-set]').forEach(b => b.onclick = () => setC
 window.AeroClient = { api, apiURL, toast, esc, fmtClock, fmtStamp, fmtDur, parseIPv4Num, getToken: () => cliToken, getActiveView: () => activeCliView };
 (function loadFleetModule() {
   const s = document.createElement('script');
-  s.src = apiURL('/assets/client_fleet.js?v=1.6.0');
+  s.src = apiURL('/assets/client_fleet.js?v=1.6.1');
   s.defer = true;
   s.onload = () => setCliView(activeCliView);
   document.body.appendChild(s);
@@ -1515,7 +1590,12 @@ setInterval(() => {
   if (document.getElementById('cliLoginView').classList.contains('hidden')) {
     checkUpdate(false).catch(() => {});
   }
-}, 6 * 3600 * 1000);
+}, 30 * 60 * 1000);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && document.getElementById('cliLoginView').classList.contains('hidden')) {
+    checkUpdate(false).catch(() => {});
+  }
+});
 setInterval(() => {
   if (document.getElementById('cliLoginView').classList.contains('hidden')) {
     refresh(false).catch(() => {});

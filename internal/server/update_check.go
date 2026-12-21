@@ -12,8 +12,9 @@ import (
 )
 
 const (
-	updateSuccessTTL = 24 * time.Hour
-	updateFailureTTL = 30 * time.Minute
+	updateAvailableTTL = 24 * time.Hour
+	updateCurrentTTL   = 10 * time.Minute
+	updateFailureTTL   = 10 * time.Minute
 )
 
 type updateChecker struct {
@@ -57,7 +58,11 @@ func (p *PanelServer) checkUpdate(ctx context.Context, force bool) updater.Check
 	if !force && p.updater.cached != nil {
 		ttl := updateFailureTTL
 		if p.updater.cached.OK {
-			ttl = updateSuccessTTL
+			if p.updater.cached.UpdateAvailable {
+				ttl = updateAvailableTTL
+			} else {
+				ttl = updateCurrentTTL
+			}
 		}
 		if time.Since(p.updater.last) < ttl {
 			out := *p.updater.cached

@@ -1495,7 +1495,7 @@ canvas{width:100%;height:200px;display:block}
   <div class="sheet" style="max-width:640px">
     <div class="sheet-head">
       <div class="sheet-title-wrap">
-        <h3>服务端一行更新</h3>
+        <h3 id="updTitle">服务端一行更新</h3>
         <p id="updSubtitle">检查更新并复制一行升级命令（自动校验 SHA-256、备份旧版、不改动 data/）</p>
       </div>
       <button type="button" class="btn-icon" id="closeUpdateBtn" aria-label="关闭">✕</button>
@@ -1507,6 +1507,11 @@ canvas{width:100%;height:200px;display:block}
           <span class="badge b-green nums" id="updLatestVer">最新 v-</span>
         </div>
         <a id="updNotesLink" class="btn-sm hidden" target="_blank" rel="noopener" style="text-decoration:none">查看发布说明</a>
+      </div>
+      <div class="group-box" id="updHighlightsWrap" style="display:none">
+        <div class="group-label"><span id="updHighlightsLabel">本次更新</span></div>
+        <ul id="updHighlights" style="margin:0;padding-left:18px;line-height:1.8;font-size:13px;color:var(--text-2)"></ul>
+        <div id="updHighlightsEmpty" class="stat-label hidden" style="line-height:1.6">暂无更新摘要，请查看发布说明了解本次更新内容。</div>
       </div>
       <div class="group-box">
         <div class="group-label"><span>方式一：程序内置一行更新（推荐）</span><button type="button" class="btn-sm" id="copyCliUpdBtn">复制命令</button></div>
@@ -1765,9 +1770,11 @@ function renderUpdateModal(d) {
   document.getElementById('updCurVer').textContent = '当前 v' + (cur || '-');
   const latestEl = document.getElementById('updLatestVer');
   if (d && d.ok && d.latest_version) {
+    document.getElementById('updTitle').textContent = d.update_available ? ('发现新版本 v' + d.latest_version) : '服务端已是最新版本';
     latestEl.textContent = (d.update_available ? '新版本 v' : '已是最新 v') + d.latest_version;
     latestEl.className = 'badge nums ' + (d.update_available ? 'b-warn' : 'b-green');
   } else {
+    document.getElementById('updTitle').textContent = '检查服务端更新';
     latestEl.textContent = (d && d.error) ? d.error : '未获取到远程版本';
     latestEl.className = 'badge b-gray';
   }
@@ -1777,6 +1784,21 @@ function renderUpdateModal(d) {
     link.classList.remove('hidden');
   } else {
     link.classList.add('hidden');
+  }
+  const hlWrap = document.getElementById('updHighlightsWrap');
+  const hlList = document.getElementById('updHighlights');
+  const hlEmpty = document.getElementById('updHighlightsEmpty');
+  const hlLabel = document.getElementById('updHighlightsLabel');
+  const highlights = (d && Array.isArray(d.highlights)) ? d.highlights.filter(x => typeof x === 'string' && x.trim()) : [];
+  hlList.innerHTML = '';
+  if (d && d.ok && d.latest_version) {
+    hlWrap.style.display = '';
+    hlLabel.textContent = d.update_available ? '本次更新' : '当前版本更新内容';
+    highlights.slice(0, 12).forEach(item => { const li = document.createElement('li'); li.textContent = item.trim(); hlList.appendChild(li); });
+    hlList.classList.toggle('hidden', highlights.length === 0);
+    hlEmpty.classList.toggle('hidden', highlights.length > 0);
+  } else {
+    hlWrap.style.display = 'none';
   }
   document.getElementById('updCliCmd').textContent = (d && d.update_command) || './aerotunnel-server -update';
   document.getElementById('updRemoteCmd').textContent = (d && d.remote_command) || '请先配置 update_manifest_url 后生成远程一行脚本命令';
@@ -3191,6 +3213,12 @@ window.addEventListener('resize', () => {
   }
 });
 
+setInterval(() => {
+  if (!document.getElementById('appView').classList.contains('hidden')) checkServerUpdate(false);
+}, 30 * 60 * 1000);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && !document.getElementById('appView').classList.contains('hidden')) checkServerUpdate(false);
+});
 setInterval(() => {
   if (!document.getElementById('appView').classList.contains('hidden')) {
     if (activeTab === 'overview') loadOverview();

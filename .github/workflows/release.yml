@@ -43,8 +43,13 @@ jobs:
             Write-Host "Release $tag already exists; skipping auto-publish to preserve existing notes and assets."
             exit 0
           }
-          $files = Get-ChildItem release -File | ForEach-Object { $_.FullName }
-          gh release create $tag $files --title "AeroTunnel $tag" --generate-notes
+          $files = Get-ChildItem release -File | Where-Object { $_.Name -ne 'RELEASE_NOTES.md' } | ForEach-Object { $_.FullName }
+          $notesFile = Join-Path (Get-Location) 'release\RELEASE_NOTES.md'
+          if (Test-Path -LiteralPath $notesFile) {
+            gh release create $tag $files --title "AeroTunnel $tag" --notes-file $notesFile
+          } else {
+            gh release create $tag $files --title "AeroTunnel $tag" --generate-notes
+          }
           if ($LASTEXITCODE -ne 0) {
             exit $LASTEXITCODE
           }
