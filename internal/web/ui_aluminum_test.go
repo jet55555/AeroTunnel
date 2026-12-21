@@ -9,18 +9,14 @@ func TestAnodizedAluminiumShellAndFleetContract(t *testing.T) {
 	html := string(ClientHTML)
 	for _, want := range []string{
 		`data-skin="aluminum"`,
-		`data-skin-set="aluminum"`,
-		`data-skin-set="graphite"`,
-		`data-skin-set="washi"`,
-		`title="阳极铝"`,
-		`title="石墨"`,
-		`title="和纸"`,
-		`data-theme-set="light"`,
-		`data-theme-set="dark"`,
 		`<html lang="zh-CN" data-theme="dark" data-skin="aluminum">`,
-		`const SKIN_DEFAULT_THEME = { aluminum: 'dark', graphite: 'dark', washi: 'light' };`,
-		`applyTheme(localStorage.getItem('aero_client_theme') || SKIN_DEFAULT_THEME[savedSkin] || 'dark');`,
-		`applyTheme(SKIN_DEFAULT_THEME[b.dataset.skinSet] || 'dark');`,
+		`id="aeroThemeToggle"`,
+		`class="aero-theme-corner"`,
+		`id="aeroLogoRing"`,
+		`const savedTheme =`,
+		`applyTheme(savedTheme === 'light' ? 'light' : 'dark');`,
+		`aeroThemeToggle.onclick =`,
+		`client_fleet.js?v=1.6.8`,
 		`id="aeroSidebar"`,
 		`id="aeroPageTitle"`,
 		`id="aeroPageSub"`,
@@ -36,11 +32,19 @@ func TestAnodizedAluminiumShellAndFleetContract(t *testing.T) {
 		}
 	}
 	for _, removed := range []string{
+		`data-skin-set="aluminum"`,
+		`data-skin-set="graphite"`,
+		`data-skin-set="washi"`,
 		`data-skin-set="morandi"`,
 		`data-skin-set="apple"`,
 		`data-skin-set="titanium"`,
 		`data-skin-set="indigo"`,
 		`data-skin-set="ember"`,
+		`data-theme-set="light"`,
+		`data-theme-set="dark"`,
+		`id="cliThemeToggle"`,
+		`SKIN_DEFAULT_THEME`,
+		`function applySkin(`,
 	} {
 		if strings.Contains(html, removed) {
 			t.Fatalf("client.html still exposes removed skin option: %s", removed)
@@ -50,12 +54,20 @@ func TestAnodizedAluminiumShellAndFleetContract(t *testing.T) {
 	js := string(ClientFleetJS)
 	for _, want := range []string{
 		`[data-skin="aluminum"] #fleetView`,
-		`[data-skin="graphite"] #fleetView`,
-		`[data-skin="washi"] #fleetView`,
+		`[data-skin="aluminum"][data-theme="dark"] #fleetView`,
 		`--fl-ir:#5fd7d1`,
-		`--fl-ir:#0e7c86`,
+		`--fl-ir:#2c8a9d`,
 		`--fl-ir:#70c6c2`,
 		`k === 'iceriver') { col = 'var(--fl-ir)'`,
+		`id="flBrandMore"`,
+		`class="fl-more-select"`,
+		`function syncBrandTabs`,
+		`#flBrandSeg > button:nth-child(n+4)`,
+		`@media (max-width:1200px)`,
+		`option[data-count-id]`,
+		`点击「扫描网段」自动探测本机局域网`,
+		`tr.fl-row-zero td:first-child { background:transparent;`,
+		`class="fl-model-cell"`,
 		`id="flAttentionCount"`,
 		`id="flPanelCount"`,
 		`class="fl-panel-head"`,
@@ -75,6 +87,9 @@ func TestAnodizedAluminiumShellAndFleetContract(t *testing.T) {
 		if strings.Contains(js, removed) {
 			t.Fatalf("client_fleet.js still contains removed skin styles: %s", removed)
 		}
+	}
+	if strings.Contains(js, `点击右上角「扫描网段」`) {
+		t.Fatal("fleet scan hint must not say 右上角")
 	}
 	if strings.Contains(js, `k === 'iceriver') { col = 'var(--fl-err)'`) {
 		t.Fatal("IceRiver brand colour must not use the danger/error colour")

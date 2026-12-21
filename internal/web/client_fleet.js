@@ -376,38 +376,38 @@
          selectable palettes share the reviewed layout.
          ================================================================ */
       [data-skin="aluminum"] #fleetView {
-        --fl-surface:#e9edf0; --fl-surface-2:#f8f9fa; --fl-hover:#dce6ee;
-        --fl-border:rgba(44,62,78,.14); --fl-border-strong:rgba(44,62,78,.24);
-        --fl-text:#1b2a37; --fl-text-2:#495d6d; --fl-muted:#6f818f;
-        --fl-accent:#1e65bd; --fl-accent-solid:#1e65bd; --fl-accent-soft:rgba(30,101,189,.11);
-        --fl-ok:#187663; --fl-ok-soft:rgba(24,118,99,.10);
-        --fl-warn:#ad5f14; --fl-warn-soft:rgba(173,95,20,.10);
-        --fl-err:#b43f45; --fl-err-soft:rgba(180,63,69,.09);
-        --fl-ba:#1e6b91; --fl-ba-soft:rgba(30,107,145,.10);
+        --fl-surface:#ffffff; --fl-surface-2:#f5f9fd; --fl-hover:#eaf3fd;
+        --fl-border:rgba(112,139,166,.17); --fl-border-strong:rgba(98,125,153,.27);
+        --fl-text:#162536; --fl-text-2:#40536a; --fl-muted:#788a9f;
+        --fl-accent:#2868c8; --fl-accent-solid:#2868c8; --fl-accent-soft:rgba(46,112,210,.10);
+        --fl-ok:#1a9d77; --fl-ok-soft:rgba(26,157,119,.10);
+        --fl-warn:#d18a24; --fl-warn-soft:rgba(212,145,37,.11);
+        --fl-err:#df6b32; --fl-err-soft:rgba(228,111,53,.10);
+        --fl-ba:#2f7fb8; --fl-ba-soft:rgba(47,127,184,.10);
         --fl-bw:#6b56a8; --fl-bw-soft:rgba(107,86,168,.10);
-        --fl-bm:#187663; --fl-bm-soft:rgba(24,118,99,.10);
-        --fl-ir:#0e7c86; --fl-ir-soft:rgba(14,124,134,.11);
-        --fl-dock:rgba(244,247,249,.96);
-        --fl-shadow:0 12px 30px rgba(42,62,80,.12),inset 0 1px 0 rgba(255,255,255,.92),inset 0 -1px 0 rgba(67,87,104,.10);
+        --fl-bm:#1a9d77; --fl-bm-soft:rgba(26,157,119,.10);
+        --fl-ir:#2c8a9d; --fl-ir-soft:rgba(44,138,157,.11);
+        --fl-dock:rgba(255,255,255,.96);
+        --fl-shadow:0 8px 24px rgba(51,75,110,.08),0 1px 2px rgba(28,48,73,.05);
         --fl-r-card:14px; --fl-r-btn:8px; --fl-kpi-bar:none;
-        --fl-brushed:rgba(255,255,255,.075); --fl-primary-ink:#ffffff;
+        --fl-brushed:transparent; --fl-primary-ink:#ffffff;
       }
       [data-skin="aluminum"][data-theme="dark"] #fleetView {
-        --fl-surface:#252e36; --fl-surface-2:#303b44; --fl-hover:#3b4b57;
-        --fl-border:rgba(218,232,242,.11); --fl-border-strong:rgba(218,232,242,.20);
-        --fl-text:#eef4f8; --fl-text-2:#b5c4cf; --fl-muted:#8496a4;
-        --fl-accent:#74b7ee; --fl-accent-solid:#74b7ee; --fl-accent-soft:rgba(116,183,238,.12);
-        --fl-ok:#6fd5b1; --fl-ok-soft:rgba(111,213,177,.11);
-        --fl-warn:#ffc16a; --fl-warn-soft:rgba(255,193,106,.11);
-        --fl-err:#ff8587; --fl-err-soft:rgba(255,133,135,.12);
-        --fl-ba:#72b8de; --fl-ba-soft:rgba(114,184,222,.11);
+        --fl-surface:#102027; --fl-surface-2:#14272e; --fl-hover:#192f38;
+        --fl-border:rgba(143,196,190,.115); --fl-border-strong:rgba(143,196,190,.22);
+        --fl-text:#edf6f3; --fl-text-2:#b6cbc7; --fl-muted:#809691;
+        --fl-accent:#63dfc1; --fl-accent-solid:#63dfc1; --fl-accent-soft:rgba(99,223,193,.115);
+        --fl-ok:#65dbb8; --fl-ok-soft:rgba(101,219,184,.12);
+        --fl-warn:#ffc56f; --fl-warn-soft:rgba(255,197,111,.11);
+        --fl-err:#ff9a63; --fl-err-soft:rgba(255,154,99,.11);
+        --fl-ba:#72bde4; --fl-ba-soft:rgba(114,189,228,.12);
         --fl-bw:#aaa2e8; --fl-bw-soft:rgba(170,162,232,.11);
-        --fl-bm:#6fd5b1; --fl-bm-soft:rgba(111,213,177,.11);
+        --fl-bm:#65dbb8; --fl-bm-soft:rgba(101,219,184,.12);
         --fl-ir:#5fd7d1; --fl-ir-soft:rgba(95,215,209,.12);
-        --fl-dock:rgba(30,39,47,.96);
-        --fl-shadow:0 20px 52px rgba(0,0,0,.28),inset 0 1px 0 rgba(225,238,247,.10),inset 0 -1px 0 rgba(0,0,0,.32);
+        --fl-dock:rgba(12,26,32,.96);
+        --fl-shadow:0 16px 38px rgba(0,0,0,.16),inset 0 1px 0 rgba(255,255,255,.032);
         --fl-r-card:14px; --fl-r-btn:8px; --fl-kpi-bar:none;
-        --fl-brushed:rgba(255,255,255,.022); --fl-primary-ink:#0b2439;
+        --fl-brushed:transparent; --fl-primary-ink:#06251e;
       }
       [data-skin="graphite"] #fleetView {
         --fl-surface:#111b21; --fl-surface-2:#18262e; --fl-hover:#1f3039;
@@ -565,8 +565,8 @@
       #fleetView .fl-group-row.normal .fl-group-name { color:var(--fl-text-2); }
       #fleetView .fl-group-count { font-family:ui-monospace,Consolas,monospace; font-size:10px; color:var(--fl-muted); }
       #fleetView .fl-group-hint { margin-left:auto; font-size:10px; color:var(--fl-muted); }
-      #fleetView .fl-table tbody tr.fl-row-zero td:first-child { background:var(--fl-err-soft); box-shadow:inset 3px 0 0 var(--fl-err); border-radius:3px 0 0 3px; }
-      #fleetView .fl-table tbody tr.fl-row-hot td:first-child { background:var(--fl-warn-soft); box-shadow:inset 3px 0 0 var(--fl-warn); border-radius:3px 0 0 3px; }
+      #fleetView .fl-table tbody tr.fl-row-zero td:first-child { background:transparent; box-shadow:inset 3px 0 0 var(--fl-err); border-radius:3px 0 0 3px; }
+      #fleetView .fl-table tbody tr.fl-row-hot td:first-child { background:transparent; box-shadow:inset 3px 0 0 var(--fl-warn); border-radius:3px 0 0 3px; }
       #fleetView .fl-drawer-mask { padding:10px; background:var(--scrim); backdrop-filter:blur(4px); }
       #fleetView .fl-drawer { max-width:452px; height:calc(100vh - 20px); border:1px solid var(--fl-border-strong); border-radius:15px; background-color:var(--fl-surface); background-image:repeating-linear-gradient(112deg,var(--fl-brushed) 0 1px,transparent 1px 5px),linear-gradient(180deg,var(--fl-surface-2),var(--fl-surface)); box-shadow:-28px 26px 90px rgba(0,0,0,.34); }
       #fleetView .fl-d-box { border-radius:10px; }
@@ -624,6 +624,34 @@
         #fleetView .fl-panel-head { padding:15px 14px 10px; }
         #fleetView .fl-toolbar { padding-left:14px; padding-right:14px; }
         #fleetView .fl-footer { padding-left:14px; padding-right:14px; }
+      }
+      /* Narrow: keep 3 brand tabs + dropdown; keep brands, search and status in one row. */
+      #fleetView .fl-more-select { display:none; flex:0 0 auto; height:28px; max-width:124px; padding:0 22px 0 8px; border:1px solid var(--fl-border); border-radius:var(--fl-r-btn); background:var(--fl-surface-2); color:var(--fl-text-2); font-size:11px; }
+      #fleetView .fl-more-select.active { background:var(--fl-accent-soft); color:var(--fl-accent); border-color:transparent; font-weight:600; }
+      [data-skin="aluminum"][data-theme="dark"] #fleetView .fl-seg button.active { background:linear-gradient(180deg,#315a6c,#254757); color:#e6fbf5; }
+      #fleetView td[data-fl-col="model"] { white-space:nowrap; }
+      #fleetView .fl-model-cell { display:inline-flex; align-items:center; white-space:nowrap; max-width:100%; }
+      #fleetView .fl-model-cell .fl-brand-pill { flex:0 0 auto; margin-right:5px; }
+      #fleetView .fl-model-cell .fl-model-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:550; }
+      @media (max-width:1200px) {
+        #flBrandSeg > button:nth-child(n+4) { display:none; }
+        #fleetView .fl-more-select { display:inline-block; }
+        #fleetView .fl-toolbar-left { flex-wrap:nowrap; gap:6px; width:100%; }
+        #fleetView #flBrandSeg { flex:0 0 auto; flex-wrap:nowrap; }
+        #fleetView #flBrandSeg button { flex:0 0 auto; white-space:nowrap; }
+        #fleetView #flSearchInput { flex:1 1 140px; width:auto; min-width:90px!important; }
+        #fleetView #flStatusFilter { flex:0 0 auto; max-width:128px; }
+      }
+      @media (max-width:560px) {
+        #fleetView .fl-toolbar-left { gap:4px; }
+        #flBrandSeg button { padding:4px 6px; font-size:10px; }
+        #fleetView .fl-more-select { max-width:88px; padding:0 16px 0 6px; font-size:10px; }
+        #fleetView #flSearchInput { flex-basis:60px; min-width:40px!important; padding:6px 6px; font-size:10px; }
+        #fleetView #flStatusFilter { max-width:108px; padding:6px 6px; font-size:10px; }
+      }
+      @media (max-width:480px) {
+        #fleetView .fl-toolbar-left { flex-wrap:wrap; }
+        #fleetView #flSearchInput { flex:1 1 150px; }
       }
     `;
     document.head.appendChild(style);
@@ -957,7 +985,19 @@
               <button type="button" data-fl-brand="bitdeer">Bitdeer <span class="fl-num" id="flCntBitdeer">0</span></button>
               <button type="button" data-fl-brand="auradine">Auradine <span class="fl-num" id="flCntAuradine">0</span></button>
               <button type="button" data-fl-brand="generic">通用 <span class="fl-num" id="flCntGen">0</span></button>
+              <select id="flBrandMore" class="fl-more-select" aria-label="更多品牌筛选">
+                <option value="more">更多品牌</option>
+                <option value="avalon" data-count-id="flCntAv" data-label="阿瓦隆">阿瓦隆</option>
+                <option value="jasminer" data-count-id="flCntJas" data-label="茉莉">茉莉</option>
+                <option value="goldshell" data-count-id="flCntGold" data-label="金贝">金贝</option>
+                <option value="ipollo" data-count-id="flCntIpollo" data-label="iPollo">iPollo</option>
+                <option value="iceriver" data-count-id="flCntIr" data-label="冰河">冰河</option>
+                <option value="bitdeer" data-count-id="flCntBitdeer" data-label="Bitdeer">Bitdeer</option>
+                <option value="auradine" data-count-id="flCntAuradine" data-label="Auradine">Auradine</option>
+                <option value="generic" data-count-id="flCntGen" data-label="通用">通用</option>
+              </select>
             </div>
+            <input id="flSearchInput" class="fl-input" style="min-width:220px" placeholder="搜索 IP / 型号 / 矿工名 / 矿池 / 机位..." />
             <select id="flStatusFilter" class="fl-select">
               <option value="all">状态：全部</option>
               <option value="online">仅正常在线</option>
@@ -968,7 +1008,6 @@
               <option value="chain_fault">仅掉板</option>
               <option value="ip_mismatch">仅 IP/后缀不一致</option>
             </select>
-            <input id="flSearchInput" class="fl-input" style="min-width:220px" placeholder="搜索 IP / 型号 / 矿工名 / 矿池 / 机位..." />
           </div>
         </div>
 
@@ -1395,6 +1434,17 @@
     });
   }
 
+  function syncBrandTabs() {
+    document.querySelectorAll('[data-fl-brand]').forEach(b => {
+      b.classList.toggle('active', b.dataset.flBrand === filterBrand);
+    });
+    const more = document.getElementById('flBrandMore');
+    if (!more) return;
+    const extra = !['all', 'antminer', 'whatsminer'].includes(filterBrand);
+    more.value = extra ? filterBrand : 'more';
+    more.classList.toggle('active', extra);
+  }
+
   function bindEvents() {
     document.getElementById('flDensityBtn').onclick = () => { compactMode = !compactMode; applyDensity(); };
     document.getElementById('flColumnsBtn').onclick = openColumnSettings;
@@ -1414,10 +1464,15 @@
     document.querySelectorAll('[data-fl-brand]').forEach(btn => {
       btn.onclick = () => {
         filterBrand = btn.dataset.flBrand;
-        document.querySelectorAll('[data-fl-brand]').forEach(b => b.classList.toggle('active', b === btn));
+        syncBrandTabs();
         renderTable();
       };
     });
+    document.getElementById('flBrandMore').onchange = e => {
+      filterBrand = e.target.value === 'more' ? 'all' : e.target.value;
+      syncBrandTabs();
+      renderTable();
+    };
 
     document.getElementById('flStatusFilter').onchange = e => {
       filterStatus = e.target.value;
@@ -2410,6 +2465,11 @@
     document.getElementById('flCntBitdeer').textContent = String(byBrand.bitdeer || 0);
     document.getElementById('flCntAuradine').textContent = String(byBrand.auradine || 0);
     document.getElementById('flCntGen').textContent = String(byBrand.generic || 0);
+    document.querySelectorAll('#flBrandMore option[data-count-id]').forEach(opt => {
+      const c = document.getElementById(opt.dataset.countId);
+      if (c) opt.textContent = `${opt.dataset.label} ${c.textContent}`;
+    });
+    syncBrandTabs();
 
     // Scan status
     const sc = fleetState.scan || {};
@@ -2428,7 +2488,7 @@
       scanInfo.textContent = `网段: ${fleetConfig.subnets.join(', ')}`;
       scanShort.textContent = '就绪';
     } else {
-      scanInfo.textContent = '点击右上角「扫描网段」自动探测本机局域网';
+      scanInfo.textContent = '点击「扫描网段」自动探测本机局域网';
       scanShort.textContent = '待配置';
     }
 
@@ -2541,7 +2601,7 @@
         <td data-fl-col="ip">
           <a href="${C.esc(webHref)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" class="fl-num" style="color:var(--fl-accent);font-weight:650;text-decoration:none" title="${C.esc(webTip)}">${safeIP}</a>${netBadge}${suffixBadge}${blinkDot}${m.tag ? `<span class="fl-tag-pill">${C.esc(m.tag)}</span>` : ''}
         </td>
-        <td data-fl-col="model">${brandBadgeHTML(m.brand)}<span style="font-weight:550">${C.esc(m.model || '-')}</span></td>
+        <td data-fl-col="model"><span class="fl-model-cell">${brandBadgeHTML(m.brand)}<span class="fl-model-name">${C.esc(m.model || '-')}</span></span></td>
         <td data-fl-col="status">${statusChipHTML(m)}</td>
         <td class="fl-r" data-fl-col="hash">${hashCellHTML(m)}</td>
         <td class="fl-r fl-num" data-fl-col="avg_hash" style="color:var(--fl-text-2)">${Number(m.hashrate_avg || 0).toFixed(2)} ${C.esc(m.hash_unit || 'TH/s')}</td>

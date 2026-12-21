@@ -225,56 +225,58 @@ canvas{width:100%;height:185px;display:block}
    Aluminium tokens also provide the Graphite Mint backup palette.
    ================================================================ */
 html[data-skin="aluminum"]{
-  --bg:#d4dbe1;
-  --bg-accent:repeating-linear-gradient(112deg,rgba(255,255,255,.09) 0 1px,rgba(255,255,255,0) 1px 4px),radial-gradient(1000px 600px at 15% -10%,rgba(255,255,255,.74),transparent 60%),radial-gradient(860px 600px at 100% -8%,rgba(83,132,176,.18),transparent 62%),linear-gradient(135deg,#e4e9ed 0%,#cbd4dc 48%,#e1e6eb 100%);
-  --a-sidebar:linear-gradient(180deg,rgba(240,243,246,.94),rgba(212,220,227,.95));
-  --panel:#e9edf0; --panel-2:#f8f9fa; --panel-3:#d5dde4; --panel-raised:#f5f7f8;
-  --line:rgba(44,62,78,.14); --line-strong:rgba(44,62,78,.24);
-  --text:#1b2a37; --text-2:#495d6d; --muted:#6f818f;
-  --accent:#1e65bd; --accent-strong:#2c7cd6; --accent-ink:#ffffff;
-  --accent-soft:rgba(30,101,189,.11); --accent-whisper:rgba(30,101,189,.025); --accent-fade:rgba(30,101,189,.25);
-  --brand-mark-end:#1d4a80;
-  --primary-shadow:0 6px 16px rgba(25,75,134,.22),inset 0 1px 0 rgba(255,255,255,.38),inset 0 -2px 3px rgba(8,36,68,.16);
-  --avatar-from:#5f8fc1; --avatar-to:#31577f; --avatar-text:#f4f9ff;
-  --ok:#187663; --ok-soft:rgba(24,118,99,.10);
-  --warn:#ad5f14; --warn-soft:rgba(173,95,20,.10);
-  --danger:#b43f45; --danger-soft:rgba(180,63,69,.09); --danger-line:rgba(180,63,69,.18);
-  --off:#768895; --off-soft:rgba(118,136,149,.12);
-  --card-shadow:0 14px 34px rgba(42,62,80,.13),inset 0 1px 0 rgba(255,255,255,.94),inset 0 -1px 0 rgba(67,87,104,.12);
-  --drawer-bg:#eef1f4; --scrim:rgba(22,39,53,.44); --brushed-line:rgba(255,255,255,.075);
-  --surface:var(--panel); --surface-solid:var(--panel-2); --surface-2:var(--panel-3); --surface-3:#c7d2db; --sheet:var(--drawer-bg);
+  --bg:#edf2f7;
+  --bg-accent:radial-gradient(900px 520px at 8% -15%,rgba(91,147,219,.17),transparent 63%),radial-gradient(840px 500px at 100% -8%,rgba(255,161,93,.15),transparent 64%),linear-gradient(180deg,#f3f7fb 0%,#edf2f7 48%,#e7edf4 100%);
+  --a-sidebar:rgba(250,252,254,.90);
+  --panel:#ffffff; --panel-2:#f5f9fd; --panel-3:#eaf0f7; --panel-raised:#ffffff;
+  --line:rgba(112,139,166,.17); --line-strong:rgba(98,125,153,.27);
+  --text:#162536; --text-2:#40536a; --muted:#788a9f;
+  --accent:#2868c8; --accent-strong:#4c90e9; --accent-ink:#ffffff;
+  --accent-soft:rgba(46,112,210,.10); --accent-whisper:rgba(46,112,210,.025); --accent-fade:rgba(46,112,210,.23);
+  --brand-mark-end:#235cae;
+  --primary-shadow:0 8px 20px rgba(46,112,210,.22),inset 0 1px 0 rgba(255,255,255,.40);
+  --avatar-from:#dce9fb; --avatar-to:#c5d9f5; --avatar-text:#245ba8;
+  --ok:#1a9d77; --ok-soft:rgba(26,157,119,.10);
+  --warn:#d18a24; --warn-soft:rgba(212,145,37,.11);
+  --danger:#df6b32; --danger-soft:rgba(228,111,53,.10); --danger-line:rgba(228,111,53,.27);
+  --off:#8796a7; --off-soft:rgba(123,143,164,.11);
+  --card-shadow:0 8px 24px rgba(51,75,110,.08),0 1px 2px rgba(28,48,73,.05);
+  --drawer-bg:#fbfdff; --scrim:rgba(20,38,55,.36); --brushed-line:transparent;
+  --surface:var(--panel); --surface-solid:var(--panel-2); --surface-2:var(--panel-3); --surface-3:#e1e8f0; --sheet:var(--drawer-bg);
   --border:var(--line); --border-strong:var(--line-strong);
-  --blue:var(--accent); --blue-soft:var(--accent-soft); --cyan:#1d6c90; --cyan-soft:rgba(29,108,144,.11);
-  --green:#187663; --green-text:#187663; --green-soft:var(--ok-soft); --red:#b43f45; --red-soft:var(--danger-soft);
+  --blue:var(--accent); --blue-soft:var(--accent-soft); --cyan:#4a8edb; --cyan-soft:rgba(74,142,219,.11);
+  --green:#1a9d77; --green-text:#1a9d77; --green-soft:var(--ok-soft); --red:#df6b32; --red-soft:var(--danger-soft);
   --shadow-sm:var(--card-shadow); --shadow-lg:0 24px 70px rgba(20,35,48,.25);
   --seg-bg:var(--panel-3); --seg-active:var(--panel-2); --seg-shadow:0 1px 3px rgba(30,44,58,.14);
-  --log-bg:#1d2630; --chart-grid:rgba(44,62,78,.13);
+  --log-bg:#101a27; --chart-grid:rgba(44,62,78,.13);
+  --logo-a:#4f6f91; --logo-b:#7d96b2; --logo-bg:#f9fcff; --logo-border:rgba(91,116,145,.25);
 }
 html[data-skin="aluminum"][data-theme="dark"]{
-  --bg:#171d23;
-  --bg-accent:repeating-linear-gradient(112deg,rgba(255,255,255,.025) 0 1px,rgba(255,255,255,0) 1px 4px),radial-gradient(940px 560px at 15% -12%,rgba(146,182,209,.17),transparent 62%),radial-gradient(780px 560px at 100% -4%,rgba(45,105,163,.13),transparent 62%),linear-gradient(140deg,#1d252c 0%,#141a20 55%,#1b2229 100%);
-  --a-sidebar:linear-gradient(180deg,rgba(24,31,38,.94),rgba(19,25,31,.96));
-  --panel:#252e36; --panel-2:#303b44; --panel-3:#3b4853; --panel-raised:#2b353e;
-  --line:rgba(218,232,242,.11); --line-strong:rgba(218,232,242,.20);
-  --text:#eef4f8; --text-2:#b5c4cf; --muted:#8496a4;
-  --accent:#74b7ee; --accent-strong:#9ccdf4; --accent-ink:#0b2439;
-  --accent-soft:rgba(116,183,238,.12); --accent-whisper:rgba(116,183,238,.025); --accent-fade:rgba(116,183,238,.26);
-  --brand-mark-end:#2f6391;
-  --primary-shadow:0 8px 22px rgba(26,93,154,.28),inset 0 1px 0 rgba(255,255,255,.35),inset 0 -2px 3px rgba(5,24,45,.28);
-  --avatar-from:#5f87ae; --avatar-to:#2d4d6d; --avatar-text:#edf6ff;
-  --ok:#6fd5b1; --ok-soft:rgba(111,213,177,.11);
-  --warn:#ffc16a; --warn-soft:rgba(255,193,106,.11);
-  --danger:#ff8587; --danger-soft:rgba(255,133,135,.12); --danger-line:rgba(255,133,135,.22);
-  --off:#91a3b0; --off-soft:rgba(145,163,176,.12);
-  --card-shadow:0 20px 52px rgba(0,0,0,.28),inset 0 1px 0 rgba(225,238,247,.10),inset 0 -1px 0 rgba(0,0,0,.32);
-  --drawer-bg:#202930; --scrim:rgba(6,12,18,.72); --brushed-line:rgba(255,255,255,.022);
-  --surface:var(--panel); --surface-solid:var(--panel-2); --surface-2:var(--panel-3); --surface-3:#46545f; --sheet:var(--drawer-bg);
+  --bg:#071317;
+  --bg-accent:radial-gradient(900px 540px at 11% -16%,rgba(56,205,176,.15),transparent 62%),radial-gradient(820px 520px at 103% -10%,rgba(255,137,78,.10),transparent 64%),radial-gradient(900px 520px at 56% 114%,rgba(43,112,142,.12),transparent 64%),linear-gradient(180deg,#08151a 0%,#071318 54%,#071217 100%);
+  --a-sidebar:rgba(10,21,26,.90);
+  --panel:#102027; --panel-2:#14272e; --panel-3:#1b3038; --panel-raised:#182c34;
+  --line:rgba(143,196,190,.115); --line-strong:rgba(143,196,190,.22);
+  --text:#edf6f3; --text-2:#b6cbc7; --muted:#809691;
+  --accent:#63dfc1; --accent-strong:#86f0d6; --accent-ink:#06251e;
+  --accent-soft:rgba(99,223,193,.115); --accent-whisper:rgba(99,223,193,.03); --accent-fade:rgba(99,223,193,.22);
+  --brand-mark-end:#2c9e98;
+  --primary-shadow:0 10px 24px rgba(70,199,168,.16),inset 0 1px 0 rgba(255,255,255,.28);
+  --avatar-from:#345d59; --avatar-to:#223d3c; --avatar-text:#d1f7ec;
+  --ok:#65dbb8; --ok-soft:rgba(101,219,184,.12);
+  --warn:#ffc56f; --warn-soft:rgba(255,197,111,.11);
+  --danger:#ff9a63; --danger-soft:rgba(255,154,99,.11); --danger-line:rgba(255,154,99,.24);
+  --off:#859a9b; --off-soft:rgba(133,154,155,.12);
+  --card-shadow:0 16px 38px rgba(0,0,0,.16),inset 0 1px 0 rgba(255,255,255,.032);
+  --drawer-bg:#0c1a20; --scrim:rgba(2,7,10,.64); --brushed-line:transparent;
+  --surface:var(--panel); --surface-solid:var(--panel-2); --surface-2:var(--panel-3); --surface-3:#213a43; --sheet:var(--drawer-bg);
   --border:var(--line); --border-strong:var(--line-strong);
-  --blue:var(--accent); --blue-soft:var(--accent-soft); --cyan:#74bfe1; --cyan-soft:rgba(116,191,225,.12);
-  --green:#6fd5b1; --green-text:#6fd5b1; --green-soft:var(--ok-soft); --red:#ff8587; --red-soft:var(--danger-soft);
+  --blue:var(--accent); --blue-soft:var(--accent-soft); --cyan:#72bde4; --cyan-soft:rgba(114,189,228,.12);
+  --green:#65dbb8; --green-text:#65dbb8; --green-soft:var(--ok-soft); --red:#ff9a63; --red-soft:var(--danger-soft);
   --shadow-sm:var(--card-shadow); --shadow-lg:0 28px 80px rgba(0,0,0,.55);
   --seg-bg:var(--panel-3); --seg-active:var(--panel-2); --seg-shadow:0 1px 4px rgba(0,0,0,.28);
-  --log-bg:#12191f; --chart-grid:rgba(218,232,242,.09);
+  --log-bg:#0b161d; --chart-grid:rgba(143,196,190,.09);
+  --logo-a:#7cebd3; --logo-b:#4f93e6; --logo-bg:#12272e; --logo-border:rgba(128,195,188,.22);
 }
 html[data-skin="graphite"]{
   --bg:#091014;
@@ -598,6 +600,21 @@ html[data-sidebar="collapsed"] .aero-sidebar .aero-view-switch button.active::be
   .aero-sidebar-toggle{display:none}
   .aero-view-switch button span{display:none}
 }
+/* v1.6.8 reference colour direction: orbit logo, top-right theme switch, blue-slate dark navigation */
+.aero-sidebar .brand-mark{background:none!important;box-shadow:none!important;padding:0;color:inherit;overflow:visible;width:34px;height:34px}
+.brand-logo{width:34px;height:34px;display:block}
+.brand-logo .logo-bg{fill:var(--logo-bg);stroke:var(--logo-border);stroke-width:1}
+.aero-theme-corner{flex:0 0 auto;width:38px;height:38px;display:grid;place-items:center;border:1px solid var(--line);border-radius:11px;background:var(--panel);color:var(--text-2);transition:background .15s,color .15s,border-color .15s}
+.aero-theme-corner:hover{background:var(--panel-2);color:var(--text);border-color:var(--line-strong)}
+.aero-theme-corner .aero-ic{width:17px;height:17px}
+html[data-theme="dark"] .aero-theme-moon{display:none}
+html[data-theme="light"] .aero-theme-sun{display:none}
+.aero-sidebar .aero-view-switch{background:transparent!important;padding:0}
+html[data-skin="aluminum"][data-theme="dark"] .aero-sidebar .aero-view-switch button.active{background:linear-gradient(90deg,rgba(50,95,111,.80),rgba(31,65,77,.34));color:#eefaf7}
+html[data-skin="aluminum"][data-theme="dark"] .aero-sidebar .aero-view-switch button.active::before{background:#62b6e6;box-shadow:0 0 12px rgba(98,182,230,.4)}
+html[data-skin="aluminum"][data-theme="dark"] .aero-sidebar .aero-view-switch button.active .aero-ic{color:#7dc8ef}
+html[data-skin="aluminum"][data-theme="dark"] .aero-sidebar .aero-view-switch button.active .aero-nav-count{color:#8cebd4;background:rgba(99,223,193,.14)}
+html[data-skin="aluminum"][data-theme="dark"] .seg-pill button.active{background:linear-gradient(180deg,#315a6c,#254757);color:#e6fbf5}
 </style>
 </head>
 <body>
@@ -605,9 +622,7 @@ html[data-sidebar="collapsed"] .aero-sidebar .aero-view-switch button.active::be
   <button type="button" class="aero-sidebar-toggle" id="aeroSidebarToggle" title="收起侧栏" aria-label="收起侧栏" aria-controls="aeroSidebar" aria-expanded="true"><svg class="aero-ic" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
   <div class="aero-brand-row">
     <div class="brand">
-      <div class="brand-mark">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
-      </div>
+      <div class="brand-mark" aria-hidden="true"><svg class="brand-logo" viewBox="0 0 36 36"><defs><linearGradient id="aeroLogoRing" x1="3" y1="3" x2="33" y2="33" gradientUnits="userSpaceOnUse"><stop offset="0" style="stop-color:var(--logo-a)"/><stop offset="1" style="stop-color:var(--logo-b)"/></linearGradient></defs><rect class="logo-bg" x=".8" y=".8" width="34.4" height="34.4" rx="10.5"/><g fill="none" stroke="url(#aeroLogoRing)" stroke-width="2.05" stroke-linecap="round" transform="rotate(45 18 18)"><ellipse cx="18" cy="18" rx="12.1" ry="5.4"/><ellipse cx="18" cy="18" rx="12.1" ry="5.4" transform="rotate(90 18 18)"/></g></svg></div>
       <div class="aero-brand-text"><div class="aero-brand-name">AeroTunnel</div><span class="aero-brand-sub">MINING CONTROL</span></div>
     </div>
   </div>
@@ -615,26 +630,14 @@ html[data-sidebar="collapsed"] .aero-sidebar .aero-view-switch button.active::be
     <span class="aero-site-avatar">主</span>
     <span class="aero-site-info"><span class="aero-site-title">本地客户端</span><span class="aero-site-sub" id="cliTitle">AeroTunnel Mining 客户端</span></span>
   </div>
-  <div class="aero-skin-panel" id="cliThemeToggle" title="外观：界面皮肤与浅色 / 深色主题">
-    <div class="aero-skin-caption"><span>界面皮肤</span><span>外观</span></div>
-    <div class="aero-skin-switch">
-      <button type="button" data-skin-set="aluminum" title="阳极铝"><i class="aero-swatch aero-swatch-aluminum"></i><span>阳极铝</span></button>
-      <button type="button" data-skin-set="graphite" title="石墨"><i class="aero-swatch aero-swatch-graphite"></i><span>石墨</span></button>
-      <button type="button" data-skin-set="washi" title="和纸"><i class="aero-swatch aero-swatch-washi"></i><span>和纸</span></button>
-    </div>
-    <div class="aero-theme-switch">
-      <button type="button" data-theme-set="light">☀ 浅色</button>
-      <button type="button" data-theme-set="dark">☾ 深色</button>
-    </div>
-  </div>
   <nav class="aero-nav">
     <div class="aero-nav-label">工作台</div>
     <div class="seg-pill aero-view-switch" id="cliViewSwitch">
-      <button type="button" data-view-set="tunnel" class="active"><svg class="aero-ic" viewBox="0 0 24 24"><path d="M12 3 19 6v5.3c0 4.4-2.7 7.6-7 10-4.3-2.4-7-5.6-7-10V6l7-3Z"/><path d="m9 12 2 2 4-4"/></svg><span>加密隧道</span></button>
-      <button type="button" data-view-set="fleet"><svg class="aero-ic" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="3"/><rect x="9" y="9" width="6" height="6" rx="1.2"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></svg><span>矿机群控</span><em class="aero-nav-count" id="fleetNavCount">0</em></button>
+      <button type="button" data-view-set="tunnel" class="active"><svg class="aero-ic" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="5" rx="2.5"/><rect x="3.5" y="14" width="17" height="5" rx="2.5"/><circle cx="7" cy="7.5" r=".75" fill="currentColor" stroke="none"/><circle cx="7" cy="16.5" r=".75" fill="currentColor" stroke="none"/></svg><span>加密隧道</span></button>
+      <button type="button" data-view-set="fleet"><svg class="aero-ic" viewBox="0 0 24 24"><path d="M4.5 10.5a6.5 6.5 0 0 1 15 0v3.8a2.2 2.2 0 0 1-2.2 2.2H6.7a2.2 2.2 0 0 1-2.2-2.2v-3.8Z"/><path d="M4.5 14h15"/><circle cx="12" cy="16.2" r=".75" fill="currentColor" stroke="none"/></svg><span>矿机群控</span><em class="aero-nav-count" id="fleetNavCount">0</em></button>
     </div>
     <div class="aero-nav-label">系统</div>
-    <button type="button" class="aero-side-link" id="openSecBtn"><svg class="aero-ic" viewBox="0 0 24 24"><path d="M4 7h8M16 7h4M4 17h4M12 17h8"/><circle cx="14" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span>安全设置</span></button>
+    <button type="button" class="aero-side-link" id="openSecBtn"><svg class="aero-ic" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg><span>安全设置</span></button>
     <button type="button" class="aero-side-link" id="openStartupBtn" title="开机自启动设置"><svg class="aero-ic" viewBox="0 0 24 24"><path d="M12 3v9"/><path d="M6.3 6.7a8 8 0 1 0 11.4 0"/></svg><span>开机自启</span></button>
     <button type="button" class="aero-side-link" id="testTunnelBtn"><svg class="aero-ic" viewBox="0 0 24 24"><path d="M4.3 18a9 9 0 1 1 15.4 0"/><path d="m12 13 4-4"/><circle cx="12" cy="13" r="1.6"/></svg><span>测试隧道延迟</span></button>
     <button type="button" class="aero-side-link aero-side-link-primary" id="openImportBtn"><svg class="aero-ic" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 20h14"/></svg><span>导入接入码</span></button>
@@ -643,7 +646,7 @@ html[data-sidebar="collapsed"] .aero-sidebar .aero-view-switch button.active::be
   </nav>
   <div class="aero-side-spacer"></div>
   <div class="aero-side-tunnel">
-    <div class="aero-side-tunnel-top"><svg class="aero-ic" viewBox="0 0 24 24"><path d="M12 3 19 6v5.3c0 4.4-2.7 7.6-7 10-4.3-2.4-7-5.6-7-10V6l7-3Z"/><path d="m9 12 2 2 4-4"/></svg><span>加密隧道</span><span class="aero-side-rtt" id="sideRtt">未测速</span></div>
+    <div class="aero-side-tunnel-top"><svg class="aero-ic" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="5" rx="2.5"/><rect x="3.5" y="14" width="17" height="5" rx="2.5"/><circle cx="7" cy="7.5" r=".75" fill="currentColor" stroke="none"/><circle cx="7" cy="16.5" r=".75" fill="currentColor" stroke="none"/></svg><span>加密隧道</span><span class="aero-side-rtt" id="sideRtt">未测速</span></div>
     <div class="aero-side-tunnel-node" id="sideNode">未配置节点</div>
     <div class="aero-pulse-bars" aria-hidden="true"><i style="height:34%"></i><i style="height:56%"></i><i style="height:43%"></i><i style="height:70%"></i><i style="height:52%"></i><i style="height:84%"></i><i style="height:64%"></i><i style="height:92%"></i><i style="height:57%"></i><i style="height:76%"></i><i style="height:61%"></i><i style="height:88%"></i><i style="height:70%"></i><i style="height:80%"></i></div>
   </div>
@@ -673,6 +676,10 @@ html[data-sidebar="collapsed"] .aero-sidebar .aero-view-switch button.active::be
       <div class="aero-title-row"><h1 id="aeroPageTitle">矿机群控</h1><span class="aero-live-badge"><i class="aero-live-dot"></i>LIVE</span></div>
       <p class="aero-page-sub" id="aeroPageSub">统一观测全网矿机，优先处理异常与高温设备。</p>
     </div>
+    <button type="button" class="aero-theme-corner" id="aeroThemeToggle" title="切换为浅色配色" aria-label="切换为浅色配色">
+      <svg class="aero-ic aero-theme-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      <svg class="aero-ic aero-theme-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+    </button>
   </header>
   <div id="tunnelView">
   <div class="grid grid-4" style="margin-bottom:16px">
@@ -968,30 +975,26 @@ let cfgOpen = false;
 let cfgAutoToggled = false;
 let cachedHistory = [];
 let cfgLoaded = false;
-const SKIN_DEFAULT_THEME = { aluminum: 'dark', graphite: 'dark', washi: 'light' };
-
 function applyTheme(t) {
   const theme = t === 'dark' ? 'dark' : 'light';
   document.documentElement.setAttribute('data-theme', theme);
   localStorage.setItem('aero_client_theme', theme);
-  document.querySelectorAll('[data-theme-set]').forEach(b => b.classList.toggle('active', b.dataset.themeSet === theme));
+  const toggle = document.getElementById('aeroThemeToggle');
+  if (toggle) {
+    const label = theme === 'light' ? '切换为深色配色' : '切换为浅色配色';
+    toggle.title = label;
+    toggle.setAttribute('aria-label', label);
+  }
   if (cachedHistory.length) drawChart(cachedHistory);
 }
-function applySkin(s) {
-  const skin = ['aluminum', 'graphite', 'washi'].includes(s) ? s : 'aluminum';
-  document.documentElement.setAttribute('data-skin', skin);
-  localStorage.setItem('aero_client_skin', skin);
-  document.querySelectorAll('[data-skin-set]').forEach(b => b.classList.toggle('active', b.dataset.skinSet === skin));
-  if (cachedHistory.length) drawChart(cachedHistory);
-}
-document.querySelectorAll('[data-theme-set]').forEach(b => b.onclick = () => applyTheme(b.dataset.themeSet));
-document.querySelectorAll('[data-skin-set]').forEach(b => b.onclick = () => {
-  applySkin(b.dataset.skinSet);
-  applyTheme(SKIN_DEFAULT_THEME[b.dataset.skinSet] || 'dark');
-});
-const savedSkin = localStorage.getItem('aero_client_skin') || 'aluminum';
-applySkin(savedSkin);
-applyTheme(localStorage.getItem('aero_client_theme') || SKIN_DEFAULT_THEME[savedSkin] || 'dark');
+const savedTheme = (() => { try { return localStorage.getItem('aero_client_theme'); } catch (e) { return ''; } })();
+applyTheme(savedTheme === 'light' ? 'light' : 'dark');
+const aeroThemeToggle = document.getElementById('aeroThemeToggle');
+if (aeroThemeToggle) aeroThemeToggle.onclick = () => {
+  const next = document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+  applyTheme(next);
+  toast(next === 'light' ? '已切换到浅色配色' : '已切换到深色配色');
+};
 
 function applySidebarState(collapsed, persist) {
   document.documentElement.setAttribute('data-sidebar', collapsed ? 'collapsed' : 'expanded');
@@ -1911,7 +1914,7 @@ document.querySelectorAll('[data-view-set]').forEach(b => b.onclick = () => setC
 window.AeroClient = { api, apiURL, toast, esc, fmtClock, fmtStamp, fmtDur, parseIPv4Num, getToken: () => cliToken, getActiveView: () => activeCliView };
 (function loadFleetModule() {
   const s = document.createElement('script');
-  s.src = apiURL('/assets/client_fleet.js?v=1.6.3');
+  s.src = apiURL('/assets/client_fleet.js?v=1.6.8');
   s.defer = true;
   s.onload = () => setCliView(activeCliView);
   document.body.appendChild(s);
