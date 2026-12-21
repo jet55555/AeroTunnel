@@ -25,9 +25,10 @@
 
 ---
 
-## 界面预览与核心卖点（v1.6.2）
+## 界面预览与核心卖点（v1.6.3）
 
 ### 1. 全品牌矿机局域网群控（蚂蚁 / 神马 / 阿瓦隆 / 茉莉 / 金贝 / iPollo / 冰河 / Bitdeer SEALMINER / Auradine Teraflux / 通用 4028 · 阳极铝 / 石墨 / 和纸三皮肤）
+- **v1.6.3 一键更新与开机自启**：更新弹窗新增「立即自动更新」，点击即运行包内更新脚本并展示进度/失败日志，自动重启刷新；侧栏新增「开机自启」，可读取并一键开关 Windows 计划任务，支持检测并改写旧目录任务，不中断当前连接。
 - **v1.6.2 笔记本布局与列表项设置**：宽度 ≤1600px 默认折叠为 74px 图标栏（可点侧栏边缘箭头展开并记住选择，≤1020px 保持图标栏）；≤1750px 自动收紧表格间距，1366×768 默认 13 列完整可见。矿机列表新增「列表项设置」，可勾选任意列，并可选显示 **12 个扩展信息列**：额定算力/达成率、散热/风扇、能效 J/T、份额/拒绝率、固件版本、MAC 地址、IP 获取方式、矿工名后缀、连续失败、首次发现、最后错误、最后刷新；设置自动保存并支持恢复默认列。
 - **v1.6.1 更新体验**：修复新版本提醒不及时——无更新检查结果缓存由 24 小时缩短到 10 分钟，切回控制台自动复查；更新弹窗展示版本、发布时间与「本次更新」要点，推荐双击 `更新客户端.bat` 自动升级；Release 说明与 `latest.json` 更新摘要自动生成。
 - **v1.6.0 UI 重设计**：左侧工作台侧栏 + 可见皮肤切换 **阳极铝 / 石墨 / 和纸**；阳极铝为银白与深空灰金属 + 钴蓝强调，石墨为石墨底 + 薄荷绿，和纸为暖米纸感 + 墨褐侧栏 + 苔绿与柿色；默认主题 **阳极铝夜间、石墨夜间、和纸日间**，可随时切换深浅；群控总览四张 KPI、矿机列表按「零算力 → 高温 → 正常」显式分组（组内 IP 升序），详情抽屉/模态/加密隧道页统一各皮肤材质；冰河品牌色采用独立极地青，避免与告警色混淆；阳极铝与石墨沿用原钛金工业中控的系统字体栈，KPI 与隧道状态大字为系统无衬线粗体，和纸使用衬线标题与数字；全部现有业务交互保留。
@@ -201,19 +202,21 @@ AeroTunnel 针对**合并挖矿（单连接一机多收）**与**双挖（单机
 - **客户端**：将对应架构的 `aerotunnel-client-linux-*` 与 `scripts/install-client.sh` 上传到 Linux/OpenWrt，执行 `bash install-client.sh` 即可完成部署；升级时选择 `6. 升级客户端（保留 data）`。
 
 ### 4. Windows 客户端升级（配置不动，矿机自动重连）
-新版包文件名带版本号，例如 `AeroTunnel-Client-Windows-x64-v1.6.2.zip`，包内附 **《升级说明.txt》**。
+新版包文件名带版本号，例如 `AeroTunnel-Client-Windows-x64-v1.6.3.zip`，包内附 **《升级说明.txt》**。
 
 **推荐一键自动升级**：
-1. 直接双击客户端目录的 **`更新客户端.bat`**（或 `update-client.bat`），无需先手动下载新版。
-2. 脚本调用客户端内置更新引擎：读取 GitHub 最新 Release 的 `latest.json` → 自动下载 Windows 客户端包 → SHA-256 校验 → 停止计划任务/进程 → 备份旧 exe 为 `aerotunnel-client.exe.bak-<时间戳>` → 替换 → 自动重启并打印新版本号。
-3. `data/` 目录不会改动；矿机连接会短暂断开几秒后自动重连。
+1. 客户端左侧点 **「检查更新」**，打开更新窗口后点 **「立即自动更新」**；客户端会自动运行包内 `update-client.ps1`（等同 `更新客户端.bat`），窗口显示下载/校验进度与失败日志，成功后自动重启并刷新页面。
+2. 也可以直接双击客户端目录的 **`更新客户端.bat`**（或 `update-client.bat`），无需先手动下载新版。
+3. 脚本调用客户端内置更新引擎：读取 GitHub 最新 Release 的 `latest.json` → 自动下载 Windows 客户端包 → SHA-256 校验 → 停止计划任务/进程 → 备份旧 exe 为 `aerotunnel-client.exe.bak-<时间戳>` → 替换 → 自动重启并打印新版本号。
+4. `data/` 目录不会改动；矿机连接会短暂断开几秒后自动重连。
 
-![客户端新版本弹窗 - 展示发布时间与本次更新要点](docs/screenshots/client-update-modal.png)
+![客户端新版本弹窗 - 展示发布时间、本次更新要点与立即自动更新](docs/screenshots/client-update-modal.png)
 
 - **离线升级**：解压新版 zip，把 `aerotunnel-client.exe` 复制到旧目录并改名为 `aerotunnel-client-windows-amd64.exe`，然后执行 `update-client.bat -NewExe .\aerotunnel-client-windows-amd64.exe`（旧版批处理可执行 `powershell -ExecutionPolicy Bypass -File .\update-client.ps1 -InstallDir . -NewExe .\aerotunnel-client-windows-amd64.exe`）。
 - **旧版目录自动升级**：若旧目录的 `update-client.ps1` 还是旧版，可先执行 `irm https://github.com/jet55555/AeroTunnel/releases/latest/download/update.ps1 | iex` 或手动更新脚本；新包已内置自动下载逻辑。
 - **连接影响**：客户端是单进程 TCP 转发，替换 exe 必须重启，现有矿机 TCP 连接会短暂断开（通常几秒），矿机会自动重连；请安排在低峰时段，无法做到真正 0 断线。
 - **配置保留**：`data/` 目录（`client-config.json`、PSK、日志、`node-token.txt`）全程不改动，不需要重新导入接入码。
+- **开机自启**：客户端左侧点 **「开机自启」** 可查看并一键开关 Windows 计划任务 `AeroTunnelClient`（UAC 授权）；开启后登录 Windows 自动在后台启动当前目录客户端，不中断当前连接。也可使用包内 `安装开机无黑框后台自启.bat` / `卸载开机自启.bat`。
 - 只想先停客户端（手动替换 exe）：双击 **`stop-client.bat`**，或执行 `stop-client.ps1`；它只停止计划任务与进程，**不删除**计划任务。
 - 回滚：`powershell -ExecutionPolicy Bypass -File .\update-client.ps1 -Rollback`。
 - 升级后用 `aerotunnel-client.exe -version` 确认版本；当前客户端版本见包内 `版本信息.txt`。

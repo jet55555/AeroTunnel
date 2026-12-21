@@ -548,6 +548,9 @@ html[data-skin="washi"][data-theme="dark"] .aero-live-badge{border-color:var(--o
 .upd-autotip{display:flex;align-items:flex-start;gap:9px;padding:10px 12px;border-radius:11px;background:var(--accent-soft);border:1px solid var(--line);margin-bottom:12px;font-size:12px;line-height:1.6;color:var(--text-2)}
 .upd-autotip b{color:var(--text)}
 .upd-autotip code{font-family:var(--mono,ui-monospace,Consolas,monospace);font-size:10.5px;background:var(--panel-3);border-radius:4px;padding:1px 4px}
+.upd-apply-status{font-size:11.5px;line-height:1.6;color:var(--text-2);background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:9px 11px;margin-bottom:11px;white-space:pre-wrap;word-break:break-word;max-height:170px;overflow-y:auto}
+.upd-apply-status.err{color:var(--red);background:var(--red-soft);border-color:transparent}
+.upd-apply-status.ok{color:var(--green-text);background:var(--green-soft);border-color:transparent}
 .upd-ic{width:17px;height:17px;display:block;flex:0 0 auto;color:var(--accent);margin-top:1px}
 .upd-adv{margin-bottom:12px}
 .upd-adv summary{cursor:pointer;font-size:11.5px;font-weight:600;color:var(--text-2);padding:5px 0;user-select:none;outline:none}
@@ -632,6 +635,7 @@ html[data-sidebar="collapsed"] .aero-sidebar .aero-view-switch button.active::be
     </div>
     <div class="aero-nav-label">系统</div>
     <button type="button" class="aero-side-link" id="openSecBtn"><svg class="aero-ic" viewBox="0 0 24 24"><path d="M4 7h8M16 7h4M4 17h4M12 17h8"/><circle cx="14" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span>安全设置</span></button>
+    <button type="button" class="aero-side-link" id="openStartupBtn" title="开机自启动设置"><svg class="aero-ic" viewBox="0 0 24 24"><path d="M12 3v9"/><path d="M6.3 6.7a8 8 0 1 0 11.4 0"/></svg><span>开机自启</span></button>
     <button type="button" class="aero-side-link" id="testTunnelBtn"><svg class="aero-ic" viewBox="0 0 24 24"><path d="M4.3 18a9 9 0 1 1 15.4 0"/><path d="m12 13 4-4"/><circle cx="12" cy="13" r="1.6"/></svg><span>测试隧道延迟</span></button>
     <button type="button" class="aero-side-link aero-side-link-primary" id="openImportBtn"><svg class="aero-ic" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 20h14"/></svg><span>导入接入码</span></button>
     <button type="button" class="aero-side-link" id="checkUpdateBtn"><svg class="aero-ic" viewBox="0 0 24 24"><path d="M20 7v5h-5"/><path d="M4.6 9.2A8 8 0 0 1 20 12M4 17v-5h5M19.4 14.8A8 8 0 0 1 4 12"/></svg><span>检查更新</span></button>
@@ -855,6 +859,35 @@ html[data-sidebar="collapsed"] .aero-sidebar .aero-view-switch button.active::be
   </div>
 </div>
 
+<!-- CLIENT AUTOSTART SHEET -->
+<div id="startupModal" class="modal-mask hidden">
+  <div class="sheet" style="max-width:500px">
+    <div class="card-head">
+      <div>
+        <div class="card-title">开机自启动</div>
+        <div class="stat-label" style="margin-top:3px">登录 Windows 后自动在后台启动客户端</div>
+      </div>
+      <button type="button" class="btn-sm" id="closeStartupBtn">✕</button>
+    </div>
+    <div class="switch-row" style="margin-bottom:10px">
+      <div style="min-width:0">
+        <div style="font-size:13px;font-weight:650">登录后自动启动 AeroTunnel</div>
+        <div class="stat-label" id="startupStateDesc" style="margin-top:3px;line-height:1.5">正在读取状态…</div>
+      </div>
+      <label class="ios-switch" title="开启或关闭开机自启"><input type="checkbox" id="startupSwitch" disabled aria-label="开机自启动" /><span class="ios-slider"></span></label>
+    </div>
+    <div class="row" style="gap:8px;margin-bottom:10px;align-items:flex-start">
+      <span class="badge b-gray" id="startupStatusBadge">读取中</span>
+      <span class="stat-label" id="startupTaskLine" style="line-height:1.5;word-break:break-all;flex:1;min-width:0"></span>
+    </div>
+    <div class="stat-label" style="line-height:1.65;margin-bottom:14px">开启时 Windows 会弹出管理员授权（UAC）；只注册计划任务 <code>AeroTunnelClient</code>，不改动 <code>data\</code>，也不会断开当前连接。关闭时只移除计划任务，不会停止当前客户端。</div>
+    <div class="row" style="justify-content:flex-end">
+      <button type="button" class="btn-sm" id="startupRefreshBtn">重新检查</button>
+      <button type="button" class="btn-sm" id="closeStartupBtn2">完成</button>
+    </div>
+  </div>
+</div>
+
 <!-- CLIENT ONE-LINE UPDATE SHEET -->
 <div id="updateModal" class="modal-mask hidden">
   <div class="sheet upd-sheet">
@@ -880,8 +913,9 @@ html[data-sidebar="collapsed"] .aero-sidebar .aero-view-switch button.active::be
     </div>
     <div class="upd-autotip" id="cliUpdAutoTip">
       <svg class="upd-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 20h14"/></svg>
-      <div>推荐升级：双击客户端目录里的 <b>更新客户端.bat</b>，自动下载、SHA-256 校验、备份旧版并重启；<code>data\</code> 配置保持不变。重启会短暂断开矿机连接，通常几秒内自动重连。</div>
+      <div>推荐升级：点击下方 <b>立即自动更新</b>，等同运行同目录的 <b>更新客户端.bat</b>：自动下载、SHA-256 校验、备份旧版并重启；<code>data\</code> 配置保持不变。重启会短暂断开矿机连接，通常几秒内自动重连。</div>
     </div>
+    <div class="upd-apply-status hidden" id="cliUpdApplyStatus" role="status" aria-live="polite"></div>
     <details class="upd-adv" id="cliUpdAdvanced">
       <summary>命令行更新、旧版远程脚本与回滚</summary>
       <div class="field">
@@ -909,7 +943,8 @@ html[data-sidebar="collapsed"] .aero-sidebar .aero-view-switch button.active::be
     </details>
     <div class="row" style="justify-content:flex-end">
       <button class="btn-sm" id="cliRecheckUpdBtn">重新检查</button>
-      <button class="btn-primary" id="okUpdateBtn">关闭</button>
+      <button class="btn-sm" id="okUpdateBtn">关闭</button>
+      <button class="btn-primary hidden" id="cliApplyUpdBtn">立即自动更新</button>
     </div>
   </div>
 </div>
@@ -1380,6 +1415,110 @@ document.getElementById('saveSecBtn').onclick = async () => {
   }
 };
 
+let startupBusy = false;
+function setStartupBadge(text, cls) {
+  const el = document.getElementById('startupStatusBadge');
+  if (!el) return;
+  el.textContent = text;
+  el.className = 'badge ' + cls;
+}
+function renderStartupInfo(d, errorOverride) {
+  const sw = document.getElementById('startupSwitch');
+  const desc = document.getElementById('startupStateDesc');
+  const line = document.getElementById('startupTaskLine');
+  if (!sw || !desc || !line) return;
+  if (!d || d.supported === false) {
+    sw.checked = false;
+    sw.disabled = true;
+    setStartupBadge('系统不支持', 'b-gray');
+    desc.textContent = (d && d.error) || '当前系统不支持 Windows 开机自启设置。';
+    line.textContent = '';
+    return;
+  }
+  if (errorOverride || !d.ok) {
+    sw.checked = false;
+    sw.disabled = true;
+    setStartupBadge(errorOverride ? '操作失败' : '读取失败', errorOverride ? 'b-red' : 'b-amber');
+    desc.textContent = errorOverride || d.error || '读取开机自启状态失败';
+    line.textContent = '';
+    return;
+  }
+  sw.checked = !!d.enabled;
+  sw.disabled = startupBusy;
+  if (d.enabled) {
+    setStartupBadge('已开启', 'b-green');
+    desc.textContent = '登录 Windows 后会自动在后台启动当前客户端（无黑框、不自动打开浏览器）。';
+    line.textContent = '计划任务：' + (d.task_name || 'AeroTunnelClient') + ' · ' + (d.task_exe || d.current_exe || '当前目录');
+  } else if (d.task_exists && !d.matches_current) {
+    setStartupBadge('旧任务指向其他目录', 'b-amber');
+    desc.textContent = '检测到旧目录的开机自启任务；打开开关会改为启动当前目录的客户端并覆盖旧任务。';
+    line.textContent = '旧任务：' + (d.task_exe || '-');
+  } else {
+    setStartupBadge('未开启', 'b-gray');
+    desc.textContent = '登录 Windows 后不会自动启动客户端。打开右侧开关即可开启。';
+    line.textContent = '当前客户端：' + (d.current_exe || '-');
+  }
+}
+async function refreshStartupState() {
+  if (startupBusy) return;
+  const sw = document.getElementById('startupSwitch');
+  if (sw) sw.disabled = true;
+  setStartupBadge('读取中', 'b-blue');
+  document.getElementById('startupStateDesc').textContent = '正在读取开机自启状态…';
+  document.getElementById('startupTaskLine').textContent = '';
+  try {
+    const d = await api('/api/autostart');
+    renderStartupInfo(d);
+  } catch (e) {
+    renderStartupInfo(null, e.message || '读取失败');
+  }
+}
+function openStartupModal() {
+  document.getElementById('startupModal').classList.remove('hidden');
+  refreshStartupState();
+}
+document.getElementById('openStartupBtn').onclick = openStartupModal;
+document.getElementById('closeStartupBtn').onclick = () => document.getElementById('startupModal').classList.add('hidden');
+document.getElementById('closeStartupBtn2').onclick = () => document.getElementById('startupModal').classList.add('hidden');
+document.getElementById('startupModal').onclick = e => { if (e.target.id === 'startupModal') document.getElementById('startupModal').classList.add('hidden'); };
+document.getElementById('startupRefreshBtn').onclick = refreshStartupState;
+document.getElementById('startupSwitch').onchange = async () => {
+  if (startupBusy) return;
+  const sw = document.getElementById('startupSwitch');
+  const want = sw.checked;
+  startupBusy = true;
+  sw.disabled = true;
+  setStartupBadge(want ? '正在开启…' : '正在关闭…', 'b-blue');
+  document.getElementById('startupStateDesc').textContent = want
+    ? '正在请求管理员授权并写入开机自启任务…'
+    : '正在移除开机自启任务…';
+  document.getElementById('startupTaskLine').textContent = '';
+  try {
+    const d = await api('/api/autostart', 'POST', { enabled: want });
+    startupBusy = false;
+    if (!d.ok) {
+      renderStartupInfo(d);
+      if (d.supported !== false) {
+        sw.checked = !want;
+        sw.disabled = false;
+        setStartupBadge('操作失败', 'b-red');
+        document.getElementById('startupStateDesc').textContent = d.error || '开机自启设置失败';
+      }
+      toast(d.error || '开机自启设置失败', true);
+      return;
+    }
+    renderStartupInfo(d);
+    toast(d.message || (d.enabled ? '已开启开机自启' : '已关闭开机自启'));
+  } catch (e) {
+    startupBusy = false;
+    sw.checked = !want;
+    sw.disabled = false;
+    setStartupBadge('操作失败', 'b-red');
+    document.getElementById('startupStateDesc').textContent = e.message || '请求失败';
+    toast(e.message || '开机自启设置失败', true);
+  }
+};
+
 document.getElementById('testTunnelBtn').onclick = async () => {
   toast('正在执行 ATTP 加密握手与延迟测试...');
   const d = await api('/api/test', 'POST', {});
@@ -1500,6 +1639,20 @@ window.addEventListener('resize', () => {
 });
 
 let updateInfo = null;
+let updateApplyBusy = false;
+let updateApplyRunID = '';
+function setUpdateApplyStatus(msg, kind) {
+  const el = document.getElementById('cliUpdApplyStatus');
+  if (!el) return;
+  el.textContent = msg || '';
+  el.className = 'upd-apply-status' + (kind ? ' ' + kind : '') + (msg ? '' : ' hidden');
+}
+function resetUpdateApplyButton() {
+  const btn = document.getElementById('cliApplyUpdBtn');
+  if (!btn) return;
+  btn.disabled = false;
+  btn.textContent = '立即自动更新';
+}
 function isSafeLink(u) {
   try {
     const x = new URL(u, location.href);
@@ -1581,6 +1734,14 @@ function renderClientUpdateModal(d) {
   document.getElementById('cliUpdCmd').textContent = cliCmd;
   document.getElementById('cliUpdRemoteCmd').textContent = (d && d.remote_command) || '请先配置更新清单地址';
   document.getElementById('cliUpdRollbackCmd').textContent = cliCmd.replace(/\s+-update\b.*$/, ' -rollback');
+  const applyBtn = document.getElementById('cliApplyUpdBtn');
+  if (applyBtn) {
+    applyBtn.classList.toggle('hidden', !(d && d.ok && d.update_available));
+    if (!updateApplyBusy) {
+      resetUpdateApplyButton();
+      setUpdateApplyStatus('', '');
+    }
+  }
 }
 async function checkUpdate(force=false, openModal=false) {
   try {
@@ -1599,7 +1760,7 @@ async function checkUpdate(force=false, openModal=false) {
     if (d.update_available) {
       btn.textContent = '发现新版本 v' + d.latest_version;
       btn.classList.remove('hidden');
-      if (force) toast('发现新版本 v' + d.latest_version + '，已打开一行更新命令');
+      if (force) toast('发现新版本 v' + d.latest_version + '，可立即自动更新');
     } else {
       btn.classList.add('hidden');
       if (force) toast('当前已是最新版本 v' + d.current_version);
@@ -1616,12 +1777,104 @@ async function checkUpdate(force=false, openModal=false) {
     }
   }
 }
+function setUpdateApplyFailed(message, log) {
+  updateApplyBusy = false;
+  updateApplyRunID = '';
+  setUpdateApplyStatus((message || '自动更新失败') + (log ? '\n\n' + log : ''), 'err');
+  resetUpdateApplyButton();
+  const btn = document.getElementById('cliApplyUpdBtn');
+  if (btn) btn.classList.remove('hidden');
+  toast('自动更新失败，请查看更新窗口日志', true);
+}
+async function pollUpdateApply(runID, attempt = 0) {
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  await sleep(1500);
+  if (attempt > 120) {
+    setUpdateApplyFailed('等待自动更新超时。请查看客户端是否已重启，或重新打开更新窗口检查版本。');
+    return;
+  }
+  let data = null, serverDown = false;
+  try {
+    const headers = {};
+    if (cliToken) headers['Authorization'] = 'Bearer ' + cliToken;
+    const res = await fetch(apiURL('/api/update/apply/status'), { headers, cache: 'no-store' });
+    if (res.status === 401) {
+      document.getElementById('cliLoginView').classList.remove('hidden');
+      updateApplyBusy = false;
+      resetUpdateApplyButton();
+      return;
+    }
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    data = await res.json();
+  } catch (e) {
+    serverDown = true;
+  }
+  if (!serverDown && data && data.ok) {
+    if (data.run_id !== runID) {
+      setUpdateApplyStatus('新版本已启动，正在刷新页面…', 'ok');
+      await sleep(600);
+      location.reload();
+      return;
+    }
+    if (data.running) {
+      setUpdateApplyStatus((data.message || '正在下载并校验新版本…') + '\n客户端会自动重启，请稍候，不要关闭此页面。', 'info');
+      return pollUpdateApply(runID, attempt + 1);
+    }
+    if (data.success) {
+      setUpdateApplyStatus((data.message || '更新脚本已完成，正在刷新页面…') + '\n正在等待新版本就绪…', 'ok');
+      await sleep(900);
+      location.reload();
+      return;
+    }
+    setUpdateApplyFailed(data.message || '自动更新失败', data.log || '');
+    return;
+  }
+  // The old client process usually exits while the script replaces and restarts it.
+  // Treat a lost status connection as "restarting" and wait for the local console to return.
+  setUpdateApplyStatus('客户端正在重启，正在等待新版本就绪…', 'info');
+  try {
+    const res = await fetch(apiURL('/'), { cache: 'no-store' });
+    if (res.ok) {
+      setUpdateApplyStatus('新版本已启动，正在刷新页面…', 'ok');
+      await sleep(600);
+      location.reload();
+      return;
+    }
+  } catch (e) {}
+  return pollUpdateApply(runID, attempt + 1);
+}
+document.getElementById('cliApplyUpdBtn').onclick = async () => {
+  if (updateApplyBusy) return;
+  updateApplyBusy = true;
+  const btn = document.getElementById('cliApplyUpdBtn');
+  btn.disabled = true;
+  btn.textContent = '正在更新…';
+  setUpdateApplyStatus('正在确认最新版本并启动更新脚本…', 'info');
+  try {
+    const d = await api('/api/update/apply', 'POST', {});
+    if (!d.ok) {
+      updateApplyBusy = false;
+      resetUpdateApplyButton();
+      setUpdateApplyStatus(d.error || '启动自动更新失败', 'err');
+      toast(d.error || '启动自动更新失败', true);
+      return;
+    }
+    updateApplyRunID = d.run_id || '';
+    setUpdateApplyStatus('已启动更新脚本，正在检查版本并下载新版…\n客户端会自动重启，请稍候，不要关闭此页面。', 'info');
+    pollUpdateApply(updateApplyRunID, 0);
+  } catch (e) {
+    updateApplyBusy = false;
+    resetUpdateApplyButton();
+    setUpdateApplyStatus(e.message || '启动自动更新失败', 'err');
+    toast(e.message || '启动自动更新失败', true);
+  }
+};
 document.getElementById('updateBtn').onclick = () => {
   renderClientUpdateModal(updateInfo);
   document.getElementById('updateModal').classList.remove('hidden');
 };
 document.getElementById('checkUpdateBtn').onclick = () => checkUpdate(true, true);
-document.getElementById('cliRecheckUpdBtn').onclick = () => checkUpdate(true, true);
+document.getElementById('cliRecheckUpdBtn').onclick = () => { if (!updateApplyBusy) checkUpdate(true, true); };
 document.getElementById('closeUpdateBtn').onclick = () => document.getElementById('updateModal').classList.add('hidden');
 document.getElementById('okUpdateBtn').onclick = () => document.getElementById('updateModal').classList.add('hidden');
 document.getElementById('cliCopyUpdBtn').onclick = () => copyText(document.getElementById('cliUpdCmd').textContent.trim());
@@ -1658,7 +1911,7 @@ document.querySelectorAll('[data-view-set]').forEach(b => b.onclick = () => setC
 window.AeroClient = { api, apiURL, toast, esc, fmtClock, fmtStamp, fmtDur, parseIPv4Num, getToken: () => cliToken, getActiveView: () => activeCliView };
 (function loadFleetModule() {
   const s = document.createElement('script');
-  s.src = apiURL('/assets/client_fleet.js?v=1.6.2');
+  s.src = apiURL('/assets/client_fleet.js?v=1.6.3');
   s.defer = true;
   s.onload = () => setCliView(activeCliView);
   document.body.appendChild(s);

@@ -3,6 +3,13 @@
 All notable changes to AeroTunnel are documented here.
 The project uses a unified product version for server and client releases.
 
+## v1.6.3
+
+- **界面一键自动更新**：更新弹窗新增「立即自动更新」，点击后自动调用包内 `update-client.ps1`（与 `更新客户端.bat` 同一套流程），窗口内显示下载 / 校验状态与失败日志摘要，成功后自动重启并刷新页面；命令行、离线与回滚入口继续保留。
+- **开机自启设置**：侧栏新增「开机自启」，可查看 Windows 计划任务 `AeroTunnelClient` 状态并一键开启 / 关闭（UAC 授权）；能检测旧目录任务并改写绑定当前客户端目录，不改 `data\`、不中断当前连接。
+- **更新与启动脚本**：新增 `autostart-client.ps1` 随 Windows 包发布；`update-client.ps1` 继续作为界面一键更新与批处理更新的统一入口。
+- **说明与测试**：README、UPGRADE、包内升级 / 使用说明同步；新增一键更新与自启接口测试、界面契约测试。
+
 ## v1.6.2
 
 - **可折叠侧栏**：宽度 ≤1600px 默认收起为 74px 图标栏（≤1020px 保持纯图标栏）；点击侧栏边缘箭头展开/收起并记住选择，1366/1440/1536/1600 笔记本上默认给列表多出约 125–152px。

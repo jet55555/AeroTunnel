@@ -153,3 +153,31 @@ func TestUpdatePromptHighlightsAndFasterRefresh(t *testing.T) {
 		}
 	}
 }
+
+func TestUpdateOneClickAndAutoStartSettings(t *testing.T) {
+	html := string(ClientHTML)
+	for _, want := range []string{
+		`id="cliApplyUpdBtn"`,
+		`id="cliUpdApplyStatus"`,
+		`id="openStartupBtn"`,
+		`id="startupModal"`,
+		`id="startupSwitch"`,
+		`id="startupStateDesc"`,
+		`id="startupTaskLine"`,
+		`id="startupStatusBadge"`,
+		`id="closeStartupBtn"`,
+		`id="startupRefreshBtn"`,
+		`/api/update/apply`,
+		`/api/update/apply/status`,
+		`/api/autostart`,
+		`立即自动更新`,
+		`客户端正在重启，正在等待新版本就绪`,
+		`开机自启`,
+		`AeroTunnelClient`,
+		`不会断开当前连接`,
+	} {
+		if !strings.Contains(html, want) {
+			t.Fatalf("one-click update / autostart UI missing contract: %s", want)
+		}
+	}
+}

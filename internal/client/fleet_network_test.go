@@ -32,7 +32,7 @@ func newFleetNetworkTestConsole(t *testing.T, persisted string) *WebConsole {
 	}
 	fm := miner.NewManager(statePath, miner.FleetConfig{Enabled: false}, logger)
 	t.Cleanup(fm.Close)
-	wc := NewWebConsole(cfg, engine, logger, "1.6.2")
+	wc := NewWebConsole(cfg, engine, logger, "1.6.3")
 	wc.SetFleetManager(fm)
 	return wc
 }

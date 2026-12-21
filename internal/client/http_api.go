@@ -29,6 +29,9 @@ type WebConsole struct {
 	loginLimiter *atcrypto.LoginLimiter
 	version      string
 	updater      *updateChecker
+	updateApply  updateApplyManager
+	autoStart    autoStartManager
+	installDir   string
 }
 
 func NewWebConsole(cfg *config.ClientConfig, engine *Engine, logger *proxy.LogBuffer, version string) *WebConsole {
@@ -159,6 +162,14 @@ func (wc *WebConsole) route(w http.ResponseWriter, r *http.Request) {
 		wc.handleListSessions(w, r)
 	case path == "/api/update/check" && r.Method == http.MethodGet:
 		wc.handleUpdateCheck(w, r)
+	case path == "/api/update/apply" && r.Method == http.MethodPost:
+		wc.handleUpdateApply(w, r)
+	case path == "/api/update/apply/status" && r.Method == http.MethodGet:
+		wc.handleUpdateApplyStatus(w, r)
+	case path == "/api/autostart" && r.Method == http.MethodGet:
+		wc.handleAutoStartStatus(w, r)
+	case path == "/api/autostart" && r.Method == http.MethodPost:
+		wc.handleAutoStartSet(w, r)
 	case path == "/api/config" && r.Method == http.MethodPost:
 		wc.handleSaveConfig(w, r)
 	case path == "/api/security" && r.Method == http.MethodPost:
