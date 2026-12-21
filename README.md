@@ -25,9 +25,10 @@
 
 ---
 
-## 界面预览与核心卖点（v1.6.8）
+## 界面预览与核心卖点（v1.6.9）
 
 ### 1. 全品牌矿机局域网群控（蚂蚁 / 神马 / 阿瓦隆 / 茉莉 / 金贝 / iPollo / 冰河 / Bitdeer SEALMINER / Auradine Teraflux / 通用 4028 · 参考深色 / 浅色双配色）
+- **v1.6.9 服务端一键自动更新与深色可读性**：服务端管理后台「检查更新」弹窗新增 **「立即自动更新」** 按钮——下载服务端发布包、校验 SHA-256、备份旧程序并自动重启 systemd 服务，不改动 `data/`；重启期间弹窗自动等待恢复并刷新，失败或未能自动重启时展示日志并提示手动处理。同时修复深色主题下「查看发布说明」链接与 `https://镜像地址/` 代码提示看不清的问题。
 - **v1.6.8 参考配色、轨道环 LOGO 与窄屏筛选**：客户端外观收敛为参考深色（石墨青底 + 薄荷青 / 暖橙警示）与参考浅色（银蓝白卡 + 钴蓝 / 琥珀橙警示）两套配色，移除侧栏三皮肤面板，太阳 / 月亮外观按钮移到页面右上角；LOGO 换成轨道环标志，导航图标统一为参考线性图标。矿机列表搜索框紧邻品牌筛选右侧；零算力 / 高温仅分组标题行保留整行渐变，数据行改为纯底色并保留左侧状态条；窄屏下品牌胶囊与型号水平对齐；宽度 ≤1200px 时品牌仅保留「全部 / 蚂蚁 / 神马」，其余品牌收入「更多品牌」下拉，并尽量将品牌、搜索与状态下拉保持一行。
 - **v1.6.7 阿瓦隆免密凭据对齐**：浏览器自动填充现在与 Go 的 IP 回读使用同一套选定逻辑——取第一条密码非空的匹配凭据；修复 UI 已保存 `root/空密码` 品牌规则时，后面的通配符/自定义密码被忽略、导致 IP 状态已能读取但浏览器仍提交错误默认密码的问题。仅 `root/root` 仍保留 `root/空密码` 单一兼容回退。
 - **v1.6.6 阿瓦隆旧版页面兼容与免密缓存修复**：自动填充仅在独立隐藏 `#passwd` 标记存在时按 K230 哈希挑战处理，兼容可见密码框沿用 `id="passwd"` 的旧版登录页；矿机 Web 代理响应强制 `Cache-Control: no-store`，群控代理入口带防缓存参数，避免升级后 Edge/Chrome 复用旧注入脚本。校验通过后仍需在浏览器中通过本机代理 `/api/fleet/webproxy/<矿机IP>/` 打开后台。
@@ -209,7 +210,7 @@ AeroTunnel 针对**合并挖矿（单连接一机多收）**与**双挖（单机
 - **客户端**：将对应架构的 `aerotunnel-client-linux-*` 与 `scripts/install-client.sh` 上传到 Linux/OpenWrt，执行 `bash install-client.sh` 即可完成部署；升级时选择 `6. 升级客户端（保留 data）`。
 
 ### 4. Windows 客户端升级（配置不动，矿机自动重连）
-新版包文件名带版本号，例如 `AeroTunnel-Client-Windows-x64-v1.6.8.zip`，包内附 **《升级说明.txt》**。
+新版包文件名带版本号，例如 `AeroTunnel-Client-Windows-x64-v1.6.9.zip`，包内附 **《升级说明.txt》**。
 
 **推荐一键自动升级**：
 1. 客户端左侧点 **「检查更新」**，打开更新窗口后点 **「立即自动更新」**；客户端会自动运行包内 `update-client.ps1`（等同 `更新客户端.bat`），窗口显示下载/校验进度与失败日志，成功后自动重启并刷新页面。
@@ -229,7 +230,7 @@ AeroTunnel 针对**合并挖矿（单连接一机多收）**与**双挖（单机
 - 升级后用 `aerotunnel-client.exe -version` 确认版本；当前客户端版本见包内 `版本信息.txt`。
 
 ### 5. 常用命令行参数与一行更新
-- 服务端一行更新 / 回滚：`sudo ./aerotunnel-server -update` / `sudo ./aerotunnel-server -rollback`
+- 服务端一键更新：管理后台「检查更新」弹窗点 **「立即自动更新」**；也保留命令行更新 / 回滚：`sudo ./aerotunnel-server -update` / `sudo ./aerotunnel-server -rollback`
 - 客户端一行更新 / 回滚：`.\aerotunnel-client.exe -update`（Linux: `sudo ./aerotunnel-client -update`）/ `-rollback`
 - 自定义源与镜像加速：追加 `-update-url <latest.json地址>` 或 `-update-proxy <镜像前缀>`
 - 服务端重置管理员密码：`./aerotunnel-server -config data/server-config.json -reset-password`

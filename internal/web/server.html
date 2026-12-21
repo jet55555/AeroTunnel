@@ -186,6 +186,19 @@ button:active{transform:scale(.98)}
 .btn-danger{background:var(--red-soft);border-color:transparent;color:var(--red);font-weight:600}
 .btn-danger:hover{background:rgba(255,59,48,.22)}
 .btn-sm{padding:5px 12px;font-size:12px}
+a{color:var(--blue);text-decoration:underline;text-underline-offset:2px}
+a:hover{color:var(--cyan)}
+a:visited{color:var(--blue)}
+a.btn-sm{display:inline-flex;align-items:center;gap:5px;padding:5px 12px;border:1px solid var(--border);border-radius:999px;background:var(--surface-2);color:var(--text);text-decoration:none;font-weight:500;font-size:12px;transition:all .18s ease}
+a.btn-sm:hover,a.btn-sm:visited{color:var(--text);background:var(--surface-3)}
+code{font-family:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px;padding:1px 5px;border-radius:5px;border:1px solid var(--border);background:var(--surface-2);color:var(--text);word-break:break-all}
+.upd-autotip{display:flex;align-items:flex-start;gap:9px;padding:10px 12px;border-radius:11px;background:var(--blue-soft);border:1px solid var(--border);margin-bottom:12px;font-size:12px;line-height:1.65;color:var(--text-2)}
+.upd-autotip b{color:var(--text)}
+.upd-autotip code{font-size:10.5px;padding:1px 4px}
+.upd-apply-status{font-size:11.5px;line-height:1.6;color:var(--text-2);background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:9px 11px;margin-bottom:11px;white-space:pre-wrap;word-break:break-word;max-height:170px;overflow-y:auto}
+.upd-apply-status.info{color:var(--blue);background:var(--blue-soft);border-color:transparent}
+.upd-apply-status.ok{color:var(--green-text);background:var(--green-soft);border-color:transparent}
+.upd-apply-status.err{color:var(--red);background:var(--red-soft);border-color:transparent}
 .btn-icon{width:32px;height:32px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:50%}
 
 /* Inputs */
@@ -1495,8 +1508,8 @@ canvas{width:100%;height:200px;display:block}
   <div class="sheet" style="max-width:640px">
     <div class="sheet-head">
       <div class="sheet-title-wrap">
-        <h3 id="updTitle">服务端一行更新</h3>
-        <p id="updSubtitle">检查更新并复制一行升级命令（自动校验 SHA-256、备份旧版、不改动 data/）</p>
+        <h3 id="updTitle">服务端更新</h3>
+        <p id="updSubtitle">检查更新并一键自动更新（校验 SHA-256、备份旧版、自动重启、不改动 data/）</p>
       </div>
       <button type="button" class="btn-icon" id="closeUpdateBtn" aria-label="关闭">✕</button>
     </div>
@@ -1513,12 +1526,16 @@ canvas{width:100%;height:200px;display:block}
         <ul id="updHighlights" style="margin:0;padding-left:18px;line-height:1.8;font-size:13px;color:var(--text-2)"></ul>
         <div id="updHighlightsEmpty" class="stat-label hidden" style="line-height:1.6">暂无更新摘要，请查看发布说明了解本次更新内容。</div>
       </div>
+      <div class="upd-autotip">
+        <div><b>推荐：点击下方「立即自动更新」</b>，服务端会在后台下载新版、校验 SHA-256、备份旧程序并自动重启 systemd 服务；<code>data/</code> 配置与密钥不会被改动。更新期间管理后台会短暂断开，随后自动恢复并刷新页面。若当前环境无法自动重启，仍可使用下方手动命令。</div>
+      </div>
+      <div class="upd-apply-status hidden" id="srvUpdApplyStatus" role="status" aria-live="polite"></div>
       <div class="group-box">
-        <div class="group-label"><span>方式一：程序内置一行更新（推荐）</span><button type="button" class="btn-sm" id="copyCliUpdBtn">复制命令</button></div>
+        <div class="group-label"><span>备用：程序内置一行更新（手动命令）</span><button type="button" class="btn-sm" id="copyCliUpdBtn">复制命令</button></div>
         <div class="token-box" id="updCliCmd">./aerotunnel-server -update</div>
       </div>
       <div class="group-box">
-        <div class="group-label"><span>方式二：远程一行更新脚本（兼容旧版本）</span><button type="button" class="btn-sm" id="copyRemoteUpdBtn">复制命令</button></div>
+        <div class="group-label"><span>备用：远程一行更新脚本（兼容旧版本）</span><button type="button" class="btn-sm" id="copyRemoteUpdBtn">复制命令</button></div>
         <div class="token-box" id="updRemoteCmd">暂未配置更新清单地址</div>
       </div>
       <div class="group-box" style="margin-bottom:0">
@@ -1530,6 +1547,7 @@ canvas{width:100%;height:200px;display:block}
     <div class="sheet-foot" style="justify-content:flex-end">
       <button type="button" class="btn-sm" id="recheckUpdBtn">重新检查</button>
       <button type="button" class="btn-primary" id="okUpdateBtn">关闭</button>
+      <button type="button" class="btn-primary hidden" id="srvApplyUpdBtn">立即自动更新</button>
     </div>
   </div>
 </div>
@@ -1741,6 +1759,85 @@ document.getElementById('closeAboutBtn').onclick = () => document.getElementById
 document.getElementById('okAboutBtn').onclick = () => document.getElementById('aboutModal').classList.add('hidden');
 
 let serverUpdateInfo = null;
+let serverUpdateApplyBusy = false;
+let serverUpdateRunID = '';
+function setServerUpdateApplyStatus(msg, kind) {
+  const el = document.getElementById('srvUpdApplyStatus');
+  if (!el) return;
+  el.textContent = msg || '';
+  el.className = 'upd-apply-status' + (kind ? ' ' + kind : '') + (msg ? '' : ' hidden');
+}
+function resetServerUpdateApplyButton() {
+  const btn = document.getElementById('srvApplyUpdBtn');
+  if (!btn) return;
+  btn.disabled = false;
+  btn.textContent = '立即自动更新';
+}
+function setServerUpdateApplyFailed(message, log) {
+  serverUpdateApplyBusy = false;
+  serverUpdateRunID = '';
+  setServerUpdateApplyStatus((message || '自动更新失败') + (log ? '\n\n' + log : ''), 'err');
+  resetServerUpdateApplyButton();
+  const btn = document.getElementById('srvApplyUpdBtn');
+  if (btn) btn.classList.remove('hidden');
+  toast('服务端自动更新失败，请查看更新窗口日志', true);
+}
+async function pollServerUpdateApply(runID, attempt = 0) {
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  await sleep(1500);
+  if (attempt > 120) {
+    setServerUpdateApplyFailed('等待自动更新超时。请查看服务端是否已重启，或重新打开更新窗口检查版本。');
+    return;
+  }
+  let data = null, down = false;
+  try {
+    const headers = {};
+    if (authToken) headers['Authorization'] = 'Bearer ' + authToken;
+    const res = await fetch(apiURL('/api/update/apply/status'), { headers, cache: 'no-store' });
+    if (res.status === 401) {
+      setServerUpdateApplyStatus('服务端已重启，正在刷新并重新登录…', 'ok');
+      await sleep(800);
+      location.reload();
+      return;
+    }
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    data = await res.json();
+  } catch (e) {
+    down = true;
+  }
+  if (!down && data && data.ok) {
+    if (data.run_id !== runID) {
+      setServerUpdateApplyStatus('新版本已启动，正在刷新页面…', 'ok');
+      await sleep(700);
+      location.reload();
+      return;
+    }
+    if (data.running) {
+      setServerUpdateApplyStatus((data.message || '正在下载并校验新版本…') + '\n服务端会自动重启，请稍候，不要关闭此页面。', 'info');
+      return pollServerUpdateApply(runID, attempt + 1);
+    }
+    if (data.success) {
+      setServerUpdateApplyStatus((data.message || '更新完成，正在等待服务恢复…'), 'ok');
+      await sleep(900);
+      location.reload();
+      return;
+    }
+    setServerUpdateApplyFailed(data.message || '自动更新失败', data.log || '');
+    return;
+  }
+  // During systemd restart the old process exits; treat the lost connection as restarting.
+  setServerUpdateApplyStatus('服务端正在重启，正在等待新版本就绪…', 'info');
+  try {
+    const res = await fetch(apiURL('/'), { cache: 'no-store' });
+    if (res.ok) {
+      setServerUpdateApplyStatus('新版本已启动，正在刷新页面…', 'ok');
+      await sleep(800);
+      location.reload();
+      return;
+    }
+  } catch (e) {}
+  return pollServerUpdateApply(runID, attempt + 1);
+}
 function isSafeHttpLink(u) {
   try {
     const x = new URL(u, location.href);
@@ -1803,6 +1900,14 @@ function renderUpdateModal(d) {
   document.getElementById('updCliCmd').textContent = (d && d.update_command) || './aerotunnel-server -update';
   document.getElementById('updRemoteCmd').textContent = (d && d.remote_command) || '请先配置 update_manifest_url 后生成远程一行脚本命令';
   document.getElementById('updRollbackCmd').textContent = './aerotunnel-server -rollback';
+  const applyBtn = document.getElementById('srvApplyUpdBtn');
+  if (applyBtn) {
+    applyBtn.classList.toggle('hidden', !(d && d.ok && d.update_available));
+    if (!serverUpdateApplyBusy) {
+      resetServerUpdateApplyButton();
+      setServerUpdateApplyStatus('', '');
+    }
+  }
 }
 async function checkServerUpdate(force = false, openModal = false) {
   try {
@@ -1843,6 +1948,32 @@ document.getElementById('okUpdateBtn').onclick = () => document.getElementById('
 document.getElementById('copyCliUpdBtn').onclick = () => copyPlainText(document.getElementById('updCliCmd').textContent.trim());
 document.getElementById('copyRemoteUpdBtn').onclick = () => copyPlainText(document.getElementById('updRemoteCmd').textContent.trim());
 document.getElementById('copyRollbackCmdBtn').onclick = () => copyPlainText(document.getElementById('updRollbackCmd').textContent.trim());
+document.getElementById('srvApplyUpdBtn').onclick = async () => {
+  if (serverUpdateApplyBusy) return;
+  serverUpdateApplyBusy = true;
+  const btn = document.getElementById('srvApplyUpdBtn');
+  btn.disabled = true;
+  btn.textContent = '正在更新…';
+  setServerUpdateApplyStatus('正在确认最新版本并启动服务端自动更新…', 'info');
+  try {
+    const d = await api('/api/update/apply', 'POST', {});
+    if (!d.ok) {
+      serverUpdateApplyBusy = false;
+      resetServerUpdateApplyButton();
+      setServerUpdateApplyStatus(d.error || '启动自动更新失败', 'err');
+      toast(d.error || '启动自动更新失败', true);
+      return;
+    }
+    serverUpdateRunID = d.run_id || '';
+    setServerUpdateApplyStatus('已启动自动更新，正在下载并校验新版…\n服务端会自动重启，请稍候，不要关闭此页面。', 'info');
+    pollServerUpdateApply(serverUpdateRunID, 0);
+  } catch (e) {
+    serverUpdateApplyBusy = false;
+    resetServerUpdateApplyButton();
+    setServerUpdateApplyStatus(e.message || '启动自动更新失败', 'err');
+    toast(e.message || '启动自动更新失败', true);
+  }
+};
 
 document.querySelectorAll('#mainNav button').forEach(btn => {
   btn.onclick = () => {

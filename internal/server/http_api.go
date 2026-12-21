@@ -21,6 +21,7 @@ import (
 	atcrypto "aerotunnel/internal/crypto"
 	"aerotunnel/internal/proxy"
 	"aerotunnel/internal/token"
+	"aerotunnel/internal/updater"
 	"aerotunnel/internal/web"
 )
 
@@ -39,6 +40,8 @@ type PanelServer struct {
 	pendingTOTPExp    time.Time
 	nowFn             func() time.Time
 	updater           *updateChecker
+	updateApply       updateApplyManager
+	updateRun         func(context.Context, updater.Options) (*updater.Result, error)
 	version           string
 }
 
@@ -299,6 +302,10 @@ func (p *PanelServer) route(w http.ResponseWriter, r *http.Request) {
 		p.handleTestAlert(w, r)
 	case path == "/api/update/check" && r.Method == http.MethodGet:
 		p.handleUpdateCheck(w, r)
+	case path == "/api/update/apply" && r.Method == http.MethodPost:
+		p.handleUpdateApply(w, r)
+	case path == "/api/update/apply/status" && r.Method == http.MethodGet:
+		p.handleUpdateApplyStatus(w, r)
 	default:
 		writeJSON(w, http.StatusNotFound, map[string]any{"ok": false, "error": "未知接口"})
 	}
