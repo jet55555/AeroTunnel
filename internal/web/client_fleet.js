@@ -49,6 +49,34 @@
     dhcp: 'DHCP'
   };
 
+  const FLEET_COLUMN_DEFS = [
+    { key: 'ip', label: 'IP / 机位', hint: 'IP、机位标签、网络与后缀提示', default: true, locked: true },
+    { key: 'model', label: '品牌 / 型号', hint: '品牌胶囊与设备型号', default: true },
+    { key: 'status', label: '状态', hint: '在线状态与告警标签', default: true },
+    { key: 'hash', label: '实时算力', hint: '实时算力与额定进度条', default: true },
+    { key: 'avg_hash', label: '平均算力', hint: '设备上报的平均算力', default: true },
+    { key: 'rated', label: '额定算力 / 达成率', hint: '标称算力与实时达成比例' },
+    { key: 'chains', label: '算力板', hint: '在线算力板数量与状态点', default: true },
+    { key: 'temp', label: '均温 / 峰值', hint: '芯片均温与最高芯片 / 板温', default: true },
+    { key: 'cooling', label: '散热 / 风扇', hint: '风冷 / 水冷与风扇转速' },
+    { key: 'power', label: '功耗 / 模式', hint: '实时或估算功耗与功耗模式', default: true },
+    { key: 'efficiency', label: '能效 J/T', hint: '每 TH 算力功耗 J/TH' },
+    { key: 'pool_user', label: '主矿工名', hint: '主矿池矿工名 / 钱包', default: true },
+    { key: 'pool_url', label: '矿池地址', hint: '主矿池地址', default: true },
+    { key: 'shares', label: '份额 / 拒绝率', hint: '接受 / 拒绝份额与拒绝率' },
+    { key: 'uptime', label: '运行时间', hint: '矿机自启动以来运行时间', default: true },
+    { key: 'firmware', label: '固件版本', hint: '矿机固件 / 系统版本' },
+    { key: 'mac', label: 'MAC 地址', hint: '设备网卡 MAC' },
+    { key: 'net_mode', label: 'IP 获取方式', hint: '静态 IP / DHCP，部分品牌可读' },
+    { key: 'worker_suffix', label: '矿工名后缀', hint: '主矿池矿工名末段' },
+    { key: 'failures', label: '连续失败', hint: '连续采集失败次数' },
+    { key: 'first_seen', label: '首次发现', hint: '台账首次发现时间' },
+    { key: 'last_error', label: '最后错误', hint: '最近一次采集错误信息' },
+    { key: 'updated_at', label: '最后刷新', hint: '最近一次成功刷新时间' }
+  ];
+  const FLEET_COLUMN_STORAGE = 'aero_fleet_visible_columns';
+  const FLEET_DEFAULT_COLUMN_KEYS = FLEET_COLUMN_DEFS.filter(c => c.default).map(c => c.key);
+
   let fleetState = null;
   let fleetConfig = null;
   let tunnelMappings = [];
@@ -67,6 +95,24 @@
   let drawerIP = '';
   let netTargetIP = '';
   let netTargetCaps = null;
+  let visibleColumnKeys = loadVisibleColumnKeys();
+
+  function loadVisibleColumnKeys() {
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem(FLEET_COLUMN_STORAGE) || 'null'); } catch (e) {}
+    if (!Array.isArray(saved)) return new Set(FLEET_DEFAULT_COLUMN_KEYS);
+    const known = new Set(FLEET_COLUMN_DEFS.map(c => c.key));
+    const set = new Set(saved.filter(k => known.has(k)));
+    FLEET_COLUMN_DEFS.forEach(c => { if (c.locked) set.add(c.key); });
+    if (!set.has('ip')) set.add('ip');
+    return set;
+  }
+  function persistVisibleColumnKeys() {
+    try { localStorage.setItem(FLEET_COLUMN_STORAGE, JSON.stringify(Array.from(visibleColumnKeys))); } catch (e) {}
+  }
+  function visibleFleetColumnDefs() {
+    return FLEET_COLUMN_DEFS.filter(c => visibleColumnKeys.has(c.key));
+  }
 
   function injectStyles() {
     if (document.getElementById('aeroFleetStyles')) return;
@@ -488,6 +534,17 @@
       #fleetView .fl-tag-pill { border-radius:5px; font-size:9.5px; padding:0 5px; background:var(--fl-surface); }
       #fleetView .fl-status-pill { padding:3px 8px; font-size:10.5px; font-weight:620; }
       #fleetView .fl-hash-bar { width:64px; height:3px; background:var(--fl-surface-2); }
+      @media (max-width:1750px) {
+        #fleetView .fl-table { font-size:11px; }
+        #fleetView .fl-table th, #fleetView .fl-table td { padding:7px 4px; }
+        #fleetView .fl-table th:first-child, #fleetView .fl-table td:first-child { padding-left:10px!important; }
+        #fleetView .fl-table th:last-child, #fleetView .fl-table td:last-child { padding-right:8px!important; }
+        #fleetView .fl-act-row { gap:2px; }
+        #fleetView .fl-act-row .fl-btn-xs { padding:3px 5px; font-size:10px; }
+        #fleetView .fl-table .fl-tag-pill { font-size:9px; padding:0 4px; margin-left:3px; }
+        #fleetView .fl-table .fl-brand-pill { font-size:9.5px; margin-right:4px; }
+        #fleetView .fl-hash-bar { width:40px; }
+      }
       #fleetView .fl-footer { padding:11px 20px; background:transparent; border-top:0; font-size:10.5px; color:var(--fl-muted); }
       #fleetView .fl-group-row td { padding:6px 20px; background:var(--fl-surface-2); border-top:1px solid var(--fl-border); border-bottom:1px solid var(--fl-border); }
       #fleetView .fl-table tbody tr.fl-group-row { cursor:default; }
@@ -544,6 +601,19 @@
       [data-skin="washi"][data-theme="dark"] #fleetView .fl-table th { background:rgba(255,244,222,.045); color:var(--fl-muted); }
       [data-skin="washi"][data-theme="dark"] #fleetView .fl-seg button.active { background:rgba(154,187,141,.16); color:#b9d1ad; }
       [data-skin="washi"][data-theme="dark"] #fleetView .fl-group-row.normal td { background:rgba(255,244,222,.035); }
+      #fleetView .fl-col-off { display:none!important; }
+      #fleetView .fl-col-summary { font-size:11px; color:var(--fl-text-2); padding:8px 10px; margin-bottom:8px; border-radius:8px; background:var(--fl-accent-soft); }
+      #fleetView .fl-col-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; max-height:min(64vh,660px); overflow-y:auto; padding-right:2px; }
+      #fleetView .fl-col-option { display:flex; align-items:flex-start; gap:8px; min-width:0; padding:7px 9px; border:1px solid var(--fl-border); border-radius:8px; background:var(--fl-surface-2); cursor:pointer; }
+      #fleetView .fl-col-option:hover { border-color:var(--fl-border-strong); background:var(--fl-hover); }
+      #fleetView .fl-col-option.is-locked { cursor:default; opacity:.82; }
+      #fleetView .fl-col-option input { width:14px!important; height:14px; margin:1px 0 0; flex:0 0 auto; accent-color:var(--fl-accent); cursor:pointer; }
+      #fleetView .fl-col-option.is-locked input { cursor:default; }
+      #fleetView .fl-col-option-text { min-width:0; display:block; }
+      #fleetView .fl-col-option-name { display:flex; align-items:center; gap:5px; font-size:11.5px; font-weight:620; color:var(--fl-text); line-height:1.35; }
+      #fleetView .fl-col-option.is-optional .fl-col-option-name::after { content:"可选"; font-size:8.5px; font-weight:600; color:var(--fl-accent); background:var(--fl-accent-soft); border-radius:999px; padding:1px 5px; line-height:1.35; }
+      #fleetView .fl-col-option-hint { display:block; margin-top:2px; font-size:9.5px; color:var(--fl-muted); line-height:1.35; }
+      @media (max-width:640px) { #fleetView .fl-col-grid { grid-template-columns:1fr; } }
       @media (max-width:960px) {
         #fleetView .fl-kpi-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
         #fleetView .fl-kpi { min-height:122px; }
@@ -668,6 +738,45 @@
     return '<span style="color:var(--fl-muted)">-</span>';
   }
 
+  function ratedCellHTML(m) {
+    const ghs = Number(m.rated_hash_ghs || 0);
+    if (!(ghs > 0)) return '<span style="color:var(--fl-muted)">-</span>';
+    const unit = m.hash_unit || 'TH/s';
+    let val = ghs;
+    if (unit === 'TH/s') val = ghs / 1000;
+    else if (unit === 'MH/s') val = ghs * 1000;
+    else if (unit === 'PH/s') val = ghs / 1e6;
+    const rt = Number(m.hashrate_ghs || 0);
+    const pct = rt > 0 ? `<span style="color:var(--fl-muted);margin-left:5px">达成 ${Math.round(rt / ghs * 100)}%</span>` : '';
+    return `<span class="fl-num">${val.toFixed(2)} <span style="font-weight:400;color:var(--fl-muted)">${C.esc(unit)}</span></span>${pct}`;
+  }
+
+  function efficiencyCellHTML(m) {
+    let jt = Number(m.power_rate_jt || 0);
+    if (!(jt > 0) && Number(m.power_watts) > 0 && Number(m.hashrate_ghs) > 0) {
+      jt = Number(m.power_watts) / (Number(m.hashrate_ghs) / 1000);
+    }
+    return jt > 0 ? `<span class="fl-num">${jt.toFixed(1)} <span style="font-weight:400;color:var(--fl-muted)">J/T</span></span>` : '<span style="color:var(--fl-muted)">-</span>';
+  }
+
+  function sharesCellHTML(m) {
+    const acc = Number(m.accepted || 0), rej = Number(m.rejected || 0);
+    if (acc + rej <= 0) return '<span style="color:var(--fl-muted)">-</span>';
+    const rate = Number(m.reject_rate || 0);
+    return `<span class="fl-num">${acc} / ${rej}</span><span style="color:var(--fl-muted);margin-left:4px">${rate.toFixed(2)}%</span>`;
+  }
+
+  function netModeCellHTML(m) {
+    const mode = m.network && m.network.mode;
+    if (!mode) return '<span style="color:var(--fl-muted)">-</span>';
+    return `<span class="fl-tag-pill" style="background:${mode === 'static' ? 'var(--fl-accent-soft)' : 'var(--fl-surface-2)'};color:${mode === 'static' ? 'var(--fl-accent)' : 'var(--fl-text-2)'}">${C.esc(IP_MODE_LABELS[mode] || mode)}</span>`;
+  }
+
+  function lastErrorCellHTML(m) {
+    if (!m.last_error) return '<span style="color:var(--fl-muted)">-</span>';
+    return `<span class="fl-trunc" style="max-width:180px;color:var(--fl-err)" title="${C.esc(m.last_error)}">${C.esc(m.last_error)}</span>`;
+  }
+
   function mountUI() {
     if (mounted) return;
     mounted = true;
@@ -784,6 +893,7 @@
             <button type="button" class="fl-btn fl-btn-danger hidden" id="flStopScanBtn">停止扫描</button>
             <button type="button" class="fl-btn" id="flPwdQuickBtn" title="配置蚂蚁/神马/阿瓦隆/冰河/Auradine 默认密码与免密后台">默认密码</button>
             <button type="button" class="fl-btn" id="flCfgBtn">网段设置</button>
+            <button type="button" class="fl-btn" id="flColumnsBtn" title="选择要显示的列">列表项设置</button>
             <button type="button" class="fl-btn" id="flRefreshBtn">↻ 刷新</button>
             <button type="button" class="fl-btn" id="flExportCsvBtn">↓ CSV</button>
             <button type="button" class="fl-btn" id="flDensityBtn" title="切换表格行高密度">紧凑</button>
@@ -823,17 +933,29 @@
             <thead>
               <tr>
                 <th style="width:32px;padding-left:14px"><input type="checkbox" id="flCheckAll" style="width:auto;cursor:pointer" /></th>
-                <th class="th-sort" data-fl-sort="ip" title="默认排序：0 算力 → 高温 → 正常，同组内按 IP">IP / 机位</th>
-                <th class="th-sort" data-fl-sort="model">品牌 / 型号</th>
-                <th class="th-sort" data-fl-sort="status">状态</th>
-                <th class="th-sort fl-r" data-fl-sort="hash">实时算力</th>
-                <th class="fl-r">平均算力</th>
-                <th>算力板</th>
-                <th class="th-sort" data-fl-sort="temp">均温 / 峰值</th>
-                <th class="fl-r">功耗 / 模式</th>
-                <th>主矿工名</th>
-                <th>矿池地址</th>
-                <th class="fl-r">运行时间</th>
+                <th class="th-sort" data-fl-col="ip" data-fl-sort="ip" title="默认排序：0 算力 → 高温 → 正常，同组内按 IP">IP / 机位</th>
+                <th class="th-sort" data-fl-col="model" data-fl-sort="model">品牌 / 型号</th>
+                <th class="th-sort" data-fl-col="status" data-fl-sort="status">状态</th>
+                <th class="th-sort fl-r" data-fl-col="hash" data-fl-sort="hash">实时算力</th>
+                <th class="fl-r" data-fl-col="avg_hash">平均算力</th>
+                <th class="fl-r fl-col-off" data-fl-col="rated">额定算力 / 达成率</th>
+                <th data-fl-col="chains">算力板</th>
+                <th class="th-sort" data-fl-col="temp" data-fl-sort="temp">均温 / 峰值</th>
+                <th class="fl-col-off" data-fl-col="cooling">散热 / 风扇</th>
+                <th class="fl-r" data-fl-col="power">功耗 / 模式</th>
+                <th class="fl-r fl-col-off" data-fl-col="efficiency">能效 J/T</th>
+                <th data-fl-col="pool_user">主矿工名</th>
+                <th data-fl-col="pool_url">矿池地址</th>
+                <th class="fl-r fl-col-off" data-fl-col="shares">份额 / 拒绝率</th>
+                <th class="fl-r" data-fl-col="uptime">运行时间</th>
+                <th class="fl-col-off" data-fl-col="firmware">固件版本</th>
+                <th class="fl-col-off" data-fl-col="mac">MAC 地址</th>
+                <th class="fl-col-off" data-fl-col="net_mode">IP 获取方式</th>
+                <th class="fl-col-off" data-fl-col="worker_suffix">矿工名后缀</th>
+                <th class="fl-r fl-col-off" data-fl-col="failures">连续失败</th>
+                <th class="fl-col-off" data-fl-col="first_seen">首次发现</th>
+                <th class="fl-col-off" data-fl-col="last_error">最后错误</th>
+                <th class="fl-col-off" data-fl-col="updated_at">最后刷新</th>
                 <th class="fl-r" style="padding-right:14px">操作</th>
               </tr>
             </thead>
@@ -1072,9 +1194,29 @@
           </div>
         </div>
       </div>
+
+      <!-- COLUMN VISIBILITY SETTINGS -->
+      <div id="flColsModal" class="modal-mask hidden">
+        <div class="sheet" style="max-width:620px;max-height:90vh;overflow-y:auto">
+          <div class="card-head">
+            <div>
+              <div class="card-title">列表项设置</div>
+              <div class="stat-label" style="margin-top:3px;line-height:1.55">勾选要在矿机列表中显示的列，修改立即生效并自动记住；勾选框、IP / 机位与操作列固定显示。</div>
+            </div>
+            <button type="button" class="btn-sm" id="flCloseColsBtn">✕</button>
+          </div>
+          <div class="fl-col-summary" id="flColsSummary"></div>
+          <div class="fl-col-grid" id="flColsGrid"></div>
+          <div class="row" style="justify-content:space-between;margin-top:12px">
+            <button type="button" class="btn-sm" id="flResetColsBtn">恢复默认列</button>
+            <button type="button" class="btn-primary" id="flDoneColsBtn">完成</button>
+          </div>
+        </div>
+      </div>
     `;
 
     applyDensity();
+    applyFleetColumnVisibility();
     bindEvents();
   }
 
@@ -1086,6 +1228,70 @@
     localStorage.setItem('aero_fleet_density', compactMode ? 'compact' : 'comfortable');
   }
 
+  function updateColumnSettingsSummary() {
+    const dataVisible = visibleFleetColumnDefs().length;
+    const total = FLEET_COLUMN_DEFS.length;
+    const summary = document.getElementById('flColsSummary');
+    if (summary) summary.textContent = `当前显示 ${dataVisible + 2} 列 / 最多 ${total + 2} 列（含固定勾选框与操作列；IP / 机位固定）`;
+    const btn = document.getElementById('flColumnsBtn');
+    if (btn) btn.title = `当前显示 ${dataVisible + 2} 列，点击设置列表项`;
+  }
+
+  function applyFleetColumnVisibility() {
+    const table = document.getElementById('flMainTable');
+    if (!table) return;
+    table.querySelectorAll('[data-fl-col]').forEach(el => {
+      el.classList.toggle('fl-col-off', !visibleColumnKeys.has(el.dataset.flCol));
+    });
+    document.querySelectorAll('#flColsGrid [data-fl-col-choice]').forEach(cb => {
+      if (cb.dataset.flColChoice === 'ip') return;
+      cb.checked = visibleColumnKeys.has(cb.dataset.flColChoice);
+    });
+    updateColumnSettingsSummary();
+  }
+
+  function renderColumnSettings() {
+    const grid = document.getElementById('flColsGrid');
+    if (!grid) return;
+    grid.innerHTML = '';
+    FLEET_COLUMN_DEFS.forEach(col => {
+      const label = document.createElement('label');
+      label.className = 'fl-col-option' + (col.default ? '' : ' is-optional') + (col.locked ? ' is-locked' : '');
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.dataset.flColChoice = col.key;
+      cb.checked = visibleColumnKeys.has(col.key) || !!col.locked;
+      cb.disabled = !!col.locked;
+      if (!col.locked) cb.onchange = () => {
+        if (cb.checked) visibleColumnKeys.add(col.key);
+        else visibleColumnKeys.delete(col.key);
+        persistVisibleColumnKeys();
+        if (sortField !== 'ip' && !visibleColumnKeys.has(sortField)) { sortField = 'ip'; sortDir = 'asc'; }
+        applyFleetColumnVisibility();
+        renderTable();
+      };
+      const text = document.createElement('span');
+      text.className = 'fl-col-option-text';
+      const name = document.createElement('span');
+      name.className = 'fl-col-option-name';
+      name.textContent = col.label + (col.locked ? ' · 固定' : '');
+      const hint = document.createElement('span');
+      hint.className = 'fl-col-option-hint';
+      hint.textContent = col.hint || '';
+      text.appendChild(name);
+      text.appendChild(hint);
+      label.appendChild(cb);
+      label.appendChild(text);
+      grid.appendChild(label);
+    });
+    updateColumnSettingsSummary();
+  }
+
+  function openColumnSettings() {
+    renderColumnSettings();
+    document.getElementById('flColsModal').classList.remove('hidden');
+  }
+
   function syncQuickButtons() {
     document.querySelectorAll('[data-fl-quick]').forEach(btn => {
       btn.classList.toggle('is-active', filterStatus === btn.dataset.flQuick);
@@ -1094,6 +1300,19 @@
 
   function bindEvents() {
     document.getElementById('flDensityBtn').onclick = () => { compactMode = !compactMode; applyDensity(); };
+    document.getElementById('flColumnsBtn').onclick = openColumnSettings;
+    document.getElementById('flCloseColsBtn').onclick = () => document.getElementById('flColsModal').classList.add('hidden');
+    document.getElementById('flDoneColsBtn').onclick = () => document.getElementById('flColsModal').classList.add('hidden');
+    document.getElementById('flColsModal').onclick = e => { if (e.target.id === 'flColsModal') document.getElementById('flColsModal').classList.add('hidden'); };
+    document.getElementById('flResetColsBtn').onclick = () => {
+      visibleColumnKeys = new Set(FLEET_DEFAULT_COLUMN_KEYS);
+      persistVisibleColumnKeys();
+      if (!visibleColumnKeys.has(sortField)) { sortField = 'ip'; sortDir = 'asc'; }
+      renderColumnSettings();
+      applyFleetColumnVisibility();
+      renderTable();
+      C.toast('已恢复默认列表项');
+    };
 
     document.querySelectorAll('[data-fl-brand]').forEach(btn => {
       btn.onclick = () => {
@@ -1942,9 +2161,11 @@
     const mismatchCount = Number((fleetState.summary || {}).worker_ip_mismatch_count || 0);
     document.getElementById('flTableMeta').textContent = `显示 ${rows.length} / ${totalAll} 台矿机 · IP/后缀不一致 ${mismatchCount} 台 · 勾选任意行弹出底部批量坞 · 点击行查看详情与诊断`;
 
+    const colCount = visibleColumnKeys.size + 2;
+    applyFleetColumnVisibility();
     const tb = document.getElementById('flMinerTbody');
     if (!rows.length) {
-      tb.innerHTML = '<tr><td colspan="13" style="text-align:center;color:var(--fl-muted);padding:38px">暂无符合条件的矿机，点击上方「扫描网段」自动发现局域网内的蚂蚁 / 神马 / 阿瓦隆矿机。</td></tr>';
+      tb.innerHTML = `<tr><td colspan="${colCount}" style="text-align:center;color:var(--fl-muted);padding:38px">暂无符合条件的矿机，点击上方「扫描网段」自动发现局域网内的蚂蚁 / 神马 / 阿瓦隆矿机。</td></tr>`;
       return;
     }
 
@@ -1963,7 +2184,7 @@
       if (sortField === 'ip' && rank !== lastRank) {
         lastRank = rank;
         const gm = rankMeta[rank];
-        groupHTML = `<tr class="fl-group-row ${gm.cls}"><td colspan="13"><div class="fl-group-line"><span class="fl-group-dot"></span><span class="fl-group-name">${gm.name}</span><span class="fl-group-count">${rankCounts[rank]} 台</span><span class="fl-group-hint">${gm.hint}</span></div></td></tr>`;
+        groupHTML = `<tr class="fl-group-row ${gm.cls}"><td colspan="${colCount}"><div class="fl-group-line"><span class="fl-group-dot"></span><span class="fl-group-name">${gm.name}</span><span class="fl-group-count">${rankCounts[rank]} 台</span><span class="fl-group-hint">${gm.hint}</span></div></td></tr>`;
       }
       const rowCls = [isSel ? 'fl-sel' : '', rank === 0 ? 'fl-row-zero' : (rank === 1 ? 'fl-row-hot' : '')].filter(Boolean).join(' ');
       const pool0 = (m.pools && m.pools[0]) || {};
@@ -1999,22 +2220,34 @@
         <td style="padding-left:14px" onclick="event.stopPropagation()">
           <input type="checkbox" class="fl-row-chk" data-ip="${safeIP}" style="width:auto;cursor:pointer"${isSel ? ' checked' : ''} />
         </td>
-        <td>
+        <td data-fl-col="ip">
           <a href="${C.esc(webHref)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" class="fl-num" style="color:var(--fl-accent);font-weight:650;text-decoration:none" title="${C.esc(webTip)}">${safeIP}</a>${netBadge}${suffixBadge}${blinkDot}${m.tag ? `<span class="fl-tag-pill">${C.esc(m.tag)}</span>` : ''}
         </td>
-        <td>${brandBadgeHTML(m.brand)}<span style="font-weight:550">${C.esc(m.model || '-')}</span></td>
-        <td>${statusChipHTML(m)}</td>
-        <td class="fl-r">${hashCellHTML(m)}</td>
-        <td class="fl-r fl-num" style="color:var(--fl-text-2)">${Number(m.hashrate_avg || 0).toFixed(2)} ${C.esc(m.hash_unit || 'TH/s')}</td>
-        <td>${chainDotsHTML(m)}</td>
-        <td>${tempCellHTML(m)}</td>
-        <td class="fl-r fl-num">
+        <td data-fl-col="model">${brandBadgeHTML(m.brand)}<span style="font-weight:550">${C.esc(m.model || '-')}</span></td>
+        <td data-fl-col="status">${statusChipHTML(m)}</td>
+        <td class="fl-r" data-fl-col="hash">${hashCellHTML(m)}</td>
+        <td class="fl-r fl-num" data-fl-col="avg_hash" style="color:var(--fl-text-2)">${Number(m.hashrate_avg || 0).toFixed(2)} ${C.esc(m.hash_unit || 'TH/s')}</td>
+        <td class="fl-r fl-col-off" data-fl-col="rated">${ratedCellHTML(m)}</td>
+        <td data-fl-col="chains">${chainDotsHTML(m)}</td>
+        <td data-fl-col="temp">${tempCellHTML(m)}</td>
+        <td class="fl-col-off" data-fl-col="cooling">${coolingCellHTML(m)}</td>
+        <td class="fl-r fl-num" data-fl-col="power">
           ${pwrHTML}
           <span style="font-size:11px;color:var(--fl-muted);margin-left:4px">${pwrMode}</span>
         </td>
-        <td><span class="fl-num fl-trunc" title="${C.esc(pool0.user || '')}">${C.esc(pool0.user || '-')}</span></td>
-        <td><span class="fl-num" style="color:var(--fl-text-2)" title="${C.esc(pool0.url || '')}">${C.esc(shortPoolURL(pool0.url) || '-')}</span></td>
-        <td class="fl-r fl-num" style="color:var(--fl-text-2)">${m.uptime_sec > 0 ? C.fmtDur(m.uptime_sec) : '-'}</td>
+        <td class="fl-r fl-col-off" data-fl-col="efficiency">${efficiencyCellHTML(m)}</td>
+        <td data-fl-col="pool_user"><span class="fl-num fl-trunc" title="${C.esc(pool0.user || '')}">${C.esc(pool0.user || '-')}</span></td>
+        <td data-fl-col="pool_url"><span class="fl-num" style="color:var(--fl-text-2)" title="${C.esc(pool0.url || '')}">${C.esc(shortPoolURL(pool0.url) || '-')}</span></td>
+        <td class="fl-r fl-col-off" data-fl-col="shares">${sharesCellHTML(m)}</td>
+        <td class="fl-r fl-num" data-fl-col="uptime" style="color:var(--fl-text-2)">${m.uptime_sec > 0 ? C.fmtDur(m.uptime_sec) : '-'}</td>
+        <td class="fl-col-off" data-fl-col="firmware"><span class="fl-trunc" style="max-width:140px" title="${C.esc(m.firmware || '')}">${C.esc(m.firmware || '-')}</span></td>
+        <td class="fl-col-off" data-fl-col="mac"><span class="fl-num" style="color:var(--fl-text-2)">${C.esc(m.mac || '-')}</span></td>
+        <td class="fl-col-off" data-fl-col="net_mode">${netModeCellHTML(m)}</td>
+        <td class="fl-col-off" data-fl-col="worker_suffix"><span class="fl-num" style="color:var(--fl-text-2)">${C.esc(m.worker_suffix || '-')}</span></td>
+        <td class="fl-r fl-col-off fl-num" data-fl-col="failures" style="${Number(m.consec_failures || 0) >= 2 ? 'color:var(--fl-err)' : 'color:var(--fl-text-2)'}">${Number(m.consec_failures || 0)}</td>
+        <td class="fl-col-off" data-fl-col="first_seen"><span class="fl-num" style="color:var(--fl-text-2);white-space:nowrap">${m.first_seen_ts ? C.esc(C.fmtStamp(m.first_seen_ts)) : '-'}</span></td>
+        <td class="fl-col-off" data-fl-col="last_error">${lastErrorCellHTML(m)}</td>
+        <td class="fl-col-off" data-fl-col="updated_at"><span class="fl-num" style="color:var(--fl-text-2);white-space:nowrap">${m.updated_at_ts ? C.esc(C.fmtStamp(m.updated_at_ts)) : '-'}</span></td>
         <td class="fl-r" style="padding-right:14px" onclick="event.stopPropagation()">
           <div class="fl-act-row">
             <button type="button" class="fl-btn fl-btn-soft fl-btn-xs fl-act-pool" data-ip="${safeIP}">改池</button>
@@ -2027,6 +2260,7 @@
       </tr>`;
     }).join('');
 
+    applyFleetColumnVisibility();
     tb.querySelectorAll('tr[data-ip]').forEach(tr => {
       tr.onclick = () => openDrawer(tr.dataset.ip);
     });

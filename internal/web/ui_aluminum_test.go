@@ -63,7 +63,8 @@ func TestAnodizedAluminiumShellAndFleetContract(t *testing.T) {
 		`fl-row-zero`,
 		`fl-row-hot`,
 		`rankCounts[minerIPSortRank(m)]++`,
-		`colspan="13"`,
+		`const colCount = visibleColumnKeys.size + 2;`,
+		`colspan="${colCount}"`,
 		`#fleetView .fl-kpi-val .big { font-family:inherit; font-size:29px; line-height:1; font-weight:700; letter-spacing:-.7px; }`,
 	} {
 		if !strings.Contains(js, want) {
@@ -80,6 +81,51 @@ func TestAnodizedAluminiumShellAndFleetContract(t *testing.T) {
 	}
 	if strings.Contains(js, `<th>散热</th>`) {
 		t.Fatal("fl table must not expose the removed cooling column")
+	}
+}
+
+func TestCollapsibleSidebarAndColumnSettings(t *testing.T) {
+	html := string(ClientHTML)
+	for _, want := range []string{
+		`id="aeroSidebarToggle"`,
+		`aero_sidebar_state`,
+		`max-width:1600px`,
+		`data-sidebar`,
+		`收起侧栏`,
+		`展开侧栏`,
+		`html[data-sidebar="collapsed"] .aero-view-switch button span`,
+	} {
+		if !strings.Contains(html, want) {
+			t.Fatalf("client sidebar missing contract: %s", want)
+		}
+	}
+	js := string(ClientFleetJS)
+	for _, want := range []string{
+		`id="flColumnsBtn"`,
+		`id="flColsModal"`,
+		`id="flColsGrid"`,
+		`列表项设置`,
+		`恢复默认列`,
+		`FLEET_COLUMN_DEFS`,
+		`aero_fleet_visible_columns`,
+		`const FLEET_COLUMN_STORAGE = 'aero_fleet_visible_columns';`,
+		`{ key: 'cooling', label: '散热 / 风扇', hint: '风冷 / 水冷与风扇转速' }`,
+		`{ key: 'rated', label: '额定算力 / 达成率', hint: '标称算力与实时达成比例' }`,
+		`{ key: 'last_error', label: '最后错误', hint: '最近一次采集错误信息' }`,
+		`{ key: 'updated_at', label: '最后刷新', hint: '最近一次成功刷新时间' }`,
+		`data-fl-col="cooling"`,
+		`data-fl-col="last_error"`,
+		`#fleetView .fl-col-off { display:none!important; }`,
+		`max-width:1750px`,
+		`applyFleetColumnVisibility()`,
+		`persistVisibleColumnKeys()`,
+	} {
+		if !strings.Contains(js, want) {
+			t.Fatalf("fleet column settings missing contract: %s", want)
+		}
+	}
+	if strings.Contains(js, `{ key: 'cooling', label: '散热 / 风扇', hint: '风冷 / 水冷与风扇转速', default: true }`) {
+		t.Fatal("cooling column must stay opt-in, not a default column")
 	}
 }
 

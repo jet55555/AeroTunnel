@@ -5,6 +5,15 @@
 <meta name="viewport" content="width=device-width,initial-scale=1.0" />
 <title>AeroTunnel Mining — 本地矿池加密中转客户端</title>
 <link rel="icon" type="image/x-icon" href="favicon.ico?v=1" />
+<script>
+(function () {
+  try {
+    var v = localStorage.getItem('aero_sidebar_state');
+    if (v !== 'collapsed' && v !== 'expanded') v = window.matchMedia('(max-width:1600px)').matches ? 'collapsed' : 'expanded';
+    document.documentElement.setAttribute('data-sidebar', v);
+  } catch (e) { document.documentElement.setAttribute('data-sidebar', 'expanded'); }
+})();
+</script>
 <style>
 :root, [data-theme="light"]{
   --bg:#f5f5f7;
@@ -544,10 +553,53 @@ html[data-skin="washi"][data-theme="dark"] .aero-live-badge{border-color:var(--o
 .upd-adv summary{cursor:pointer;font-size:11.5px;font-weight:600;color:var(--text-2);padding:5px 0;user-select:none;outline:none}
 .upd-adv summary:hover{color:var(--text)}
 .upd-adv[open] summary{margin-bottom:9px;color:var(--text)}
+
+/* Collapsible sidebar: laptop widths default to a compact icon rail */
+.aero-sidebar-toggle{position:absolute;top:29px;right:-11px;z-index:25;width:22px;height:22px;padding:0;display:grid;place-items:center;border:1px solid var(--line-strong);border-radius:50%;background:var(--panel-2);color:var(--muted);box-shadow:0 2px 8px rgba(0,0,0,.12)}
+.aero-sidebar-toggle:hover{background:var(--panel);color:var(--text);border-color:var(--accent)}
+.aero-sidebar-toggle .aero-ic{width:14px;height:14px;transition:transform .16s ease}
+html[data-sidebar="collapsed"] .aero-sidebar-toggle .aero-ic{transform:rotate(180deg)}
+html[data-sidebar="collapsed"] .topbar.aero-sidebar{width:74px;flex-basis:74px;padding:20px 8px 14px}
+html[data-sidebar="collapsed"] .aero-brand-row{justify-content:center;padding:0;margin-bottom:16px}
+html[data-sidebar="collapsed"] .aero-brand-text,
+html[data-sidebar="collapsed"] .aero-site-info,
+html[data-sidebar="collapsed"] .aero-skin-caption,
+html[data-sidebar="collapsed"] .aero-skin-switch button span,
+html[data-sidebar="collapsed"] .aero-view-switch button span,
+html[data-sidebar="collapsed"] .aero-nav-label,
+html[data-sidebar="collapsed"] .aero-nav-count,
+html[data-sidebar="collapsed"] .aero-side-link span,
+html[data-sidebar="collapsed"] .aero-side-rtt,
+html[data-sidebar="collapsed"] .aero-side-tunnel-node,
+html[data-sidebar="collapsed"] .aero-pulse-bars,
+html[data-sidebar="collapsed"] .aero-user-text,
+html[data-sidebar="collapsed"] .aero-ver{display:none}
+html[data-sidebar="collapsed"] .aero-site-card{padding:8px;justify-content:center}
+html[data-sidebar="collapsed"] .aero-site-avatar{margin:0}
+html[data-sidebar="collapsed"] .aero-skin-panel{padding:5px 4px;border-radius:10px}
+html[data-sidebar="collapsed"] .aero-skin-switch{grid-template-columns:1fr;gap:4px;margin-bottom:4px}
+html[data-sidebar="collapsed"] .aero-skin-switch button{height:24px;padding:0}
+html[data-sidebar="collapsed"] .aero-theme-switch{grid-template-columns:1fr;gap:3px}
+html[data-sidebar="collapsed"] .aero-theme-switch button{height:22px;padding:0;font-size:0}
+html[data-sidebar="collapsed"] .aero-theme-switch button::first-letter{font-size:11px}
+html[data-sidebar="collapsed"] .aero-sidebar .aero-view-switch button{justify-content:center;padding:0}
+html[data-sidebar="collapsed"] .aero-sidebar .aero-side-link{justify-content:center;padding:0!important}
+html[data-sidebar="collapsed"] .aero-side-user{justify-content:center}
+html[data-sidebar="collapsed"] .aero-user-avatar{margin:0}
+html[data-sidebar="collapsed"] .aero-side-tunnel{padding:9px;text-align:center}
+html[data-sidebar="collapsed"] .aero-side-tunnel-top{justify-content:center;gap:0}
+html[data-sidebar="collapsed"] .aero-side-tunnel-top span{display:none}
+html[data-sidebar="collapsed"] .aero-side-tunnel-top .aero-ic{width:17px;height:17px}
+html[data-sidebar="collapsed"] .aero-sidebar .aero-view-switch button.active::before{left:-8px}
+@media (max-width:1020px){
+  .aero-sidebar-toggle{display:none}
+  .aero-view-switch button span{display:none}
+}
 </style>
 </head>
 <body>
 <aside class="topbar aero-sidebar" id="aeroSidebar" aria-label="主导航">
+  <button type="button" class="aero-sidebar-toggle" id="aeroSidebarToggle" title="收起侧栏" aria-label="收起侧栏" aria-controls="aeroSidebar" aria-expanded="true"><svg class="aero-ic" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
   <div class="aero-brand-row">
     <div class="brand">
       <div class="brand-mark">
@@ -905,6 +957,38 @@ document.querySelectorAll('[data-skin-set]').forEach(b => b.onclick = () => {
 const savedSkin = localStorage.getItem('aero_client_skin') || 'aluminum';
 applySkin(savedSkin);
 applyTheme(localStorage.getItem('aero_client_theme') || SKIN_DEFAULT_THEME[savedSkin] || 'dark');
+
+function applySidebarState(collapsed, persist) {
+  document.documentElement.setAttribute('data-sidebar', collapsed ? 'collapsed' : 'expanded');
+  const btn = document.getElementById('aeroSidebarToggle');
+  if (btn) {
+    const label = collapsed ? '展开侧栏' : '收起侧栏';
+    btn.title = label;
+    btn.setAttribute('aria-label', label);
+    btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+  }
+  if (persist) { try { localStorage.setItem('aero_sidebar_state', collapsed ? 'collapsed' : 'expanded'); } catch (e) {} }
+}
+(function initSidebarCollapse() {
+  const btn = document.getElementById('aeroSidebarToggle');
+  const savedState = () => {
+    try {
+      const v = localStorage.getItem('aero_sidebar_state');
+      return (v === 'collapsed' || v === 'expanded') ? v : '';
+    } catch (e) { return ''; }
+  };
+  const sync = () => {
+    if (window.innerWidth <= 1020) { applySidebarState(true, false); return; }
+    const saved = savedState();
+    applySidebarState(saved ? saved === 'collapsed' : window.matchMedia('(max-width:1600px)').matches, false);
+  };
+  if (btn) btn.onclick = () => {
+    if (window.innerWidth <= 1020) return;
+    applySidebarState(document.documentElement.getAttribute('data-sidebar') !== 'collapsed', true);
+  };
+  window.addEventListener('resize', sync);
+  sync();
+})();
 
 function toast(msg, isErr) {
   const el = document.getElementById('toast');
@@ -1574,7 +1658,7 @@ document.querySelectorAll('[data-view-set]').forEach(b => b.onclick = () => setC
 window.AeroClient = { api, apiURL, toast, esc, fmtClock, fmtStamp, fmtDur, parseIPv4Num, getToken: () => cliToken, getActiveView: () => activeCliView };
 (function loadFleetModule() {
   const s = document.createElement('script');
-  s.src = apiURL('/assets/client_fleet.js?v=1.6.1');
+  s.src = apiURL('/assets/client_fleet.js?v=1.6.2');
   s.defer = true;
   s.onload = () => setCliView(activeCliView);
   document.body.appendChild(s);
