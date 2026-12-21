@@ -56,8 +56,10 @@ func TestAutoStartStatusScriptOnWindows(t *testing.T) {
 	if res.TaskName != "AeroTunnelClient" {
 		t.Fatalf("unexpected task name: %+v", res)
 	}
-	if !strings.EqualFold(res.CurrentExe, filepath.Join(dir, "aerotunnel-client.exe")) {
-		t.Fatalf("unexpected current exe: %+v", res)
+	wantInfo, wantErr := os.Stat(filepath.Join(dir, "aerotunnel-client.exe"))
+	gotInfo, gotErr := os.Stat(res.CurrentExe)
+	if wantErr != nil || gotErr != nil || !os.SameFile(wantInfo, gotInfo) {
+		t.Fatalf("unexpected current exe: %+v (want %s, stat errs %v/%v)", res, filepath.Join(dir, "aerotunnel-client.exe"), wantErr, gotErr)
 	}
 }
 

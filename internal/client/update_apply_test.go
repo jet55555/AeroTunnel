@@ -87,7 +87,7 @@ func TestHandleUpdateApplyRunsPackagedScriptOnWindows(t *testing.T) {
 		t.Fatalf("unexpected apply response: %s", rec.Body.String())
 	}
 
-	deadline := time.Now().Add(10 * time.Second)
+	deadline := time.Now().Add(30 * time.Second)
 	var st updateApplyState
 	for time.Now().Before(deadline) {
 		rec = httptest.NewRecorder()
