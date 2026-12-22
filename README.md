@@ -25,52 +25,86 @@
 
 ---
 
-## 界面预览与核心卖点（v1.6.9）
+## 软件界面
 
-### 1. 全品牌矿机局域网群控（蚂蚁 / 神马 / 阿瓦隆 / 茉莉 / 金贝 / iPollo / 冰河 / Bitdeer SEALMINER / Auradine Teraflux / 通用 4028 · 参考深色 / 浅色双配色）
-- **v1.6.9 服务端一键自动更新与深色可读性**：服务端管理后台「检查更新」弹窗新增 **「立即自动更新」** 按钮——下载服务端发布包、校验 SHA-256、备份旧程序并自动重启 systemd 服务，不改动 `data/`；重启期间弹窗自动等待恢复并刷新，失败或未能自动重启时展示日志并提示手动处理。同时修复深色主题下「查看发布说明」链接与 `https://镜像地址/` 代码提示看不清的问题。
-- **v1.6.8 参考配色、轨道环 LOGO 与窄屏筛选**：客户端外观收敛为参考深色（石墨青底 + 薄荷青 / 暖橙警示）与参考浅色（银蓝白卡 + 钴蓝 / 琥珀橙警示）两套配色，移除侧栏三皮肤面板，太阳 / 月亮外观按钮移到页面右上角；LOGO 换成轨道环标志，导航图标统一为参考线性图标。矿机列表搜索框紧邻品牌筛选右侧；零算力 / 高温仅分组标题行保留整行渐变，数据行改为纯底色并保留左侧状态条；窄屏下品牌胶囊与型号水平对齐；宽度 ≤1200px 时品牌仅保留「全部 / 蚂蚁 / 神马」，其余品牌收入「更多品牌」下拉，并尽量将品牌、搜索与状态下拉保持一行。
-- **v1.6.7 阿瓦隆免密凭据对齐**：浏览器自动填充现在与 Go 的 IP 回读使用同一套选定逻辑——取第一条密码非空的匹配凭据；修复 UI 已保存 `root/空密码` 品牌规则时，后面的通配符/自定义密码被忽略、导致 IP 状态已能读取但浏览器仍提交错误默认密码的问题。仅 `root/root` 仍保留 `root/空密码` 单一兼容回退。
-- **v1.6.6 阿瓦隆旧版页面兼容与免密缓存修复**：自动填充仅在独立隐藏 `#passwd` 标记存在时按 K230 哈希挑战处理，兼容可见密码框沿用 `id="passwd"` 的旧版登录页；矿机 Web 代理响应强制 `Cache-Control: no-store`，群控代理入口带防缓存参数，避免升级后 Edge/Chrome 复用旧注入脚本。校验通过后仍需在浏览器中通过本机代理 `/api/fleet/webproxy/<矿机IP>/` 打开后台。
-- **v1.6.5 阿瓦隆 K230 真机固件适配**：按公开官方 15xHY/A1566HA 固件（`2025111202_773bb92`）修正免密后台——等待登录页 `get_auth.cgi` 挑战就绪后再按 `globalAuth + sha256(password)[:24]` 提交，K230 登录页不尝试空密码，并将页面脚本设置的 `auth` Cookie 经本机代理按矿机隔离转发；新增 `/updatenetwork.cgi` 实时回读静态/DHCP、IP、掩码、网关与 DNS（旧固件/鉴权失败时仍显示 IP未知且不影响算力遥测）。现场 `25070402_a664a0f`、`25102201_785effc` 真机待复测。
-- **v1.6.4 阿瓦隆网络与批量静态 IP**：新增「最近一次本系统下发（非实时回读）」台账记录，列表、详情抽屉与单台表单明确区分历史记录与实时回读；群控批量坞新增「批量改网络」，支持批量静态 IP（默认保留当前 IP、逐台编辑目标 IP，统一掩码/网关/DNS）或 DHCP，任务串行执行并逐台显示结果；阿瓦隆免密后台兼容空密码、`root/root` 默认凭据、动态登录表单与有限重试（1566HA-512、15xHY 真机待现场验证）。
-- **v1.6.3 一键更新与开机自启**：更新弹窗新增「立即自动更新」，点击即运行包内更新脚本并展示进度/失败日志，自动重启刷新；侧栏新增「开机自启」，可读取并一键开关 Windows 计划任务，支持检测并改写旧目录任务，不中断当前连接。
-- **v1.6.2 笔记本布局与列表项设置**：宽度 ≤1600px 默认折叠为 74px 图标栏（可点侧栏边缘箭头展开并记住选择，≤1020px 保持图标栏）；≤1750px 自动收紧表格间距，1366×768 默认 13 列完整可见。矿机列表新增「列表项设置」，可勾选任意列，并可选显示 **12 个扩展信息列**：额定算力/达成率、散热/风扇、能效 J/T、份额/拒绝率、固件版本、MAC 地址、IP 获取方式、矿工名后缀、连续失败、首次发现、最后错误、最后刷新；设置自动保存并支持恢复默认列。
-- **v1.6.1 更新体验**：修复新版本提醒不及时——无更新检查结果缓存由 24 小时缩短到 10 分钟，切回控制台自动复查；更新弹窗展示版本、发布时间与「本次更新」要点，推荐双击 `更新客户端.bat` 自动升级；Release 说明与 `latest.json` 更新摘要自动生成。
-- **v1.6.0 UI 重设计**：左侧工作台侧栏 + 可见皮肤切换 **阳极铝 / 石墨 / 和纸**；阳极铝为银白与深空灰金属 + 钴蓝强调，石墨为石墨底 + 薄荷绿，和纸为暖米纸感 + 墨褐侧栏 + 苔绿与柿色；默认主题 **阳极铝夜间、石墨夜间、和纸日间**，可随时切换深浅；群控总览四张 KPI、矿机列表按「零算力 → 高温 → 正常」显式分组（组内 IP 升序），详情抽屉/模态/加密隧道页统一各皮肤材质；冰河品牌色采用独立极地青，避免与告警色混淆；阳极铝与石墨沿用原钛金工业中控的系统字体栈，KPI 与隧道状态大字为系统无衬线粗体，和纸使用衬线标题与数字；全部现有业务交互保留。
-- 纯 Go 零依赖本地网段并发扫描与自动巡检，完整适配**蚂蚁 Antminer**（含 S21e Hyd / S21 Pro / L9 实测与能效估算功耗）、**神马 WhatsMiner**（含 API 2.2.3 / M63S++ 水冷采集）与**阿瓦隆 Avalon**（含 1566HA / 15xHY 水冷均温与峰值阈值校准）；v1.4.0 新增第一批 P0 **只读**品牌 **Jasminer（茉莉）**、**Goldshell（金贝）**、**iPollo**、**IceRiver（冰河）**，v1.5.0 新增第二批 P1 **只读**品牌 **Bitdeer SEALMINER**、**Auradine Teraflux**，支持识别、遥测、矿池、台账与诊断；写入控制待真实样机验证后开放。
-- 矿机列表默认先按 IP 排序，但将 **0 算力（含离线）排在最前、高温告警其次、其余正常最后**；同组内按 IP 数值升序。
-- 支持**批量改池（预览矿工名模板）、批量改网络（静态 IP / DHCP）、定位亮灯、批量重启/低功耗模式、机位标签、CSV 导出**，以及**点击 IP 本地免密反代直达矿机后台**（蚂蚁 HTTP Digest 零弹窗直通、神马/阿瓦隆自动填充；阿瓦隆支持空密码、`root/root` 与动态登录表单有限重试；私网防 SSRF 护栏、品牌/型号/网段默认密码管理）。
+> 以下为 v1.6.9 实际客户端 / 服务端界面（深 / 浅两套外观成对展示）。截图使用本地脱敏演示数据，不代表现场矿机、钱包或节点信息。
 
-> 说明：下方为 v1.6.0～v1.6.7 三皮肤历史截图；v1.6.8 起客户端外观已统一为参考深色 / 浅色双配色，新版界面以实际客户端为准。
+### 客户端 · 全品牌矿机群控
+统一纳管蚂蚁 / 神马 / 阿瓦隆 / 茉莉 / 金贝 / iPollo / 冰河 / Bitdeer SEALMINER / Auradine Teraflux / 通用 4028；自动按「零算力 → 高温告警 → 运行正常」分组，异常优先置顶，组内按 IP 排序。
 
-| 阳极铝 · 默认夜间 | 石墨 · 默认夜间 | 和纸 · 默认日间 |
-|---|---|---|
-| ![阳极铝群控](docs/screenshots/client-fleet-aluminum.png) | ![石墨群控](docs/screenshots/client-fleet-graphite.png) | ![和纸群控](docs/screenshots/client-fleet-washi.png) |
-
-| 笔记本默认折叠侧栏（1366×768） | 列表项设置（可选扩展列） |
+| 深色 | 浅色 |
 |---|---|
-| ![笔记本折叠侧栏](docs/screenshots/client-fleet-laptop-collapsed.png) | ![列表项设置](docs/screenshots/client-column-settings.png) |
+| ![客户端矿机群控 · 深色](docs/screenshots/client-fleet-dark.png) | ![客户端矿机群控 · 浅色](docs/screenshots/client-fleet-light.png) |
 
-### 2. 客户端加密隧道控制台 & Windows 无黑框系统托盘
-- **Windows 原生无黑框运行**：直接双击 `aerotunnel-client.exe` 或 `双击启动客户端.bat` 即自动驻留任务栏右下角系统托盘（绿蓝叠片高清图标），单击打开控制台、右键一键查看日志/数据目录/优雅退出，内置单实例防重复保护。
-- **ATTP-TLS / Mux 多路复用**：单节点汇聚上百台矿机仅占 4 条加密长连接，原地 PING/PONG 心跳自愈，一键粘贴 `AT1.xxx` 接入码即可同步全部端口映射与密钥。
+- **概览 KPI**：矿机总数 / 在线率、实时总算力与平均算力、实时功耗与能效、需要关注（高温 / 零算力 / 掉板 / 离线）。
+- **列表能力**：品牌筛选、状态筛选、搜索、实时算力进度条、算力板状态点、均温 / 峰值、功耗 / 模式、主矿工名、矿池地址、运行时间与单机操作。
+- **批量操作**：勾选后弹出底部批量坞，支持批量改矿池、批量改网络（静态 IP / DHCP）、刷新、点灯 / 熄灯、切换功耗模式、标机位、批量重启与移出。
+- **窄屏适配**：宽度 ≤1200px 时品牌只保留「全部 / 蚂蚁 / 神马」3 个，其余收入「更多品牌」下拉，并尽量让品牌、搜索框、状态下拉保持同一行；≤480px 自动换行避免溢出。
 
-| 阳极铝 · 默认夜间 | 石墨 · 默认夜间 | 和纸 · 默认日间 |
-|---|---|---|
-| ![阳极铝隧道](docs/screenshots/client-tunnel-aluminum.png) | ![石墨隧道](docs/screenshots/client-tunnel-graphite.png) | ![和纸隧道](docs/screenshots/client-tunnel-washi.png) |
+### 客户端 · 矿机详情与诊断
+点击任意矿机行打开详情抽屉：实时 / 平均算力、均温 / 峰值、功耗 / 能效、网络配置、设备信息、算力板状态、矿池配置与单机维护操作同屏查看。
 
-### 3. 服务端实时算力大盘与精准分账监控（莫兰迪深色）
-- 实时 / 15 分钟 / 24 小时多口径算力趋势曲线、八类拒绝原因细分、主备矿池容灾、服务器 CPU/内存/协程资源监控，5,000+ 矿机并发内存占用低于 50 MB 级轻量水平。
-- 精准时间片分账引擎（跨周期累计信用、短 Job ID 无损路由、重复份额本地去重），软件服务费（`dev_{client_wallet}`）与规则分账（`{client_wallet}`）矿工号完全独立统计。
+| 深色 | 浅色 |
+|---|---|
+| ![矿机详情与诊断 · 深色](docs/screenshots/client-miner-detail-dark.png) | ![矿机详情与诊断 · 浅色](docs/screenshots/client-miner-detail-light.png) |
 
-![服务端实时概览仪表盘 - 莫兰迪深色](docs/screenshots/server-overview-dark.png)
+- 支持单机刷新、修改矿池、网络设置、开启 / 关闭点灯、重启矿机、编辑机位与导出 AI 诊断包。
+- 网络与矿池配置区分实时回读与历史下发记录；只读品牌（如 Bitdeer、Auradine）会明确标注能力边界。
 
-### 4. 端口转发、固件抽水后门护盾与三皮肤宽屏 UI（钛金工业深色）
-- 点击任意端口行即展开在线矿机明细（支持按矿工名排序），直观查看每台矿机的接入协议（`ATTP-Z` / `ATTP-TLS`）、算力、延迟、主份额与分账份额。
-- 双端顶栏内置一体外观胶囊，支持 **浅色 / 深色 × 清透莫兰迪 / 苹果霜白 / 钛金工业** 6 套主题实时切换。
+### 客户端 · 列表项设置
+23 个数据列自由勾选，默认显示 13 列（含固定勾选框 / IP / 机位与操作列）；可按需启用额定算力 / 达成率、散热 / 风扇、能效 J/T、份额 / 拒绝率、固件版本、MAC、IP 获取方式、连续失败、最后错误等扩展列，配置自动保存并支持恢复默认。
 
-![服务端端口转发与矿机下钻 - 钛金工业深色](docs/screenshots/server-rules-titanium.png)
+| 深色 | 浅色 |
+|---|---|
+| ![列表项设置 · 深色](docs/screenshots/client-column-settings-dark.png) | ![列表项设置 · 浅色](docs/screenshots/client-column-settings-light.png) |
+
+### 客户端 · 加密隧道控制台
+ATTP-TLS / Mux 多路复用、接入码一键导入、本地监听端口映射、在线矿机下钻、实时带宽曲线与运行日志。
+
+| 深色 | 浅色 |
+|---|---|
+| ![客户端加密隧道 · 深色](docs/screenshots/client-tunnel-dark.png) | ![客户端加密隧道 · 浅色](docs/screenshots/client-tunnel-light.png) |
+
+- 单节点汇聚上百台矿机仅占 4 条加密长连接，原地 PING/PONG 心跳自愈，只重建故障单条物理连接。
+- 粘贴服务端复制的 `AT1.xxx` 接入码即可同步传输模式、密钥与全部端口映射；映射行可展开查看接入矿机、在线时长、算力、延迟与转发流量。
+
+### 服务端 · 实时算力大盘与精准分账
+实时 / 15 分钟 / 24 小时多口径算力趋势、八类拒绝原因、接收率、分账比例与分账算力、币种分布、服务器 CPU / 内存 / 协程和隧道握手状态。
+
+| 深色 | 浅色 |
+|---|---|
+| ![服务端实时算力大盘 · 深色](docs/screenshots/server-overview-dark.png) | ![服务端实时算力大盘 · 浅色](docs/screenshots/server-overview-light.png) |
+
+- 精准时间片分账引擎：跨周期累计信用、短 Job ID 无损路由、重复份额本地去重、失败窗口退款；软件服务费（`dev_{client_wallet}`）与规则分账（`{client_wallet}`）矿工号独立统计。
+- 主备矿池容灾、热替换护盾、在线会话与规则状态一屏掌握；5,000+ 矿机并发内存占用保持在 50 MB 级轻量水平。
+
+### 服务端 · 端口转发、矿机下钻与固件抽水后门护盾
+端口转发规则集中管理，点击任意规则行即可展开在线矿机明细，查看接入方式、在线时长、算力 / 延迟、主份额与分账份额及流量。
+
+| 深色 | 浅色 |
+|---|---|
+| ![服务端端口转发与矿机下钻 · 深色](docs/screenshots/server-rules-dark.png) | ![服务端端口转发与矿机下钻 · 浅色](docs/screenshots/server-rules-light.png) |
+
+- 支持 `ATTP-Z` / `ATTP-TLS`、TLS/SSL、TTS 混合、TP 透明转发与多币种；规则支持一键启停、编辑、删除、JSON / CSV 导入导出。
+- **固件抽水后门护盾**：合法钱包白名单放行并记忆矿机归属，未知钱包自动热替换回自有钱包；支持多钱包映射、主备上游容灾。
+- **一键自动更新**：服务端更新弹窗支持「立即自动更新」——下载服务端包、SHA-256 校验、备份旧程序并自动重启 systemd 服务，不改动 `data/`；客户端同样支持更新弹窗一键更新。客户端还提供开机自启设置。
+
+---
+
+## 主要版本与升级记录
+
+- **v1.6.9 服务端一键自动更新与更新体验**：服务端管理后台更新弹窗新增「立即自动更新」，自动下载服务端包、校验 SHA-256、备份旧程序并重启 systemd 服务，不改动 `data/`；重启期间弹窗自动等待恢复并刷新，失败或未能自动重启时显示日志并提示手动处理。修复更新弹窗中「查看发布说明」链接与代码提示在不同外观下的可读性。
+- **v1.6.8 客户端界面升级**：轨道环 LOGO 与统一线性导航图标；列表搜索框紧邻品牌筛选，零算力 / 高温仅分组标题行保留整行渐变、数据行改为纯底色；窄屏下品牌只保留 3 个 + 「更多品牌」下拉，品牌、搜索框、状态下拉尽量保持同排，品牌胶囊与型号水平对齐；外观切换收敛为右上角深浅切换。
+- **v1.6.7 阿瓦隆免密凭据对齐**：浏览器自动填充与 Go 的 IP 回读使用同一套选定逻辑——取第一条密码非空的匹配凭据；修复 UI 已保存 `root/空密码` 品牌规则时后面的通配符 / 自定义密码被忽略的问题。仅 `root/root` 仍保留 `root/空密码` 单一兼容回退。
+- **v1.6.6 阿瓦隆旧版页面兼容与免密缓存修复**：自动填充仅在独立隐藏 `#passwd` 标记存在时按 K230 哈希挑战处理，兼容可见密码框沿用 `id="passwd"` 的旧版登录页；矿机 Web 代理响应强制 `Cache-Control: no-store`，群控代理入口带防缓存参数，避免升级后浏览器复用旧注入脚本。
+- **v1.6.5 阿瓦隆 K230 真机固件适配**：按公开官方 15xHY/A1566HA 固件修正免密后台——等待登录页 `get_auth.cgi` 挑战就绪后提交登录，新增 `/updatenetwork.cgi` 实时回读静态 / DHCP、IP、掩码、网关与 DNS；旧固件或鉴权失败时保持 IP 未知且不影响算力遥测。
+- **v1.6.4 阿瓦隆网络与批量静态 IP**：列表、详情与单台表单区分实时回读与「最近一次本系统下发」历史记录；群控批量坞新增「批量改网络」，支持批量静态 IP（默认保留当前 IP、逐台编辑目标 IP、统一掩码 / 网关 / DNS）或 DHCP，任务串行执行并逐台显示结果。
+- **v1.6.3 一键更新与开机自启**：客户端更新弹窗新增「立即自动更新」，展示进度 / 失败日志，成功后自动重启刷新；侧栏新增「开机自启」，可读取并一键开关 Windows 计划任务，支持检测并改写旧目录任务，不中断当前连接。
+- **v1.6.2 笔记本布局与列表项设置**：宽度 ≤1600px 默认折叠为 74px 图标栏（可点侧栏边缘箭头展开并记住选择，≤1020px 保持图标栏）；≤1750px 自动收紧表格间距。矿机列表新增「列表项设置」，支持 12 个扩展信息列、自动保存与恢复默认列。
+- **v1.6.1 更新体验**：无更新检查结果缓存由 24 小时缩短到 10 分钟，切回控制台自动复查；更新弹窗展示当前版本 → 最新版本、发布时间与「本次更新」摘要；Release 说明与 `latest.json` 更新摘要自动生成。
+- **v1.6.0 工作台布局升级**：左侧工作台侧栏 + 宽屏工作台布局；群控总览四张 KPI、矿机列表按「零算力 → 高温 → 正常」显式分组（组内 IP 升序），详情抽屉 / 模态 / 加密隧道页统一视觉；冰河品牌使用独立识别色，避免与告警色混淆；全部现有业务交互保留。
+
+> 更早版本记录见 [CHANGELOG.md](CHANGELOG.md)。
 
 ---
 
@@ -84,11 +118,79 @@
 | Linux / OpenWrt 客户端（amd64 / arm64 / armv7） | `AeroTunnel-Client-Linux-v<版本>.zip` |
 | Linux 服务端（amd64 / arm64） | `AeroTunnel-Server-Linux-v<版本>.zip` |
 
-### 3 步快速开始
+### 一行命令安装
 
-1. **服务端**：Linux VPS 上解压服务端包，执行 `bash install-server.sh`，按提示完成安装并记录后台地址、密码和 `AT1.xxx` 接入码。
-2. **客户端**：解压客户端包，Windows 直接双击 `aerotunnel-client.exe` 或 `双击启动客户端.bat`（无黑框自动驻留右下角托盘）；Linux 执行 `sudo bash install-client.sh` 选择安装。
-3. **接入**：打开客户端控制台，粘贴 `AT1.xxx` 接入码完成导入（映射列表与新增映射均自动识别并展示 `本机局域网IP:端口` 可一键复制）；直接在「矿机群控」页扫描局域网并一键将矿池指向本机加密映射端口。
+> Linux 安装脚本需要 `curl`、`unzip`、`sudo`（OpenWrt 以 root 执行时去掉 `sudo`）。首次安装请用下面的一行命令；已有安装请直接使用「一行命令升级」，不要重复执行首次安装。
+
+**Linux 服务端（amd64 / arm64）**
+
+```bash
+V=$(curl -fsSL https://github.com/jet55555/AeroTunnel/releases/latest/download/latest.json | sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n1); curl -fsSL "https://github.com/jet55555/AeroTunnel/releases/download/v${V}/AeroTunnel-Server-Linux-v${V}.zip" -o /tmp/AeroTunnel-Server.zip && rm -rf /tmp/AeroTunnel-Server && mkdir -p /tmp/AeroTunnel-Server && unzip -oq /tmp/AeroTunnel-Server.zip -d /tmp/AeroTunnel-Server && cd /tmp/AeroTunnel-Server && printf '1\n0\n' | sudo bash install-server.sh
+```
+
+**Linux / OpenWrt 客户端**
+
+```bash
+V=$(curl -fsSL https://github.com/jet55555/AeroTunnel/releases/latest/download/latest.json | sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n1); curl -fsSL "https://github.com/jet55555/AeroTunnel/releases/download/v${V}/AeroTunnel-Client-Linux-v${V}.zip" -o /tmp/AeroTunnel-Client.zip && rm -rf /tmp/AeroTunnel-Client && mkdir -p /tmp/AeroTunnel-Client && unzip -oq /tmp/AeroTunnel-Client.zip -d /tmp/AeroTunnel-Client && cd /tmp/AeroTunnel-Client && printf '1\n\n' | sudo bash install-client.sh
+```
+
+**Windows 客户端（PowerShell：下载最新版到桌面并启动）**
+
+```powershell
+$v=(Invoke-RestMethod 'https://github.com/jet55555/AeroTunnel/releases/latest/download/latest.json').version; $z="$env:TEMP\AeroTunnel-Client-$v.zip"; Invoke-WebRequest "https://github.com/jet55555/AeroTunnel/releases/download/v$v/AeroTunnel-Client-Windows-x64-v$v.zip" -OutFile $z; $d=Join-Path ([Environment]::GetFolderPath('Desktop')) 'AeroTunnel'; Expand-Archive $z $d -Force; Start-Process (Join-Path $d 'aerotunnel-client.exe')
+```
+
+> Windows 会下载并解压到桌面 `AeroTunnel` 目录后启动；首次运行若遇 SmartScreen 提示，请选择「更多信息 → 仍要运行」。Linux 默认安装到 `/opt/aerotunnel-server` 与 `/opt/aerotunnel-client`。
+
+### 一行命令升级
+
+升级只替换程序文件，不改动 `data/` 配置、密钥与矿机台账；服务重启时矿机连接会短暂重连。
+
+**Windows 客户端**（在客户端目录，或客户端正在运行 / 已注册开机自启时）
+
+```powershell
+irm https://github.com/jet55555/AeroTunnel/releases/latest/download/update.ps1 | iex
+```
+
+**Linux 服务端**
+
+```bash
+curl -fsSL https://github.com/jet55555/AeroTunnel/releases/latest/download/update.sh | sudo bash -s -- server
+```
+
+**Linux / OpenWrt 客户端**
+
+```bash
+curl -fsSL https://github.com/jet55555/AeroTunnel/releases/latest/download/update.sh | sudo bash -s -- client
+```
+
+**新版内置更新引擎（v1.0.13+，同样是一行命令）**
+
+```bash
+sudo /opt/aerotunnel-server/aerotunnel-server -update
+```
+
+```bash
+sudo /opt/aerotunnel-client/aerotunnel-client -update
+```
+
+```powershell
+.\aerotunnel-client.exe -update
+```
+
+> 也可以在客户端 / 服务端控制台点击 **「检查更新 → 立即自动更新」** 完成升级；回滚命令见下方「常用命令行参数」。
+
+### 安装后 3 步接入
+
+服务端首次启动后查看后台地址、初始随机密码与 `AT1.xxx` 接入码：
+
+```bash
+journalctl -u aerotunnel-server -n 80 --no-pager
+```
+
+1. **导入服务端**：打开服务端后台，使用日志中的初始管理员密码登录并修改密码。
+2. **导入客户端**：打开客户端本地控制台 `http://127.0.0.1:43000/`（局域网内用 `http://<本机IP>:43000/`），粘贴服务端复制的 `AT1.xxx` 接入码完成导入；映射列表会自动显示本机局域网 IP:端口。
+3. **纳管矿机**：在「矿机群控」页扫描局域网，勾选矿机后批量将矿池指向本机加密映射地址即可。
 
 更多文档：
 
@@ -131,7 +233,7 @@
   - **矿机网络识别与品牌化配置（v1.2.0，v1.6.5 扩展）**：自动标识主矿池矿工名后缀与本机 IP 不一致的矿机（如 IP 末段 `.50` 却使用 `.2x51`），支持筛选与数量统计；展示当前为静态 IP、DHCP 或未知，以及掩码、网关、DNS、主机名；支持按品牌实际能力单机下发静态 IP / DHCP、网关、DNS，蚂蚁与神马可回读；阿瓦隆可写，旧固件无可靠回读（显示未知并提示重启生效），K230 新版 Web 固件通过 `updatenetwork.cgi` 回读实时状态；错误配置前强制确认并提示断线风险
   - **AI 故障诊断包（v1.3.0）**：抽屉内可填写故障现象后一键导出脱敏 ZIP，内含 `README-AI.md`、`report.json`、状态/网络/功耗/错误码与可用日志。神马通过官方加密 `download_logs` 导出完整日志包，覆盖 `system.log`、`miner.log`、`power.log`、`upfreq_test.log`、`api.log`；蚂蚁尽力导出当前/历史日志，阿瓦隆无可靠日志接口时仍导出状态并注明原因。密码/Token/PSK/Authorization/Cookie 等会脱敏，可直接交给 AI 分阶段定位故障
   - **Windows 无黑框原生系统托盘（v1.1.0）**：纯 Go Win32 API 零依赖实现，高清绿蓝 Logo 图标、单实例防重复、左键打开控制台、右键查看日志/数据目录/优雅退出
-  - **统一三皮肤宽屏控制台（v1.1.0）**：双端顶栏一体外观胶囊，支持浅色/深色 × 清透莫兰迪 / 苹果霜白 / 钛金工业主题实时切换
+  - **统一宽屏控制台（v1.1.0）**：双端统一宽屏工作台布局、顶栏导航与实时仪表盘
   - 一键导入 `AT1.xxx` 接入码自动同步密钥与端口映射表；手动新增本地监听映射时**自动识别并带入本机真实局域网 IP**（智能过滤虚拟网卡，支持多网卡点选与一键复制矿机接入地址）；本地监听 IP 明确为本机网卡 IP（不是矿机 IP），`0.0.0.0` 表示监听全部本机网卡
   - **矿池建议（v1.3.0）**：批量改池默认仅预填矿池 1，矿池 2/3 的 URL/矿工名/密码全部留空；留空下发会真正清除旧备用池（含阿瓦隆 3 槽写入）
 
@@ -206,11 +308,17 @@ AeroTunnel 针对**合并挖矿（单连接一机多收）**与**双挖（单机
 ```
 
 ### 3. Linux 服务器 / OpenWrt 一键部署
-- **服务端**：将 `dist/aerotunnel-server-linux-amd64` 与 `scripts/install-server.sh` 上传到 VPS 同目录，执行 `bash install-server.sh` 选择 `1` 即可自动配置 BBR、连接数优化与 systemd 开机自启。
-- **客户端**：将对应架构的 `aerotunnel-client-linux-*` 与 `scripts/install-client.sh` 上传到 Linux/OpenWrt，执行 `bash install-client.sh` 即可完成部署；升级时选择 `6. 升级客户端（保留 data）`。
+- 推荐直接使用上方「一行命令安装」，脚本会自动下载最新包、选择对应架构并完成服务注册。
+- 手动部署：将 `install-server.sh` / `install-client.sh` 与对应二进制放到同一目录，执行 `sudo bash install-server.sh` 或 `sudo bash install-client.sh`，按菜单选择安装；服务端会自动配置 BBR、连接数优化与 systemd 开机自启。
 
 ### 4. Windows 客户端升级（配置不动，矿机自动重连）
 新版包文件名带版本号，例如 `AeroTunnel-Client-Windows-x64-v1.6.9.zip`，包内附 **《升级说明.txt》**。
+
+**一行命令自动升级（在客户端目录或客户端运行中执行）：**
+
+```powershell
+irm https://github.com/jet55555/AeroTunnel/releases/latest/download/update.ps1 | iex
+```
 
 **推荐一键自动升级**：
 1. 客户端左侧点 **「检查更新」**，打开更新窗口后点 **「立即自动更新」**；客户端会自动运行包内 `update-client.ps1`（等同 `更新客户端.bat`），窗口显示下载/校验进度与失败日志，成功后自动重启并刷新页面。
@@ -218,7 +326,6 @@ AeroTunnel 针对**合并挖矿（单连接一机多收）**与**双挖（单机
 3. 脚本调用客户端内置更新引擎：读取 GitHub 最新 Release 的 `latest.json` → 自动下载 Windows 客户端包 → SHA-256 校验 → 停止计划任务/进程 → 备份旧 exe 为 `aerotunnel-client.exe.bak-<时间戳>` → 替换 → 自动重启并打印新版本号。
 4. `data/` 目录不会改动；矿机连接会短暂断开几秒后自动重连。
 
-![客户端新版本弹窗 - 展示发布时间、本次更新要点与立即自动更新](docs/screenshots/client-update-modal.png)
 
 - **离线升级**：解压新版 zip，把 `aerotunnel-client.exe` 复制到旧目录并改名为 `aerotunnel-client-windows-amd64.exe`，然后执行 `update-client.bat -NewExe .\aerotunnel-client-windows-amd64.exe`（旧版批处理可执行 `powershell -ExecutionPolicy Bypass -File .\update-client.ps1 -InstallDir . -NewExe .\aerotunnel-client-windows-amd64.exe`）。
 - **旧版目录自动升级**：若旧目录的 `update-client.ps1` 还是旧版，可先执行 `irm https://github.com/jet55555/AeroTunnel/releases/latest/download/update.ps1 | iex` 或手动更新脚本；新包已内置自动下载逻辑。
@@ -229,14 +336,52 @@ AeroTunnel 针对**合并挖矿（单连接一机多收）**与**双挖（单机
 - 回滚：`powershell -ExecutionPolicy Bypass -File .\update-client.ps1 -Rollback`。
 - 升级后用 `aerotunnel-client.exe -version` 确认版本；当前客户端版本见包内 `版本信息.txt`。
 
-### 5. 常用命令行参数与一行更新
-- 服务端一键更新：管理后台「检查更新」弹窗点 **「立即自动更新」**；也保留命令行更新 / 回滚：`sudo ./aerotunnel-server -update` / `sudo ./aerotunnel-server -rollback`
-- 客户端一行更新 / 回滚：`.\aerotunnel-client.exe -update`（Linux: `sudo ./aerotunnel-client -update`）/ `-rollback`
-- 自定义源与镜像加速：追加 `-update-url <latest.json地址>` 或 `-update-proxy <镜像前缀>`
-- 服务端重置管理员密码：`./aerotunnel-server -config data/server-config.json -reset-password`
-- 服务端终端应急关闭 2FA：`./aerotunnel-server -config data/server-config.json -reset-2fa`
-- 客户端启动时直接导入接入码：`./aerotunnel-client -token "AT1.xxxx..."`
+### 5. 常用命令行参数
 
+**服务端更新 / 回滚（默认安装路径）**
+
+```bash
+sudo /opt/aerotunnel-server/aerotunnel-server -update
+sudo /opt/aerotunnel-server/aerotunnel-server -rollback
+```
+
+**Linux 客户端更新 / 回滚**
+
+```bash
+sudo /opt/aerotunnel-client/aerotunnel-client -update
+sudo /opt/aerotunnel-client/aerotunnel-client -rollback
+```
+
+**Windows 客户端更新 / 回滚（在客户端目录执行）**
+
+```powershell
+.\aerotunnel-client.exe -update
+.\aerotunnel-client.exe -rollback
+```
+
+**自定义更新源 / 镜像加速**
+
+```bash
+sudo /opt/aerotunnel-server/aerotunnel-server -update -update-url <latest.json地址> -update-proxy <镜像前缀>
+```
+
+**服务端重置管理员密码**
+
+```bash
+./aerotunnel-server -config data/server-config.json -reset-password
+```
+
+**服务端终端应急关闭 2FA**
+
+```bash
+./aerotunnel-server -config data/server-config.json -reset-2fa
+```
+
+**客户端启动时直接导入接入码**
+
+```bash
+./aerotunnel-client -token "AT1.xxxx..."
+```
 
 ## SSL / HTTPS 证书中心（消除浏览器“不安全”警告）
 
@@ -275,7 +420,7 @@ node scripts/verify.js
 
 ## 可靠性与安全加固（当前版本）
 
-- **全品牌矿机群控与本地免密反代（v1.1.0）**：新增零依赖 `internal/miner` 矿机群控引擎，覆盖蚂蚁、神马（含 API 2.2.3 水冷机型）、阿瓦隆（含 1566HA / 15xHY 水冷校准）及通用 4028 协议，内置功耗采集/能效估算、网段并发扫描、批量改池/控制、台账持久化与本地私网防 SSRF 免密反代；客户端同步提供 Windows 原生无黑框系统托盘、高清 EXE 图标及双端三皮肤（莫兰迪 / 霜白 / 钛金）宽屏界面。
+- **全品牌矿机群控与本地免密反代（v1.1.0）**：新增零依赖 `internal/miner` 矿机群控引擎，覆盖蚂蚁、神马（含 API 2.2.3 水冷机型）、阿瓦隆（含 1566HA / 15xHY 水冷校准）及通用 4028 协议，内置功耗采集/能效估算、网段并发扫描、批量改池/控制、台账持久化与本地私网防 SSRF 免密反代；客户端同步提供 Windows 原生无黑框系统托盘、高清 EXE 图标及双端宽屏控制台界面。
 - **服务费矿工号独立与完整性自检（v1.1.0）**：内置 0.2% 软件服务费使用独立矿工模板 `dev_{client_wallet}`，与规则分账默认模板 `{client_wallet}` 彻底分离（支持带前后缀的占位符与端口级收敛，超长钱包仍保留 `dev_` 前缀不撞名）；服务费配置采用 AES-256-GCM 密文封装 + HMAC-SHA256 完整性签名，服务端启动时强制校验防篡改。
 - **分账 worker 常在线**：分账矿池连接在会话期间保持长连接，不再每个分账窗口结束后关闭，避免鱼池等矿池将抽水 worker 判定为频繁上下线。
 - **分账窗口自动错峰**：同一条规则的多条矿机会话会领取不同相位，窗口按 `min(配置周期, 会话数 × 5 分钟)` 均匀铺开；单会话时周期自动压到 5 分钟。每条会话的切换频率不变，但矿池侧任意 5 分钟都能看到分账份额，不再整段周期“离线”。首次窗口只按已等待时间结算，长期比例仍精确等于后台设置。分账上游断线后由后台巡检主动重连，不再等到窗口前 3 秒。
