@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"io"
 	"log"
 	"net"
 	"net/http"
@@ -27,7 +28,7 @@ import (
 )
 
 // AppVersion can be overridden at build time with -ldflags "-X main.AppVersion=x.y.z".
-var AppVersion = "1.6.10"
+var AppVersion = "1.6.11"
 
 func main() {
 	if isCLIOnlyArgs(os.Args[1:]) {
@@ -47,6 +48,9 @@ func main() {
 	updateProxy := flag.String("update-proxy", "", "可选: 下载镜像代理前缀（如 https://ghfast.top/）")
 	updateForce := flag.Bool("update-force", false, "强制重新下载并覆盖当前版本")
 	updateNoRestart := flag.Bool("update-no-restart", false, "更新或回滚后仅替换文件，不自动重启服务")
+	configureWeb := flag.Bool("configure-web", false, "仅配置本地控制台监听地址/管理密码并退出（安装脚本使用）")
+	webBind := flag.String("web-bind", "", "配合 -configure-web：控制台监听地址，127.0.0.1 或本机局域网 IP")
+	webPasswordStdin := flag.Bool("web-password-stdin", false, "配合 -configure-web：从标准输入读取新的客户端管理密码")
 	flag.Parse()
 
 	var cfgExplicit, logExplicit bool
@@ -98,6 +102,40 @@ func main() {
 	}
 
 	*cfgPath, *logFile = resolveDefaultWindowsPaths(*cfgPath, *logFile, cfgExplicit, logExplicit)
+
+	if *configureWeb {
+		if strings.TrimSpace(*webBind) == "" && !*webPasswordStdin {
+			fmt.Fprintln(os.Stderr, "配置客户端控制台失败: 至少需要 -web-bind 或 -web-password-stdin")
+			os.Exit(2)
+		}
+		var newPassword string
+		if *webPasswordStdin {
+			data, err := io.ReadAll(io.LimitReader(os.Stdin, 4096))
+			if err != nil {
+				fmt.Fprintf(os.Stderr, "读取客户端管理密码失败: %v\n", err)
+				os.Exit(1)
+			}
+			newPassword = strings.TrimRight(string(data), "\r\n")
+		}
+		cfg, err := config.LoadOrCreateClientConfig(*cfgPath)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "加载客户端配置失败: %v\n", err)
+			os.Exit(1)
+		}
+		if err := applyClientWebConfig(cfg, *webBind, newPassword, *webPasswordStdin); err != nil {
+			fmt.Fprintf(os.Stderr, "配置客户端控制台失败: %v\n", err)
+			os.Exit(1)
+		}
+		if err := cfg.Save(); err != nil {
+			fmt.Fprintf(os.Stderr, "保存客户端配置失败: %v\n", err)
+			os.Exit(1)
+		}
+		cfg.RLock()
+		savedBind := cfg.WebBind
+		cfg.RUnlock()
+		fmt.Printf("客户端控制台配置已保存: 监听地址 %s\n", savedBind)
+		return
+	}
 
 	if *logFile != "" {
 		rot, err := proxy.NewRotatingFileWriter(*logFile, 20, 3)
