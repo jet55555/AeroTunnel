@@ -267,24 +267,8 @@ func (s *stratumObserver) pruneWindowLocked(now time.Time) {
 }
 
 func (s *stratumObserver) extractWorker(rawParams json.RawMessage) {
-	if len(rawParams) == 0 {
-		return
-	}
-	var arr []any
-	if err := json.Unmarshal(rawParams, &arr); err == nil && len(arr) > 0 {
-		if str, ok := arr[0].(string); ok && strings.TrimSpace(str) != "" {
-			s.workerName = strings.TrimSpace(str)
-			return
-		}
-	}
-	var obj map[string]any
-	if err := json.Unmarshal(rawParams, &obj); err == nil {
-		for _, k := range []string{"login", "worker", "user", "agent"} {
-			if str, ok := obj[k].(string); ok && strings.TrimSpace(str) != "" {
-				s.workerName = strings.TrimSpace(str)
-				return
-			}
-		}
+	if login := canonicalStratumLoginFromParams(rawParams); login != "" {
+		s.workerName = login
 	}
 }
 

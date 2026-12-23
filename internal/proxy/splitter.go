@@ -517,14 +517,7 @@ func rewriteStratumSubmitOrAuth(line []byte, target FeeTarget, jobPrefix string)
 			}
 		}
 	} else if obj, ok := raw["params"].(map[string]any); ok {
-		changed := false
-		for _, k := range []string{"login", "user", "worker"} {
-			if orig, ok := obj[k].(string); ok {
-				obj[k] = formatFeeLogin(target, orig)
-				changed = true
-				break
-			}
-		}
+		changed := rewriteObjectStratumIdentity(obj, target, "")
 		if ml == "mining.submit" && jobPrefix != "" {
 			if jid, ok := obj["job_id"].(string); ok && strings.HasPrefix(jid, jobPrefix) {
 				obj["job_id"] = strings.TrimPrefix(jid, jobPrefix)
@@ -757,22 +750,11 @@ func rewriteNotifyWithShortID(line []byte, shortID string) ([]byte, string) {
 
 // extractLoginFromLine returns the user/login string from a Stratum authorize/login/submit JSON line.
 func extractLoginFromLine(line []byte) string {
-	var raw map[string]any
-	if err := json.Unmarshal(line, &raw); err != nil {
+	var msg stratumMsg
+	if err := json.Unmarshal(line, &msg); err != nil {
 		return ""
 	}
-	if params, ok := raw["params"].([]any); ok && len(params) > 0 {
-		if orig, ok := params[0].(string); ok {
-			return orig
-		}
-	} else if obj, ok := raw["params"].(map[string]any); ok {
-		for _, k := range []string{"login", "user", "worker"} {
-			if orig, ok := obj[k].(string); ok {
-				return orig
-			}
-		}
-	}
-	return ""
+	return canonicalStratumLoginFromParams(msg.Params)
 }
 
 // rewriteFeeSubmit rewrites the worker login and restores the pool's original job id
@@ -806,12 +788,8 @@ func rewriteFeeSubmit(line []byte, target FeeTarget, fixedLogin, origJobID strin
 			raw["params"] = params
 		}
 	} else if obj, ok := raw["params"].(map[string]any); ok {
-		for _, k := range []string{"login", "user", "worker"} {
-			if orig, ok := obj[k].(string); ok {
-				obj[k] = pickLogin(orig)
-				changed = true
-				break
-			}
+		if rewriteObjectStratumIdentity(obj, target, fixedLogin) {
+			changed = true
 		}
 		if origJobID != "" {
 			if _, ok := obj["job_id"].(string); ok {
@@ -906,6 +884,7 @@ func (m *Manager) runEfficientFeeProxy(
 	var origLogin string
 	var origSubscribeAgent string
 	var origConfigureParams json.RawMessage
+	var pearlAuthTemplate json.RawMessage
 	var primarySubID string
 	var primaryExtranonce1 string
 	var primaryExtranonce2Size int
@@ -1090,6 +1069,7 @@ func (m *Manager) runEfficientFeeProxy(
 		curOrigLogin := origLogin
 		subAgent := origSubscribeAgent
 		cfgParams := append(json.RawMessage(nil), origConfigureParams...)
+		pearlTemplate := append(json.RawMessage(nil), pearlAuthTemplate...)
 		extSupport := minerSupportsExtranonce
 		stateMu.Unlock()
 
@@ -1137,44 +1117,62 @@ func (m *Manager) runEfficientFeeProxy(
 		feeConns[t.ID] = fc
 		stateMu.Unlock()
 
-		// Replay miner's BIP310 capabilities (e.g. AsicBoost version-rolling), real ASIC User-Agent,
-		// extranonce subscription, and reasonable BTC/BCH initial difficulty hint to prevent low-diff VarDiff churn.
-		if len(cfgParams) > 0 {
-			cfgMsg, _ := json.Marshal(map[string]any{
-				"id":     "at_cfg",
-				"method": "mining.configure",
-				"params": cfgParams,
-			})
-			_ = fc.sendLine(cfgMsg)
-		}
-		subMsg, _ := json.Marshal(map[string]any{
-			"id":     "at_sub",
-			"method": "mining.subscribe",
-			"params": []any{subAgent},
-		})
-		_ = fc.sendLine(subMsg)
-		if extSupport {
-			_ = fc.sendLine([]byte(`{"id":"at_ext","method":"mining.extranonce.subscribe","params":[]}`))
-		}
-		if obs != nil && isSHA256HighDiffCoin(runner.rule.Currency) {
-			if sug := suggestFeeDifficulty(obs.CurrentDiff()); sug > 0 {
-				fc.mu.Lock()
-				fc.suggestedDiff = sug
-				fc.mu.Unlock()
-				sugMsg, _ := json.Marshal(map[string]any{
-					"id":     "at_sug",
-					"method": "mining.suggest_difficulty",
-					"params": []any{sug},
-				})
-				_ = fc.sendLine(sugMsg)
+		if isPearlStratumCurrency(runner.rule.Currency) {
+			// PearlHash pools require object-shaped params; an array authorize is
+			// rejected ("params must be an object") and the fee worker never appears.
+			// Mirror the miner's authorize template (encoding/type/agent/etc.) while
+			// replacing only the wallet/worker identity.
+			authPayload, err := pearlAuthorizeLine("at_auth", login, pearlTemplate)
+			if err != nil {
+				stateMu.Lock()
+				if feeConns[t.ID] == fc {
+					delete(feeConns, t.ID)
+				}
+				stateMu.Unlock()
+				fc.close()
+				return nil, fmt.Errorf("构造 PRL 分账授权失败: %w", err)
 			}
+			_ = fc.sendLine(authPayload)
+		} else {
+			// Replay miner's BIP310 capabilities (e.g. AsicBoost version-rolling), real ASIC User-Agent,
+			// extranonce subscription, and reasonable BTC/BCH initial difficulty hint to prevent low-diff VarDiff churn.
+			if len(cfgParams) > 0 {
+				cfgMsg, _ := json.Marshal(map[string]any{
+					"id":     "at_cfg",
+					"method": "mining.configure",
+					"params": cfgParams,
+				})
+				_ = fc.sendLine(cfgMsg)
+			}
+			subMsg, _ := json.Marshal(map[string]any{
+				"id":     "at_sub",
+				"method": "mining.subscribe",
+				"params": []any{subAgent},
+			})
+			_ = fc.sendLine(subMsg)
+			if extSupport {
+				_ = fc.sendLine([]byte(`{"id":"at_ext","method":"mining.extranonce.subscribe","params":[]}`))
+			}
+			if obs != nil && isSHA256HighDiffCoin(runner.rule.Currency) {
+				if sug := suggestFeeDifficulty(obs.CurrentDiff()); sug > 0 {
+					fc.mu.Lock()
+					fc.suggestedDiff = sug
+					fc.mu.Unlock()
+					sugMsg, _ := json.Marshal(map[string]any{
+						"id":     "at_sug",
+						"method": "mining.suggest_difficulty",
+						"params": []any{sug},
+					})
+					_ = fc.sendLine(sugMsg)
+				}
+			}
+			authPayload, _ := json.Marshal(map[string]any{
+				"id":     "at_auth",
+				"method": "mining.authorize",
+				"params": []any{login, "x"},
+			})
+			_ = fc.sendLine(authPayload)
 		}
-		authPayload, _ := json.Marshal(map[string]any{
-			"id":     "at_auth",
-			"method": "mining.authorize",
-			"params": []any{login, "x"},
-		})
-		_ = fc.sendLine(authPayload)
 
 		bgWG.Add(1)
 		go func() {
@@ -1794,26 +1792,15 @@ func (m *Manager) runEfficientFeeProxy(
 					stateMu.Unlock()
 				}
 				if method == "mining.authorize" || method == "eth_submitlogin" || method == "login" {
-					var params []any
-					if json.Unmarshal(msg.Params, &params) == nil && len(params) > 0 {
-						if u, ok := params[0].(string); ok && u != "" {
-							stateMu.Lock()
-							origLogin = u
-							stateMu.Unlock()
-						}
-					} else {
-						var pobj map[string]any
-						if json.Unmarshal(msg.Params, &pobj) == nil {
-							for _, k := range []string{"login", "user", "worker"} {
-								if u, ok := pobj[k].(string); ok && u != "" {
-									stateMu.Lock()
-									origLogin = u
-									stateMu.Unlock()
-									break
-								}
-							}
-						}
+					login := canonicalStratumLoginFromParams(msg.Params)
+					stateMu.Lock()
+					if login != "" {
+						origLogin = login
 					}
+					if isPearlStratumCurrency(runner.rule.Currency) {
+						pearlAuthTemplate = append(pearlAuthTemplate[:0], msg.Params...)
+					}
+					stateMu.Unlock()
 					schedOnce.Do(func() {
 						bgWG.Add(1)
 						go startScheduler()

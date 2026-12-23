@@ -3,6 +3,12 @@
 All notable changes to AeroTunnel are documented here.
 The project uses a unified product version for server and client releases.
 
+## v1.6.13
+
+- **修复 PRL / PearlHash 对象式 Stratum 导致软件服务费与自定义分账 worker 不上线**：F2Pool PRL 的 `mining.authorize` 参数是对象（`wallet` / `worker`），此前分账专用上游连接仍发送普通币种的数组参数，被鱼池拒绝；软件服务费因此不出现在鱼池 worker 列表。现在 PRL 分账连接复用矿机授权里的方言字段（如 `agent` / `encoding` / `type`）并只替换 `wallet` / `worker` 身份，不再向 PRL 发送数组式 configure/subscribe/authorize。
+- **修正 PRL 对象授权与份额身份解析**：观察器与 `origLogin` 支持对象里的 `wallet`/`worker`（不再把 `agent` 如 `SRBMiner-MULTI/3.9.2` 当成矿工名）；对象式分账提交同步改写 `wallet`、`worker`、`job_id` 并保留 `plain_proof`，兼容只带 `job_id/plain_proof` 的提交；普通币种的数组协议不变。
+- **回归**：新增 PRL 对象协议单测与严格只接受对象参数的模拟鱼池集成测试，覆盖主连接、内置软件服务费对象授权（含模板字段透传）、主/费份额提交与窗口切换；`go test ./internal/proxy -count=1`、`go vet ./internal/proxy` 与 `node scripts/verify.js` 全绿。
+
 ## v1.6.12
 
 - **修复已有旧版客户端时「安装」分支不替换程序导致 `-configure-web` 不可用**：Linux / OpenWrt 安装脚本在目标目录已有旧二进制时，现会先把发布包内的新程序写到 `.new`、停止服务、备份旧二进制并原子替换，再继续安装问题/接入码/控制台监听地址/管理密码流程。`data/` 目录与已有配置保持不变；全新安装与独立升级分支行为不变。修复已有 v1.6.10 安装上直接使用 v1.6.11 新安装脚本选择「安装」时报 `flag provided but not defined: -configure-web` 的问题。
