@@ -17,6 +17,11 @@ const (
 	muxInitWindow   = 256 * 1024 // 256 KB per logical stream
 	muxMaxDataChunk = 12 * 1024  // 12 KB per mux data frame (leaves room for 4B streamID + compression)
 	muxMaxIdleBuf   = 64 * 1024  // shrink idle per-stream readBuf if backing cap exceeds 64 KB
+
+	// Clients send a PING every 25s. A healthy idle Mux connection therefore
+	// always has inbound frame activity; silence for this long means the TCP
+	// path is half-open and the old streams must be released.
+	muxServerIdleTimeout = 90 * time.Second
 )
 
 var muxWriteBufPool = sync.Pool{
@@ -27,8 +32,9 @@ var muxWriteBufPool = sync.Pool{
 }
 
 // readRawFrame reads and decrypts a single ATTP frame (used exclusively by MuxSession.recvLoop).
+// onFrame, when non-nil, runs after every successfully decrypted frame, including PING/PONG.
 // Returned payload may alias scratch or decBuf and is only valid until the next call in recvLoop.
-func (c *TunnelConn) readRawFrame(scratch *[]byte, decBuf *bytes.Buffer) (byte, []byte, error) {
+func (c *TunnelConn) readRawFrame(scratch *[]byte, decBuf *bytes.Buffer, onFrame func()) (byte, []byte, error) {
 	c.readMu.Lock()
 	defer c.readMu.Unlock()
 
@@ -67,6 +73,9 @@ func (c *TunnelConn) readRawFrame(scratch *[]byte, decBuf *bytes.Buffer) (byte, 
 			return 0, nil, fmt.Errorf("mux decrypt body failed: %w", err)
 		}
 		payload := plainBody[:payloadLen]
+		if onFrame != nil {
+			onFrame()
+		}
 
 		switch frameType {
 		case FramePing:
@@ -108,26 +117,33 @@ func (c *TunnelConn) readRawFrame(scratch *[]byte, decBuf *bytes.Buffer) (byte, 
 
 // MuxSession multiplexes many independent logical streams over a single encrypted TunnelConn.
 type MuxSession struct {
-	tc       *TunnelConn
-	isClient bool
-	onStream func(stream *MuxStream, targetPort uint16)
+	tc        *TunnelConn
+	isClient  bool
+	onStream  func(stream *MuxStream, targetPort uint16)
+	startedAt time.Time
 
-	mu        sync.RWMutex
-	streams   map[uint32]*MuxStream
-	nextID    atomic.Uint32
-	closed    atomic.Bool
-	closedCh  chan struct{}
-	closeOnce sync.Once
+	mu           sync.RWMutex
+	streams      map[uint32]*MuxStream
+	nextID       atomic.Uint32
+	closed       atomic.Bool
+	closedCh     chan struct{}
+	closeOnce    sync.Once
+	lastRecvNano atomic.Int64
 }
 
 // NewMuxSession wraps an already-handshaked TunnelConn into a multiplexed session.
 func NewMuxSession(tc *TunnelConn, isClient bool, onStream func(stream *MuxStream, targetPort uint16)) *MuxSession {
+	return newMuxSession(tc, isClient, onStream, muxServerIdleTimeout)
+}
+
+func newMuxSession(tc *TunnelConn, isClient bool, onStream func(stream *MuxStream, targetPort uint16), serverIdleTimeout time.Duration) *MuxSession {
 	ms := &MuxSession{
-		tc:       tc,
-		isClient: isClient,
-		onStream: onStream,
-		streams:  make(map[uint32]*MuxStream, 64),
-		closedCh: make(chan struct{}),
+		tc:        tc,
+		isClient:  isClient,
+		onStream:  onStream,
+		startedAt: time.Now(),
+		streams:   make(map[uint32]*MuxStream, 64),
+		closedCh:  make(chan struct{}),
 	}
 	if isClient {
 		ms.nextID.Store(1)
@@ -137,8 +153,41 @@ func NewMuxSession(tc *TunnelConn, isClient bool, onStream func(stream *MuxStrea
 	go ms.recvLoop()
 	if isClient {
 		go ms.keepaliveLoop()
+	} else if serverIdleTimeout > 0 {
+		go ms.serverIdleLoop(serverIdleTimeout)
 	}
 	return ms
+}
+
+func (m *MuxSession) markActivity() {
+	m.lastRecvNano.Store(time.Since(m.startedAt).Nanoseconds())
+}
+
+// serverIdleLoop closes only this physical Mux connection when the peer stops
+// sending every kind of inbound frame for the whole idle timeout. Existing
+// Close semantics then wake every stream so manager sessions are removed.
+func (m *MuxSession) serverIdleLoop(timeout time.Duration) {
+	check := timeout / 6
+	if check < 10*time.Millisecond {
+		check = 10 * time.Millisecond
+	}
+	if check > 5*time.Second {
+		check = 5 * time.Second
+	}
+	ticker := time.NewTicker(check)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-m.closedCh:
+			return
+		case <-ticker.C:
+			idle := time.Since(m.startedAt) - time.Duration(m.lastRecvNano.Load())
+			if idle >= timeout {
+				_ = m.Close()
+				return
+			}
+		}
+	}
 }
 
 func (m *MuxSession) IsClosed() bool {
@@ -293,7 +342,7 @@ func (m *MuxSession) recvLoop() {
 	scratch := make([]byte, 0, 16*1024)
 	var decBuf bytes.Buffer
 	for {
-		ftype, payload, err := m.tc.readRawFrame(&scratch, &decBuf)
+		ftype, payload, err := m.tc.readRawFrame(&scratch, &decBuf, m.markActivity)
 		if err != nil {
 			return
 		}
