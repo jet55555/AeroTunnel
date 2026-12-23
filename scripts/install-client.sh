@@ -126,19 +126,45 @@ configure_console_access() {
     return 0
 }
 
+stop_client_service() {
+    if is_openwrt && [ -x "/etc/init.d/${SERVICE_NAME}" ]; then
+        "/etc/init.d/${SERVICE_NAME}" stop
+    elif is_systemd && [ -f "/etc/systemd/system/${SERVICE_NAME}.service" ]; then
+        systemctl stop "${SERVICE_NAME}" 2>/dev/null || true
+    else
+        pkill -f "$BIN_PATH" 2>/dev/null || true
+    fi
+}
+
 install_client() {
     mkdir -p "$INSTALL_DIR" "$DATA_DIR"
     local arch="$(detect_arch)"
     local src="./aerotunnel-client-linux-${arch}"
-    if [ ! -f "$BIN_PATH" ]; then
-        if [ -f "$src" ]; then
-            cp -f "$src" "$BIN_PATH"
-        elif [ -f "./aerotunnel-client" ]; then
-            cp -f "./aerotunnel-client" "$BIN_PATH"
+    [ -f "$src" ] || src="./aerotunnel-client"
+    if [ -f "$src" ]; then
+        if [ -f "$BIN_PATH" ]; then
+            if ! cp -f "$src" "${BIN_PATH}.new" || ! chmod 755 "${BIN_PATH}.new"; then
+                echo -e "${RED}准备新客户端程序失败，已安装版本和 data 未改动${RESET}"
+                return 1
+            fi
+            stop_client_service
+            local bak="${BIN_PATH}.bak-$(date +%Y%m%d-%H%M%S)"
+            if ! cp -f "$BIN_PATH" "$bak" || ! mv -f "${BIN_PATH}.new" "$BIN_PATH"; then
+                echo -e "${RED}替换客户端程序失败；旧程序备份位置: ${bak}${RESET}"
+                return 1
+            fi
+            echo -e "${GREEN}已安装发布包内的新客户端程序（data 未改动，旧版备份: ${bak}）${RESET}"
         else
-            echo -e "${RED}未找到可执行文件 ${src}，请先上传编译产物！${RESET}"
-            return 1
+            if ! cp -f "$src" "$BIN_PATH"; then
+                echo -e "${RED}复制客户端程序失败${RESET}"
+                return 1
+            fi
         fi
+    elif [ ! -f "$BIN_PATH" ]; then
+        echo -e "${RED}未找到可执行文件 ./aerotunnel-client-linux-${arch}，请先上传编译产物！${RESET}"
+        return 1
+    else
+        echo -e "${YELLOW}未找到发布包内的新客户端程序，将沿用现有二进制${RESET}"
     fi
     chmod 755 "$BIN_PATH"
 

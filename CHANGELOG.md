@@ -3,6 +3,11 @@
 All notable changes to AeroTunnel are documented here.
 The project uses a unified product version for server and client releases.
 
+## v1.6.12
+
+- **修复已有旧版客户端时「安装」分支不替换程序导致 `-configure-web` 不可用**：Linux / OpenWrt 安装脚本在目标目录已有旧二进制时，现会先把发布包内的新程序写到 `.new`、停止服务、备份旧二进制并原子替换，再继续安装问题/接入码/控制台监听地址/管理密码流程。`data/` 目录与已有配置保持不变；全新安装与独立升级分支行为不变。修复已有 v1.6.10 安装上直接使用 v1.6.11 新安装脚本选择「安装」时报 `flag provided but not defined: -configure-web` 的问题。
+- **回归**：`bash -n scripts/install-client.sh`、`git diff --check`、`node scripts/verify.js`（frontend / fmt / vet / test / build）通过；Release 包内脚本同步并验证。
+
 ## v1.6.11
 
 - **Linux / OpenWrt 客户端安装时可选管理控制台监听地址**：交互安装新增「仅本机 `127.0.0.1`（默认，继续使用 SSH 转发）」与「本机局域网 IP（局域网可直接访问）」两种选择。选择局域网 IP 时会自动列出探测到的本机 IPv4 地址供确认，并要求设置至少 4 位客户端管理密码；配置由客户端自身的 `-configure-web` 初始化入口写入，管理密码经标准输入传递并仅保存 PBKDF2 哈希，不进入进程参数、服务文件或日志。默认回车仍为 `127.0.0.1`，既有非交互安装命令保持兼容；升级路径不改监听地址、密码或 `data/`。
