@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -18,6 +19,10 @@ import (
 // including zero-dependency MD5-crypt token derivation and AES-256-ECB encrypted write commands.
 type WhatsMinerDriver struct {
 	cg *CGMinerClient
+
+	faultMu          sync.Mutex
+	lastErrProbeByIP map[string]int64
+	lastErrCodesByIP map[string][]string
 }
 
 func NewWhatsMinerDriver(timeout time.Duration) *WhatsMinerDriver {
@@ -268,6 +273,7 @@ func (d *WhatsMinerDriver) fetchWithVersion(ctx context.Context, ip string, verM
 
 	if poolResp, _, err := d.cg.Command(ctx, ip, "pools", ""); err == nil {
 		pools, acc, rej := parseCGPools(poolResp)
+		markPoolsKnown(snap)
 		snap.Pools = pools
 		if snap.Accepted == 0 && acc > 0 {
 			snap.Accepted = acc
@@ -281,6 +287,8 @@ func (d *WhatsMinerDriver) fetchWithVersion(ctx context.Context, ip string, verM
 	if snap.Model == "" {
 		snap.Model = "WhatsMiner"
 	}
+	applyWhatsMinerStatusSignals(snap, sumMap, nil)
+	d.attachWhatsMinerErrorCodes(ctx, ip, snap)
 	return snap, nil
 }
 

@@ -260,6 +260,7 @@ func (d *GenericCGMinerDriver) FetchStats(ctx context.Context, ip string, _ []Cr
 
 	if poolResp, _, err := d.cg.Command(ctx, ip, "pools", ""); err == nil {
 		pools, acc, rej := parseCGPools(poolResp)
+		markPoolsKnown(snap)
 		snap.Pools = pools
 		if snap.Accepted == 0 && acc > 0 {
 			snap.Accepted = acc

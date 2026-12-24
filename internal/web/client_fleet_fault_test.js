@@ -1,0 +1,109 @@
+// Run with: node internal/web/client_fleet_fault_test.js
+// Verifies the client fault hint/card renderer escapes API strings and preserves
+// evidence/confidence/timestamp details without doing rule decoding in JS.
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+function esc(v) {
+  return String(v === null || v === undefined ? '' : v)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+const src = fs.readFileSync(path.join(__dirname, 'client_fleet.js'), 'utf8');
+const context = {
+  window: {
+    __AERO_FLEET_TEST_HOOKS__: true,
+    AeroClient: {
+      esc,
+      fmtStamp: ts => 'STAMP:' + ts,
+      fmtClock: ts => 'CLOCK:' + ts,
+      parseIPv4Num(ip) {
+        const parts = String(ip || '').split('.');
+        if (parts.length !== 4 || parts.some(p => !/^\d+$/.test(p))) return null;
+        return parts.reduce((n, p) => n * 256 + Number(p), 0);
+      }
+    }
+  },
+  localStorage: { getItem: () => null },
+  setTimeout: () => {},
+  console
+};
+vm.createContext(context);
+new vm.Script(src, { filename: 'client_fleet.js' }).runInContext(context);
+
+const F = context.window.AeroFleet;
+assert.strictEqual(typeof F._testRenderFaultReportHTML, 'function');
+assert.strictEqual(typeof F._testFaultBriefHintHTML, 'function');
+
+const evil = '<img src=x onerror=alert(1)>';
+const report = {
+  schema_version: 'aerotunnel-fault-v1',
+  catalog_version: 'test-rules-1',
+  observed_at_ts: 1798070000000,
+  analyzed_at_ts: 1798070001234,
+  facts: [{ label: '水温', value: '进水 30 / 出水 47 <b>温差17</b>' }],
+  primary_fault: { code: 'cooling_blockage_suspected', severity: 'error', category: 'cooling', confidence: 'likely', title: '疑似散热受阻 ' + evil },
+  findings: [
+    {
+      rule_id: 'cooling.telemetry', code: 'cooling_blockage_suspected', severity: 'error', category: 'cooling',
+      confidence: 'likely', title: '疑似散热受阻 ' + evil, raw_code: '541',
+      summary: '<script>alert(1)</script> 水冷板/水路排查',
+      possible_causes: ['散热板/水路堵塞', '风扇 ' + evil],
+      checks: ['检查阀门 ' + evil],
+      evidence: [{ field: 'water_temperature', value: '温差 17°C <x>' }],
+      source: '设备遥测 <source>'
+    },
+    {
+      rule_id: 'vendor.whatsminer.board.541', code: 'whatsminer_board_chip_id_541', severity: 'warn', category: 'hashboard',
+      confidence: 'reported', title: '设备错误码 541 ' + evil, raw_code: '541',
+      summary: 'Slot1 读取芯片 ID 失败', possible_causes: ['算力板/芯片'], checks: ['检查排线']
+    }
+  ]
+};
+const html = F._testRenderFaultReportHTML(report);
+for (const raw of ['<img src=x', '<script>', '<b>温差', '<b>散热', '<source>', '<x>']) {
+  assert.ok(!html.includes(raw), 'unescaped API string leaked: ' + raw + '\n' + html);
+}
+for (const want of ['明确证据', '散热/水冷', '已确认现象', '可能原因（按排查优先级）', '建议排查', '原始证据与规则来源',
+  '其他线索（1 项）', '规则库 test-rules-1', 'STAMP:1798070000000', 'CLOCK:1798070001234',
+  '不会自动重启、改池、调频或修改网络', '原始码 541']) {
+  assert.ok(html.includes(want), 'missing rendered text: ' + want + '\n' + html);
+}
+assert.ok(html.includes('&lt;img src=x onerror=alert(1)&gt;'));
+assert.ok(html.includes('&lt;script&gt;alert(1)&lt;/script&gt;'));
+
+const stale = F._testRenderFaultReportHTML({
+  catalog_version: 'test-rules-1', observed_at_ts: 123, stale: true,
+  facts: [{ label: '温度', value: '101°C' }],
+  findings: [{ ...report.findings[0], stale: true, title: '矿机离线（最后一次温度 101°C）' }]
+});
+assert.ok(stale.includes('当前为历史状态'), 'stale report must warn old data is not current');
+assert.ok(stale.includes('STAMP:123'));
+assert.ok(!stale.includes('<img src=x'));
+
+const healthy = F._testRenderFaultReportHTML({
+  catalog_version: 'test-rules-1', observed_at_ts: 456, findings: [], note: '矿机处于休眠/停挖模式，不判定硬件故障。',
+  facts: [{ label: '工作模式', value: '休眠/停挖' }]
+});
+assert.ok(healthy.includes('休眠/停挖模式'), healthy);
+assert.ok(healthy.includes('已确认现象'), healthy);
+assert.ok(!healthy.includes('可能原因（按排查优先级）'), healthy);
+
+const hint = F._testFaultBriefHintHTML({
+  primary_fault: { title: '待配置矿池 ' + evil, severity: 'info', category: 'config', confidence: 'reported' }
+});
+assert.ok(hint.includes('fl-fault-hint'));
+assert.ok(hint.includes('var(--fl-accent)'));
+assert.ok(hint.includes('&lt;img src=x onerror=alert(1)&gt;'));
+assert.ok(!hint.includes('<img src=x'));
+const staleHint = F._testFaultBriefHintHTML({
+  primary_fault: { title: '矿机离线', severity: 'error', stale: true }
+});
+assert.ok(staleHint.includes('上次：矿机离线'));
+assert.ok(staleHint.includes('var(--fl-muted)'));
+assert.strictEqual(F._testFaultBriefHintHTML({}), '');
+
+console.log('client_fleet_fault_test: OK (escaping, confidence, evidence, stale and pending-config hints)');

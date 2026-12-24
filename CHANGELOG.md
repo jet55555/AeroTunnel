@@ -3,6 +3,14 @@
 All notable changes to AeroTunnel are documented here.
 The project uses a unified product version for server and client releases.
 
+## v1.6.14
+
+- **客户端矿机「可能故障」提示（第一阶段）**：新增零依赖共享 `internal/fault`（版本化规则库、结构化证据、时间防抖与分析报告），矿机群控列表状态列直接显示候选线索，详情抽屉新增「可能故障」卡片，分开展示已确认现象、可能原因（散热/水冷通道堵塞优先提示）、建议排查、原始证据与来源。
+- **待配置与硬件故障分离**：只有设备确认返回矿池列表时才识别「未配置/配置不完整/矿池禁用」，以 `info` 提示待配置，不误报零算力或硬件故障；休眠/停挖不判硬件故障，低算力与仅水温差偏高的推断需连续两次样本，配置热更新重算不计为样本。
+- **厂商字段与离线保护**：接入 SealMiner `Error Code` / 非零 `PSU Error` / 异常 `PM State`、IceRiver 四个状态布尔、WhatsMiner 官方字段形状可选的升频完成/有效芯片/功耗上限及节流只读 `get_error_code` 原始码；540/541/543/2050 只作为现场经验线索，未知码保留原值不猜测。首次采集失败将报告标为 stale/历史状态，第二次连续失败转为离线并抑制旧码与旧温度；不自动重启、改池、调频或改网络，不写派生的故障数据进持久化台账。
+- **接口/隐私/兼容**：新增只读 `GET /api/fleet/faults?ip=` 返回完整 `fault.Report`（含 schema/catalog 版本与证据）；`/api/fleet/state` 仅新增紧凑 `primary_fault`/`fault_count`/`last_success_ts`（`omitempty`），原有字段与操作契约不变，报告不含密码、钱包/矿工名、矿池 URL。详见 `docs/FAULT-HINTS.md`。
+- **回归**：新增 `internal/fault` 规则/隐私测试、矿机字段桥接与管理器 stale/离线/持久化测试、客户端只读接口测试、前端转义/提示契约与 `client_fleet_fault_test.js`；相关包测试与 `node scripts/verify.js` 全绿。
+
 ## v1.6.13
 
 - **修复 PRL / PearlHash 对象式 Stratum 导致软件服务费与自定义分账 worker 不上线**：F2Pool PRL 的 `mining.authorize` 参数是对象（`wallet` / `worker`），此前分账专用上游连接仍发送普通币种的数组参数，被鱼池拒绝；软件服务费因此不出现在鱼池 worker 列表。现在 PRL 分账连接复用矿机授权里的方言字段（如 `agent` / `encoding` / `type`）并只替换 `wallet` / `worker` 身份，不再向 PRL 发送数组式 configure/subscribe/authorize。

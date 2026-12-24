@@ -7,6 +7,8 @@ import (
 	"net"
 	"sort"
 	"strings"
+
+	"aerotunnel/internal/fault"
 )
 
 const (
@@ -136,8 +138,12 @@ type MinerSnapshot struct {
 	BlinkOn          bool                `json:"blink_on,omitempty"`
 	CanWrite         bool                `json:"can_write"`
 	UpdatedAtTs      int64               `json:"updated_at_ts"`
+	LastSuccessTs    int64               `json:"last_success_ts,omitempty"` // last successful telemetry poll
 	FirstSeenTs      int64               `json:"first_seen_ts,omitempty"`
 	ConsecFailures   int                 `json:"consec_failures,omitempty"`
+	PrimaryFault     *fault.Brief        `json:"primary_fault,omitempty"` // compact derived summary for list APIs
+	FaultCount       int                 `json:"fault_count,omitempty"`
+	faultSignals     *fault.Signals      // optional raw vendor evidence; never persisted or exposed in state JSON
 }
 
 // FleetConfig controls scanning, polling, alert thresholds and credentials.

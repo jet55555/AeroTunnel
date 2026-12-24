@@ -369,6 +369,38 @@
       .fl-d-box { background: var(--fl-surface-2); border: 1px solid var(--fl-border); border-radius: var(--fl-r-btn); padding: 11px 12px; }
       .fl-d-grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
       .fl-d-kv { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; padding: 3px 0; }
+      .fl-fault-hint { display: flex; align-items: flex-start; gap: 4px; margin-top: 4px; max-width: 132px; white-space: normal; font-size: 10.5px; line-height: 1.35; color: var(--fl-text-2); }
+      .fl-fault-hint-dot { width: 6px; height: 6px; flex: none; margin-top: 4px; border-radius: 50%; display: inline-block; }
+      .fl-fault-hint-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+      .fl-fault-card { border: 1px solid var(--fl-border); border-left: 3px solid var(--fl-accent); border-radius: var(--fl-r-btn); background: var(--fl-accent-soft); padding: 12px; min-width: 0; }
+      .fl-fault-card.is-error { border-left-color: var(--fl-err); background: var(--fl-err-soft); }
+      .fl-fault-card.is-warn { border-left-color: var(--fl-warn); background: var(--fl-warn-soft); }
+      .fl-fault-card.is-info { border-left-color: var(--fl-accent); background: var(--fl-accent-soft); }
+      .fl-fault-card.is-stale { border-left-color: var(--fl-muted); background: var(--fl-surface-2); }
+      .fl-fault-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+      .fl-fault-kicker { font-size: 11.5px; font-weight: 650; color: var(--fl-text-2); letter-spacing: .02em; }
+      .fl-fault-badge { display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 600; background: var(--fl-surface); color: var(--fl-text-2); border: 1px solid var(--fl-border); }
+      .fl-fault-title { margin-top: 6px; font-size: 14px; line-height: 1.45; font-weight: 680; color: var(--fl-text); overflow-wrap: anywhere; }
+      .fl-fault-summary { margin-top: 5px; font-size: 12px; line-height: 1.65; color: var(--fl-text-2); overflow-wrap: anywhere; }
+      .fl-fault-meta { margin-top: 5px; font-size: 11px; line-height: 1.5; color: var(--fl-muted); overflow-wrap: anywhere; }
+      .fl-fault-stale { margin-top: 7px; padding: 6px 8px; border: 1px dashed var(--fl-border-strong); border-radius: 6px; font-size: 11.5px; line-height: 1.5; color: var(--fl-text-2); background: var(--fl-surface); }
+      .fl-fault-section-title { margin-top: 10px; font-size: 11.5px; font-weight: 650; color: var(--fl-text-2); }
+      .fl-fault-facts { margin-top: 4px; display: grid; gap: 2px; }
+      .fl-fault-list { margin: 4px 0 0; padding-left: 18px; font-size: 12px; line-height: 1.65; color: var(--fl-text); }
+      .fl-fault-list li { margin: 2px 0; overflow-wrap: anywhere; }
+      .fl-fault-card details { margin-top: 9px; font-size: 11.5px; color: var(--fl-text-2); }
+      .fl-fault-card summary { cursor: pointer; font-weight: 600; color: var(--fl-text-2); overflow-wrap: anywhere; }
+      .fl-fault-evidence { margin-top: 6px; padding: 7px 8px; border-radius: 6px; background: var(--fl-surface); border: 1px solid var(--fl-border); display: grid; gap: 3px; }
+      .fl-fault-ev-row { display: flex; justify-content: space-between; gap: 8px; font-size: 11px; line-height: 1.5; }
+      .fl-fault-ev-row > span:first-child { color: var(--fl-muted); flex: none; }
+      .fl-fault-ev-row > span:last-child { text-align: right; overflow-wrap: anywhere; }
+      .fl-fault-other { margin-top: 8px; padding: 8px 9px; border: 1px solid var(--fl-border); border-radius: 6px; background: var(--fl-surface); }
+      .fl-fault-other-title { font-size: 12px; font-weight: 650; color: var(--fl-text); }
+      .fl-fault-other details { margin-top: 5px; }
+      @media (max-width: 520px) {
+        .fl-fault-hint { max-width: 112px; }
+        .fl-fault-card { padding: 10px; }
+      }
 
       /* ================================================================
          v1.6 final UI — Anodized Aluminium (with Graphite Mint backup)
@@ -703,6 +735,144 @@
     const bg = isErr ? 'var(--fl-err-soft)' : 'var(--fl-warn-soft)';
     const tag = (m.alerts || []).map(a => ALERT_LABELS[a] || a).join('·') || (isErr ? '异常' : '告警');
     return `<span class="fl-status-pill" style="background:${bg};color:${col}"><i class="fl-dot" style="background:${col}"></i>${C.esc(tag)}</span>`;
+  }
+
+  const FAULT_CONFIDENCE_LABELS = { reported: '明确证据', likely: '高度疑似', possible: '可能' };
+  const FAULT_CATEGORY_LABELS = {
+    connectivity: '离线/连接', cooling: '散热/水冷', hashboard: '芯片/算力板', power: '电源/供电',
+    config: '配置/待配置', network: '网络/矿池', performance: '算力/性能', firmware: '固件/模式', unknown: '未知错误码'
+  };
+
+  function faultToneClass(severity, stale) {
+    if (stale) return 'is-stale';
+    if (severity === 'error') return 'is-error';
+    if (severity === 'warn') return 'is-warn';
+    return 'is-info';
+  }
+
+  function faultHintColor(severity, stale) {
+    if (stale) return 'var(--fl-muted)';
+    if (severity === 'error') return 'var(--fl-err)';
+    if (severity === 'warn') return 'var(--fl-warn)';
+    return 'var(--fl-accent)';
+  }
+
+  function faultBriefHintHTML(m) {
+    const f = m && m.primary_fault;
+    if (!f || !f.title) return '';
+    const stale = !!f.stale;
+    const shown = (stale ? '上次：' : '') + String(f.title || '');
+    const tip = (stale ? '历史状态（非当前）：' : '疑似故障提示：') + String(f.title || '') + '；点击行查看依据与排查建议';
+    return `<div class="fl-fault-hint" title="${C.esc(tip)}"><i class="fl-fault-hint-dot" style="background:${faultHintColor(f.severity, stale)}"></i><span class="fl-fault-hint-title">${C.esc(shown)}</span></div>`;
+  }
+
+  function faultListHTML(items, ordered) {
+    const list = (items || []).map(x => String(x || '')).filter(Boolean);
+    if (!list.length) return '';
+    const tag = ordered ? 'ol' : 'ul';
+    return `<${tag} class="fl-fault-list">${list.map(x => `<li>${C.esc(x)}</li>`).join('')}</${tag}>`;
+  }
+
+  function faultEvidenceHTML(items) {
+    const list = (items || []).filter(x => x && (x.label || x.value));
+    if (!list.length) return '';
+    return `<div class="fl-fault-evidence">${list.map(x => `<div class="fl-fault-ev-row"><span>${C.esc(String(x.label || x.field || ''))}</span><span>${C.esc(String(x.value || ''))}</span></div>`).join('')}</div>`;
+  }
+
+  function faultFactsHTML(report) {
+    const facts = (report && report.facts) || [];
+    if (!facts.length) return '';
+    return `<div class="fl-fault-section-title">已确认现象</div>${faultEvidenceHTML(facts)}`;
+  }
+
+  function renderOtherFaultHTML(f) {
+    if (!f) return '';
+    const conf = FAULT_CONFIDENCE_LABELS[f.confidence] || f.confidence || '可能';
+    const cat = FAULT_CATEGORY_LABELS[f.category] || f.category || '未知';
+    const summary = f.summary ? `<div class="fl-fault-summary">${C.esc(f.summary)}</div>` : '';
+    const causes = (f.possible_causes || []).length
+      ? `<div class="fl-fault-section-title">可能原因</div>${faultListHTML(f.possible_causes, true)}` : '';
+    const checks = (f.checks || []).length
+      ? `<div class="fl-fault-section-title">建议排查</div>${faultListHTML(f.checks, true)}` : '';
+    const ev = faultEvidenceHTML(f.evidence || []);
+    return `<div class="fl-fault-other">
+      <div class="fl-fault-other-title">${C.esc(String(f.title || ''))}</div>
+      <div class="fl-fault-meta">${C.esc(cat)} · ${C.esc(conf)}${f.raw_code ? ' · 原始码 ' + C.esc(String(f.raw_code)) : ''}</div>
+      ${summary}
+      <details><summary>展开该线索的原因与排查建议</summary>${causes}${checks}${ev ? '<div class="fl-fault-section-title">原始证据</div>' + ev : ''}${f.source ? `<div class="fl-fault-meta">依据：${C.esc(String(f.source))}</div>` : ''}</details>
+    </div>`;
+  }
+
+  function renderFaultReportHTML(report) {
+    const findings = Array.isArray(report && report.findings) ? report.findings : [];
+    const observedText = report && report.observed_at_ts ? C.fmtStamp(report.observed_at_ts) : '-';
+    const catalog = report && report.catalog_version ? String(report.catalog_version) : '-';
+    if (!findings.length) {
+      const note = (report && report.note) ? report.note : '未发现符合当前规则的异常证据。';
+      const facts = faultFactsHTML(report);
+      return `<div class="fl-fault-head"><span class="fl-fault-kicker">可能故障</span><span class="fl-fault-badge">规则库 ${C.esc(catalog)}</span></div>
+        <div class="fl-fault-summary">${C.esc(note)}</div>
+        ${facts}
+        <div class="fl-fault-meta">采集时间 ${C.esc(observedText)} · 本结果来自设备只读遥测，不执行自动处置</div>`;
+    }
+    const primary = findings[0];
+    const stale = !!(primary.stale || report.stale);
+    const conf = FAULT_CONFIDENCE_LABELS[primary.confidence] || primary.confidence || '可能';
+    const cat = FAULT_CATEGORY_LABELS[primary.category] || primary.category || '未知';
+    const staleHTML = stale
+      ? `<div class="fl-fault-stale">当前为历史状态，最后一次成功采集：${C.esc(observedText)}。离线/采集失败后不会把旧错误码或旧温度当作当前结论。</div>` : '';
+    const summary = primary.summary ? `<div class="fl-fault-summary">${C.esc(primary.summary)}</div>` : '';
+    const causes = (primary.possible_causes || []).length
+      ? `<div class="fl-fault-section-title">可能原因（按排查优先级）</div>${faultListHTML(primary.possible_causes, true)}` : '';
+    const checks = (primary.checks || []).length
+      ? `<div class="fl-fault-section-title">建议排查（先做安全、低成本项）</div>${faultListHTML(primary.checks, true)}` : '';
+    const ev = faultEvidenceHTML(primary.evidence || []);
+    const rawSource = `${primary.source ? '依据：' + String(primary.source) : ''}${primary.rule_id ? ' · 规则 ' + String(primary.rule_id) : ''}`;
+    const others = findings.slice(1).map(renderOtherFaultHTML).join('');
+    return `<div class="fl-fault-head"><span class="fl-fault-kicker">可能故障</span><span class="fl-fault-badge">${C.esc(conf)} · ${C.esc(cat)}</span></div>
+      <div class="fl-fault-title">${C.esc(String(primary.title || ''))}${primary.raw_code ? ` <span class="fl-num" style="font-size:11.5px;font-weight:500">原始码 ${C.esc(String(primary.raw_code))}</span>` : ''}</div>
+      ${summary}
+      ${staleHTML}
+      ${faultFactsHTML(report)}
+      ${causes}
+      ${checks}
+      ${others ? `<div class="fl-fault-section-title">其他线索（${findings.length - 1} 项）</div>${others}` : ''}
+      <details><summary>原始证据与规则来源</summary>
+        ${ev}
+        <div class="fl-fault-meta">${C.esc(rawSource)}</div>
+        <div class="fl-fault-meta">规则库 ${C.esc(catalog)} · 采集 ${C.esc(observedText)}${report.analyzed_at_ts ? ' · 分析 ' + C.esc(C.fmtClock(report.analyzed_at_ts)) : ''}</div>
+      </details>
+      <div class="fl-fault-meta">仅作只读排查参考，不代表已确诊；不会自动重启、改池、调频或修改网络。</div>`;
+  }
+
+  async function loadDrawerFault(ip) {
+    const expectedIP = String(ip || '');
+    if (!expectedIP) return;
+    let d;
+    try {
+      d = await C.api('/api/fleet/faults?ip=' + encodeURIComponent(expectedIP));
+    } catch (e) {
+      if (drawerIP !== expectedIP) return;
+      const card = document.getElementById('flDrawerFaultCard');
+      if (!card) return;
+      card.className = 'fl-fault-card is-stale';
+      card.innerHTML = `<div class="fl-fault-kicker">可能故障</div><div class="fl-fault-summary">读取故障提示失败：${C.esc(String((e && e.message) || e || '请求失败'))}。不影响矿机运行，刷新后重试。</div>`;
+      return;
+    }
+    if (drawerIP !== expectedIP) return;
+    const card = document.getElementById('flDrawerFaultCard');
+    if (!card) return;
+    if (!d || !d.ok || !d.fault) {
+      card.className = 'fl-fault-card is-stale';
+      card.innerHTML = `<div class="fl-fault-kicker">可能故障</div><div class="fl-fault-summary">${C.esc((d && d.error) || '暂无故障分析结果')}</div>`;
+      return;
+    }
+    const rep = d.fault;
+    const primary = rep.primary_fault || ((rep.findings || [])[0]);
+    const stale = !!(rep.stale || (primary && primary.stale));
+    const tone = faultToneClass(primary ? primary.severity : 'info', stale);
+    card.className = 'fl-fault-card ' + tone;
+    card.innerHTML = renderFaultReportHTML(rep);
   }
 
   function chainDotsHTML(m) {
@@ -1727,6 +1897,10 @@
         ${statusChipHTML(m)}
       </div>
       ${suffixWarnHTML}
+      <div id="flDrawerFaultCard" class="fl-fault-card is-info">
+        <div class="fl-fault-kicker">可能故障</div>
+        <div class="fl-fault-summary">正在读取本地故障规则分析…</div>
+      </div>
 
       <div class="fl-d-grid3">
         <div class="fl-d-box">
@@ -1795,6 +1969,7 @@
     document.getElementById('flDrvRebootBtn').onclick = () => runBatchAction([m.ip], 'reboot', true);
 
     document.getElementById('flDrawerMask').classList.remove('hidden');
+    loadDrawerFault(m.ip);
   }
 
   function syncNetworkModalFields() {
@@ -2602,7 +2777,7 @@
           <a href="${C.esc(webHref)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" class="fl-num" style="color:var(--fl-accent);font-weight:650;text-decoration:none" title="${C.esc(webTip)}">${safeIP}</a>${netBadge}${suffixBadge}${blinkDot}${m.tag ? `<span class="fl-tag-pill">${C.esc(m.tag)}</span>` : ''}
         </td>
         <td data-fl-col="model"><span class="fl-model-cell">${brandBadgeHTML(m.brand)}<span class="fl-model-name">${C.esc(m.model || '-')}</span></span></td>
-        <td data-fl-col="status">${statusChipHTML(m)}</td>
+        <td data-fl-col="status"><div>${statusChipHTML(m)}</div>${faultBriefHintHTML(m)}</td>
         <td class="fl-r" data-fl-col="hash">${hashCellHTML(m)}</td>
         <td class="fl-r fl-num" data-fl-col="avg_hash" style="color:var(--fl-text-2)">${Number(m.hashrate_avg || 0).toFixed(2)} ${C.esc(m.hash_unit || 'TH/s')}</td>
         <td class="fl-r fl-col-off" data-fl-col="rated">${ratedCellHTML(m)}</td>
@@ -2691,6 +2866,8 @@
   if (window.__AERO_FLEET_TEST_HOOKS__) {
     window.AeroFleet._testCompareMinersByIP = compareMinersByIP;
     window.AeroFleet._testMinerIPSortRank = minerIPSortRank;
+    window.AeroFleet._testRenderFaultReportHTML = renderFaultReportHTML;
+    window.AeroFleet._testFaultBriefHintHTML = faultBriefHintHTML;
   }
 
   setTimeout(() => {

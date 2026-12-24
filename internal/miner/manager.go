@@ -89,16 +89,17 @@ type Manager struct {
 	statePath string
 	logger    LogSink
 
-	mu         sync.RWMutex
-	cfg        FleetConfig
-	miners     map[string]MinerSnapshot
-	scan       ScanStatus
-	scanCancel context.CancelFunc
-	activeJob  *BatchJob
-	jobCancel  context.CancelFunc
-	recentJobs []BatchJob
-	drivers    []Driver
-	driverMap  map[string]Driver
+	mu           sync.RWMutex
+	cfg          FleetConfig
+	miners       map[string]MinerSnapshot
+	scan         ScanStatus
+	scanCancel   context.CancelFunc
+	activeJob    *BatchJob
+	jobCancel    context.CancelFunc
+	recentJobs   []BatchJob
+	drivers      []Driver
+	driverMap    map[string]Driver
+	faultTracker faultTracker
 
 	stopOnce sync.Once
 	stopCh   chan struct{}
@@ -190,6 +191,7 @@ func (m *Manager) UpdateConfig(cfg FleetConfig) {
 	}
 	for ip, snap := range m.miners {
 		EvaluateHealth(&snap, cfg.MaxTempC)
+		m.reassessFaultsLocked(&snap)
 		m.miners[ip] = snap
 	}
 	m.mu.Unlock()
@@ -242,6 +244,9 @@ func (m *Manager) loadState() {
 			if item.CoolingType == "" {
 				item.CoolingType = InferCoolingType(item.Model, item.FanRPMs)
 			}
+			if item.LastSuccessTs == 0 {
+				item.LastSuccessTs = item.UpdatedAtTs
+			}
 			// Migrate legacy Avalon records where TAvg had been stored in TempBoardMax.
 			if item.Brand == BrandAvalon && item.CoolingType == "hydro" && item.TempChipAvg == 0 && item.TempBoardMax >= 50 && item.TempBoardMax <= 85 {
 				item.TempChipAvg = item.TempBoardMax
@@ -257,6 +262,7 @@ func (m *Manager) loadState() {
 				}
 			}
 			EvaluateHealth(&item, m.cfg.MaxTempC)
+			m.analyzeFaultsLocked(&item)
 			m.miners[item.IP] = item
 		}
 	}
@@ -270,6 +276,13 @@ func (m *Manager) saveState() {
 	m.mu.RLock()
 	list := m.sortedMinersLocked()
 	m.mu.RUnlock()
+	for i := range list {
+		// Derived fault fields are rebuilt from fresh/persisted source telemetry;
+		// never persist raw evidence or stale interpretation into the miner ledger.
+		list[i].PrimaryFault = nil
+		list[i].FaultCount = 0
+		list[i].faultSignals = nil
+	}
 
 	st := persistedState{
 		UpdatedAtTs: time.Now().UnixMilli(),
@@ -527,7 +540,12 @@ func (m *Manager) mergeMinerLocked(snap MinerSnapshot) {
 	if snap.FirstSeenTs == 0 {
 		snap.FirstSeenTs = snap.UpdatedAtTs
 	}
+	if snap.UpdatedAtTs == 0 {
+		snap.UpdatedAtTs = time.Now().UnixMilli()
+	}
+	snap.LastSuccessTs = snap.UpdatedAtTs
 	snap.ConsecFailures = 0
+	m.analyzeFaultsLocked(&snap)
 	m.miners[snap.IP] = snap
 }
 
@@ -619,6 +637,14 @@ func (m *Manager) refreshKnownMiners(ips []string) (okCount int, failCount int) 
 							cur.HashrateRT = 0
 							cur.HashrateGHS = 0
 							EvaluateHealth(&cur, maxTemp)
+							m.analyzeFaultsLocked(&cur)
+						} else {
+							m.markFaultsStaleLocked(cur.IP)
+							if cur.PrimaryFault != nil {
+								b := *cur.PrimaryFault
+								b.Stale = true
+								cur.PrimaryFault = &b
+							}
 						}
 						m.miners[prev.IP] = cur
 					}
@@ -768,6 +794,7 @@ func (m *Manager) setPowerModeFlag(ip string, mode string) {
 	if cur, ok := m.miners[ip]; ok {
 		cur.PowerMode = mode
 		EvaluateHealth(&cur, m.cfg.MaxTempC)
+		m.analyzeFaultsLocked(&cur)
 		m.miners[ip] = cur
 	}
 	m.mu.Unlock()

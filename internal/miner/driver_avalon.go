@@ -158,6 +158,7 @@ func (d *AvalonDriver) fetchWithCache(ctx context.Context, ip string, verInfo ma
 
 	if poolResp, _, err := d.cg.Command(ctx, ip, "pools", ""); err == nil {
 		pools, acc, rej := parseCGPools(poolResp)
+		markPoolsKnown(snap)
 		snap.Pools = pools
 		if snap.Accepted == 0 && acc > 0 {
 			snap.Accepted = acc

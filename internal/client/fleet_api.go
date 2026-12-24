@@ -95,10 +95,32 @@ func (wc *WebConsole) routeFleet(w http.ResponseWriter, r *http.Request, path st
 		wc.handleFleetExportCSV(w, r)
 	case path == "/api/fleet/diagnose" && r.Method == http.MethodGet:
 		wc.handleFleetDiagnose(w, r)
+	case path == "/api/fleet/faults" && r.Method == http.MethodGet:
+		wc.handleFleetFaults(w, r)
 	default:
 		writeJSON(w, http.StatusNotFound, map[string]any{"ok": false, "error": "未知群控接口"})
 	}
 	return true
+}
+
+func (wc *WebConsole) handleFleetFaults(w http.ResponseWriter, r *http.Request) {
+	ip := strings.TrimSpace(r.URL.Query().Get("ip"))
+	if ip == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "缺少矿机 ip 参数"})
+		return
+	}
+	report, ok := wc.fleet.FaultReport(ip)
+	if !ok {
+		writeJSON(w, http.StatusNotFound, map[string]any{"ok": false, "error": "未找到该矿机的台账记录"})
+		return
+	}
+	now := time.Now().UnixMilli()
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":              true,
+		"ip":              ip,
+		"generated_at_ts": now,
+		"fault":           report,
+	})
 }
 
 func (wc *WebConsole) handleFleetState(w http.ResponseWriter, _ *http.Request) {

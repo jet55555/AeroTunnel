@@ -142,6 +142,7 @@ func (d *JasminerDriver) fetchNative(ctx context.Context, ip string) (*MinerSnap
 }
 
 func applyJasminerSummary(snap *MinerSnapshot, s map[string]any) {
+	applyWaterSignalFromMap(snap, s)
 	if model := jsonStr(s, "miner"); model != "" {
 		snap.Model = model
 	}
@@ -259,6 +260,7 @@ func applyJasminerPools(snap *MinerSnapshot, pools map[string]any) {
 	if len(pools) == 0 {
 		return
 	}
+	markPoolsKnown(snap)
 	if inner, ok := pools["pools"].(map[string]any); ok {
 		pools = inner
 	}

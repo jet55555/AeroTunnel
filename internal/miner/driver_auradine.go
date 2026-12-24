@@ -133,6 +133,7 @@ func (d *AuradineDriver) fetchFromVersion(ctx context.Context, ip string, verRes
 	}
 	if poolResp, _, err := d.cg.Command(ctx, ip, "pools", ""); err == nil {
 		pools, acc, rej := parseCGPools(poolResp)
+		markPoolsKnown(snap)
 		snap.Pools = pools
 		if snap.Accepted == 0 && snap.Rejected == 0 && acc+rej > 0 {
 			snap.Accepted = acc

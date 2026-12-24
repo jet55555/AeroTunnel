@@ -121,6 +121,7 @@ func (d *AntminerDriver) fetchWithSysInfo(ctx context.Context, ip string, creds 
 	}
 	if poolResp, _, err := d.cg.Command(ctx, ip, "pools", ""); err == nil {
 		pools, acc, rej := parseCGPools(poolResp)
+		markPoolsKnown(snap)
 		if len(pools) > 0 {
 			gotData = true
 			snap.Pools = pools
@@ -147,6 +148,7 @@ func (d *AntminerDriver) fetchWithSysInfo(ctx context.Context, ip string, creds 
 		}
 		if poolHTTP, _, err := d.getJSON(ctx, ip, "/cgi-bin/pools.cgi", creds); err == nil {
 			pools, acc, rej := parseCGPools(poolHTTP)
+			markPoolsKnown(snap)
 			if len(pools) > 0 {
 				gotData = true
 				snap.Pools = pools
@@ -162,6 +164,9 @@ func (d *AntminerDriver) fetchWithSysInfo(ctx context.Context, ip string, creds 
 	if conf, _, err := d.getJSON(ctx, ip, "/cgi-bin/get_miner_conf.cgi", creds); err == nil && len(conf) > 0 {
 		gotData = true
 		modeStr := strings.TrimSpace(jsonStr(conf, "miner-mode", "bitmain-work-mode"))
+		if modeStr != "" && strings.IndexFunc(modeStr, func(r rune) bool { return (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') }) >= 0 {
+			ensureFaultSignals(snap).RawPowerMode = modeStr
+		}
 		switch modeStr {
 		case "1":
 			snap.PowerMode = PowerSleep
@@ -264,6 +269,7 @@ func (d *AntminerDriver) applyStats(snap *MinerSnapshot, stats []map[string]any)
 	chainsAlive := 0
 
 	for _, st := range stats {
+		applyWaterSignalFromMap(snap, st)
 		if snap.Model == "" {
 			if m := jsonStr(st, "Type", "Miner"); m != "" {
 				snap.Model = m

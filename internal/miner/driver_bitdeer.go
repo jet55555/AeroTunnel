@@ -151,6 +151,7 @@ func (d *BitdeerDriver) fetchFromVersion(ctx context.Context, ip string, verResp
 
 	if poolResp, _, err := d.cg.Command(ctx, ip, "pools", ""); err == nil {
 		pools, acc, rej := parseCGPools(poolResp)
+		markPoolsKnown(snap)
 		snap.Pools = pools
 		if snap.Accepted == 0 && snap.Rejected == 0 && acc+rej > 0 {
 			snap.Accepted = acc
@@ -177,6 +178,7 @@ func (d *BitdeerDriver) fetchFromVersion(ctx context.Context, ip string, verResp
 	if len(issues) > 0 {
 		snap.LastError = "SealMiner 报告：" + strings.Join(issues, "、")
 	}
+	applyBitdeerStatusSignals(snap, stats)
 	return snap, nil
 }
 

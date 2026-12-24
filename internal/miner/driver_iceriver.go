@@ -544,6 +544,9 @@ func buildIceRiverSnapshot(ip string, data map[string]any) *MinerSnapshot {
 	}
 
 	var accepted, rejected int64
+	if _, poolsReported := data["pools"]; poolsReported {
+		markPoolsKnown(snap)
+	}
 	if pools, ok := data["pools"].([]any); ok {
 		for _, item := range pools {
 			pool, ok := item.(map[string]any)
@@ -604,6 +607,7 @@ func buildIceRiverSnapshot(ip string, data map[string]any) *MinerSnapshot {
 	if len(issues) > 0 {
 		snap.LastError = "IceRiver 报告：" + strings.Join(issues, "、")
 	}
+	applyIceRiverStatusSignals(snap, data)
 	return snap
 }
 
