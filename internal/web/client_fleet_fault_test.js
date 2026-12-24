@@ -69,7 +69,9 @@ for (const raw of ['<img src=x', '<script>', '<b>温差', '<b>散热', '<source>
 }
 for (const want of ['明确证据', '散热/水冷', '已确认现象', '可能原因（按排查优先级）', '建议排查', '原始证据与规则来源',
   '其他线索（1 项）', '规则库 test-rules-1', 'STAMP:1798070000000', 'CLOCK:1798070001234',
-  '不会自动重启、改池、调频或修改网络', '原始码 541']) {
+  '不会自动重启、改池、调频或修改网络', '原始码 541', '记录实际处理原因', 'id="flFaultOutcomeSel"',
+  'id="flFaultOutcomeBtn"', 'value="cooling"', 'value="hashboard"', 'value="power"', 'value="unknown"',
+  '不会自动修改规则或设备']) {
   assert.ok(html.includes(want), 'missing rendered text: ' + want + '\n' + html);
 }
 assert.ok(html.includes('&lt;img src=x onerror=alert(1)&gt;'));
@@ -91,6 +93,7 @@ const healthy = F._testRenderFaultReportHTML({
 assert.ok(healthy.includes('休眠/停挖模式'), healthy);
 assert.ok(healthy.includes('已确认现象'), healthy);
 assert.ok(!healthy.includes('可能原因（按排查优先级）'), healthy);
+assert.ok(!healthy.includes('flFaultOutcomeBtn'), 'healthy report must not ask for actual-failure feedback');
 
 const hint = F._testFaultBriefHintHTML({
   primary_fault: { title: '待配置矿池 ' + evil, severity: 'info', category: 'config', confidence: 'reported' }

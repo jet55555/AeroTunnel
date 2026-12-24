@@ -12,6 +12,7 @@ import (
 type faultTracker struct {
 	analyzer fault.Analyzer
 	reports  map[string]fault.Report
+	outcomes []fault.Outcome
 }
 
 func buildFaultInput(snap MinerSnapshot, maxTempC float64, now int64) fault.Input {

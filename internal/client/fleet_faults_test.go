@@ -1,6 +1,7 @@
 package client
 
 import (
+	"bytes"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -101,5 +102,69 @@ func TestFleetFaultsEndpoint_Validation(t *testing.T) {
 	wc.route(rec, httptest.NewRequest(http.MethodGet, "/api/fleet/faults?ip=192.0.2.99", nil))
 	if rec.Code != http.StatusNotFound || !strings.Contains(rec.Body.String(), "未找到") {
 		t.Fatalf("unknown ip status=%d body=%s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestFleetFaultOutcomeEndpoint_ValidationAndRecord(t *testing.T) {
+	persisted := `{"miners":[{
+		"ip":"192.0.2.61","brand":"whatsminer","model":"WhatsMiner M63","firmware":"fixture",
+		"status":"online","power_mode":"normal","hashrate_ghs":0,"uptime_sec":3600,
+		"updated_at_ts":1798070000000,
+		"pools":[{"url":"stratum+tcp://pool.example:3333","user":"wallet.rig","status":"Alive"}]
+	}]}`
+	wc := newFleetNetworkTestConsole(t, persisted)
+	post := func(body string) *httptest.ResponseRecorder {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodPost, "/api/fleet/faults/outcome", bytes.NewBufferString(body))
+		req.Header.Set("Content-Type", "application/json")
+		wc.route(rec, req)
+		return rec
+	}
+
+	rec := post(`{"ip":"192.0.2.61","actual_category":"cooling"}`)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("record outcome status=%d body=%s", rec.Code, rec.Body.String())
+	}
+	var resp struct {
+		OK      bool          `json:"ok"`
+		Outcome fault.Outcome `json:"outcome"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("decode outcome: %v", err)
+	}
+	out := resp.Outcome
+	if !resp.OK || out.SchemaVersion != fault.OutcomeSchemaVersion || out.MinerIP != "192.0.2.61" ||
+		out.PrimaryCode != "zero_hashrate" || out.PrimaryCategory != fault.CategoryPerformance ||
+		out.ActualCategory != fault.CategoryCooling || out.CatalogVersion != fault.CatalogVersion || out.RecordedAtTs <= 0 {
+		t.Fatalf("unexpected recorded outcome: %+v", out)
+	}
+	for _, secret := range []string{"wallet.rig", "pool.example"} {
+		if strings.Contains(rec.Body.String(), secret) {
+			t.Fatalf("outcome response leaked %q: %s", secret, rec.Body.String())
+		}
+	}
+
+	badJSON := post(`{"ip":"192.0.2.61","actual_category":"cooling","note":"secret-note"}`)
+	if badJSON.Code != http.StatusBadRequest {
+		t.Fatalf("unknown note field should be rejected, status=%d body=%s", badJSON.Code, badJSON.Body.String())
+	}
+	badCat := post(`{"ip":"192.0.2.61","actual_category":"psu"}`)
+	if badCat.Code != http.StatusBadRequest || !strings.Contains(badCat.Body.String(), "分类无效") {
+		t.Fatalf("invalid category status=%d body=%s", badCat.Code, badCat.Body.String())
+	}
+	unknownIP := post(`{"ip":"192.0.2.99","actual_category":"power"}`)
+	if unknownIP.Code != http.StatusNotFound {
+		t.Fatalf("unknown IP status=%d body=%s", unknownIP.Code, unknownIP.Body.String())
+	}
+	missing := post(`{}`)
+	if missing.Code != http.StatusBadRequest {
+		t.Fatalf("missing fields status=%d body=%s", missing.Code, missing.Body.String())
+	}
+	huge := post(`{"ip":"192.0.2.61","actual_category":"cooling","pad":"` + strings.Repeat("x", 5000) + `"}`)
+	if huge.Code != http.StatusBadRequest {
+		t.Fatalf("oversized body status=%d", huge.Code)
+	}
+	if strings.Contains(rec.Body.String(), "secret-note") {
+		t.Fatal("free-text notes must not be echoed/stored")
 	}
 }

@@ -397,6 +397,10 @@
       .fl-fault-other { margin-top: 8px; padding: 8px 9px; border: 1px solid var(--fl-border); border-radius: 6px; background: var(--fl-surface); }
       .fl-fault-other-title { font-size: 12px; font-weight: 650; color: var(--fl-text); }
       .fl-fault-other details { margin-top: 5px; }
+      .fl-fault-outcome { margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--fl-border-strong); }
+      .fl-fault-outcome-row { margin-top: 7px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+      .fl-fault-outcome-row .fl-select { min-width: 0; max-width: 100%; flex: 1 1 152px; padding: 4px 6px; font-size: 11.5px; }
+      .fl-fault-outcome-msg { font-size: 11px; color: var(--fl-text-2); line-height: 1.5; overflow-wrap: anywhere; }
       @media (max-width: 520px) {
         .fl-fault-hint { max-width: 112px; }
         .fl-fault-card { padding: 10px; }
@@ -829,6 +833,14 @@
     const ev = faultEvidenceHTML(primary.evidence || []);
     const rawSource = `${primary.source ? '依据：' + String(primary.source) : ''}${primary.rule_id ? ' · 规则 ' + String(primary.rule_id) : ''}`;
     const others = findings.slice(1).map(renderOtherFaultHTML).join('');
+    const outcomeOptions = FAULT_ACTUAL_CATEGORY_OPTIONS.map(o => `<option value="${C.esc(o.value)}">${C.esc(o.label)}</option>`).join('');
+    const outcomeForm = `<details class="fl-fault-outcome"><summary>记录实际处理原因（本地保存，供后续规则校准）</summary>
+      <div class="fl-fault-outcome-row">
+        <select id="flFaultOutcomeSel" class="fl-select" aria-label="实际处理原因">${outcomeOptions}</select>
+        <button type="button" class="fl-btn fl-btn-soft fl-btn-xs" id="flFaultOutcomeBtn">保存实际原因</button>
+      </div>
+      <div class="fl-fault-outcome-msg" id="flFaultOutcomeMsg">仅记录所选分类及当前故障摘要标识，不保存备注、密码或钱包；不会自动修改规则或设备。</div>
+    </details>`;
     return `<div class="fl-fault-head"><span class="fl-fault-kicker">可能故障</span><span class="fl-fault-badge">${C.esc(conf)} · ${C.esc(cat)}</span></div>
       <div class="fl-fault-title">${C.esc(String(primary.title || ''))}${primary.raw_code ? ` <span class="fl-num" style="font-size:11.5px;font-weight:500">原始码 ${C.esc(String(primary.raw_code))}</span>` : ''}</div>
       ${summary}
@@ -842,7 +854,50 @@
         <div class="fl-fault-meta">${C.esc(rawSource)}</div>
         <div class="fl-fault-meta">规则库 ${C.esc(catalog)} · 采集 ${C.esc(observedText)}${report.analyzed_at_ts ? ' · 分析 ' + C.esc(C.fmtClock(report.analyzed_at_ts)) : ''}</div>
       </details>
-      <div class="fl-fault-meta">仅作只读排查参考，不代表已确诊；不会自动重启、改池、调频或修改网络。</div>`;
+      <div class="fl-fault-meta">仅作只读排查参考，不代表已确诊；不会自动重启、改池、调频或修改网络。</div>
+      ${outcomeForm}`;
+  }
+
+  const FAULT_ACTUAL_CATEGORY_OPTIONS = [
+    ['', '请选择实际处理发现的原因'],
+    ['cooling', '散热/水冷通道堵塞、风扇或散热不足'],
+    ['hashboard', '芯片/算力板或排线槽位故障'],
+    ['power', '电源/供电或保护策略'],
+    ['config', '未配置/矿池或模式配置错误'],
+    ['firmware', '固件/版本或升级问题'],
+    ['network', '网络/交换机/代理/矿池链路'],
+    ['performance', '升频/调频/性能受限'],
+    ['connectivity', '矿机离线/无法连接'],
+    ['unknown', '其他或暂时无法确认']
+  ].map(pair => ({ value: pair[0], label: pair[1] }));
+
+  function bindFaultOutcomeActions(ip) {
+    const btn = document.getElementById('flFaultOutcomeBtn');
+    const sel = document.getElementById('flFaultOutcomeSel');
+    const msg = document.getElementById('flFaultOutcomeMsg');
+    if (!btn || !sel || !msg) return;
+    btn.onclick = async () => {
+      if (!sel.value) {
+        msg.textContent = '请先选择实际原因，再保存。';
+        return;
+      }
+      btn.disabled = true;
+      msg.textContent = '正在保存…';
+      try {
+        const d = await C.api('/api/fleet/faults/outcome', 'POST', { ip: String(ip || ''), actual_category: sel.value });
+        if (!d || !d.ok) {
+          msg.textContent = (d && d.error) || '保存失败，请稍后重试';
+          return;
+        }
+        msg.textContent = '已记录实际原因（仅本地保存，用于后续校准；不会自动改动规则或设备）。';
+        btn.disabled = true;
+        sel.disabled = true;
+      } catch (e) {
+        msg.textContent = '保存失败：' + String((e && e.message) || e || '请求错误');
+      } finally {
+        if (!btn.disabled) btn.disabled = false;
+      }
+    };
   }
 
   async function loadDrawerFault(ip) {
@@ -873,6 +928,7 @@
     const tone = faultToneClass(primary ? primary.severity : 'info', stale);
     card.className = 'fl-fault-card ' + tone;
     card.innerHTML = renderFaultReportHTML(rep);
+    bindFaultOutcomeActions(expectedIP);
   }
 
   function chainDotsHTML(m) {

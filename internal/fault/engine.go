@@ -676,6 +676,24 @@ func vendorCandidates(in Input, observed int64, configBlocking bool) []Candidate
 					add("whatsminer."+field+"."+normalized, unknownCodeFinding(in, field, normalized, observed, fsrc))
 				}
 			}
+		case "jasminer":
+			if strings.EqualFold(field, "network") {
+				low := strings.ToLower(code)
+				if low == "" || low == "connected" || low == "online" || low == "true" {
+					continue
+				}
+				f := Finding{
+					RuleID: "vendor.jasminer.network_abnormal", Code: "device_network_issue", Category: CategoryNetwork,
+					Severity: SeverityWarn, Confidence: ConfidenceReported, ObservedAtTs: observed, RawCode: code,
+					Title:          fmt.Sprintf("设备报告网络状态异常（network=%s）", code),
+					Summary:        "矿机 summary 的 network 字段不是 connected/online；这是设备侧状态报告，具体是局域网、网关/DNS 还是矿池不可达需继续区分。",
+					PossibleCauses: []string{"交换机/网线/路由器链路波动或 IP 冲突", "网关/DNS 或矿池域名/端口不可达", "矿机网络配置变更或刚启动尚未连上"},
+					Checks:         []string{"在同网段检查设备管理页面与管理接口是否稳定，查看交换机端口/丢包", "核对 IP/网关/DNS 和矿池可达性；网络恢复后确认矿池 Alive 与份额递增"},
+					Evidence:       []EvidenceItem{{Field: field, Value: code, Source: fsrc}},
+					Source:         "Jasminer summary network 字段", priority: 69,
+				}
+				add(f.RuleID+":"+low, f)
+			}
 		}
 	}
 	return out

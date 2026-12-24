@@ -3,6 +3,7 @@ package client
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -97,6 +98,8 @@ func (wc *WebConsole) routeFleet(w http.ResponseWriter, r *http.Request, path st
 		wc.handleFleetDiagnose(w, r)
 	case path == "/api/fleet/faults" && r.Method == http.MethodGet:
 		wc.handleFleetFaults(w, r)
+	case path == "/api/fleet/faults/outcome" && r.Method == http.MethodPost:
+		wc.handleFleetFaultOutcome(w, r)
 	default:
 		writeJSON(w, http.StatusNotFound, map[string]any{"ok": false, "error": "未知群控接口"})
 	}
@@ -121,6 +124,37 @@ func (wc *WebConsole) handleFleetFaults(w http.ResponseWriter, r *http.Request) 
 		"generated_at_ts": now,
 		"fault":           report,
 	})
+}
+
+func (wc *WebConsole) handleFleetFaultOutcome(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, 4096)
+	var req struct {
+		IP             string `json:"ip"`
+		ActualCategory string `json:"actual_category"`
+	}
+	dec := json.NewDecoder(r.Body)
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "请求格式无效或过大"})
+		return
+	}
+	if strings.TrimSpace(req.IP) == "" || strings.TrimSpace(req.ActualCategory) == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "ip 与实际原因 actual_category 均必填"})
+		return
+	}
+	outcome, err := wc.fleet.RecordFaultOutcome(req.IP, req.ActualCategory)
+	if err != nil {
+		switch {
+		case errors.Is(err, miner.ErrFaultMinerNotFound):
+			writeJSON(w, http.StatusNotFound, map[string]any{"ok": false, "error": err.Error()})
+		case errors.Is(err, miner.ErrFaultActualCategoryInvalid):
+			writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": err.Error()})
+		default:
+			writeJSON(w, http.StatusInternalServerError, map[string]any{"ok": false, "error": "记录实际原因失败"})
+		}
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "outcome": outcome})
 }
 
 func (wc *WebConsole) handleFleetState(w http.ResponseWriter, _ *http.Request) {

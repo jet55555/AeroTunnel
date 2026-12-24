@@ -170,9 +170,11 @@ func applyJasminerSummary(snap *MinerSnapshot, s map[string]any) {
 	case 2, 3, 4:
 		snap.PowerMode = PowerNormal
 	}
-	network := strings.ToLower(jsonStr(s, "network"))
+	rawNetwork := strings.TrimSpace(jsonStr(s, "network"))
+	network := strings.ToLower(rawNetwork)
 	if network != "" && network != "connected" && network != "online" {
 		snap.LastError = "矿机报告网络未连接 (" + network + ")"
+		addVendorAlert(snap, "network", rawNetwork, "Jasminer summary")
 	}
 }
 

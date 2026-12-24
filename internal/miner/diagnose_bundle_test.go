@@ -150,6 +150,16 @@ func TestBuildDiagnosticBundle_WhatsMinerLogsAIAndRedaction(t *testing.T) {
 	if report["schema_version"] != "aerotunnel-diagnose-v2" || report["client_version"] != "1.3.0" || report["symptom"] != symptom {
 		t.Fatalf("report metadata wrong: schema=%v client=%v symptom=%v", report["schema_version"], report["client_version"], report["symptom"])
 	}
+	faultAnalysis, ok := report["fault_analysis"].(map[string]any)
+	if !ok || faultAnalysis["schema_version"] != "aerotunnel-fault-v1" || faultAnalysis["catalog_version"] == "" {
+		t.Fatalf("bundle missing versioned structured fault analysis: %+v", report["fault_analysis"])
+	}
+	if _, ok := faultAnalysis["findings"].([]any); !ok {
+		t.Fatalf("fault_analysis.findings should be an array: %+v", faultAnalysis)
+	}
+	if !strings.Contains(string(readme), "fault_analysis") || !strings.Contains(string(readme), "不能当作确诊") {
+		t.Fatalf("README-AI missing structured fault guidance: %s", readme)
+	}
 	logExport, _ := report["log_export"].(map[string]any)
 	if logExport == nil || logExport["exported"] != true {
 		t.Fatalf("log_export status wrong: %+v", logExport)

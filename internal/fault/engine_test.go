@@ -424,6 +424,35 @@ func TestBitdeerRawFieldsAndIceRiverBooleans(t *testing.T) {
 	}
 }
 
+func TestJasminerNetworkStatusMapping(t *testing.T) {
+	var a Analyzer
+	in := normalInput()
+	in.Brand = "jasminer"
+	in.Signals.VendorAlerts = []VendorAlert{
+		{Field: "network", Code: "connected"}, {Field: "network", Code: "online"},
+		{Field: "network", Code: "disconnected"}, {Field: "network", Code: "disconnected"},
+	}
+	rep := a.Evaluate(in)
+	f, ok := findingByCode(rep, "device_network_issue")
+	if !ok {
+		t.Fatalf("Jasminer disconnected network missing: %+v", rep.Findings)
+	}
+	if f.Category != CategoryNetwork || f.Confidence != ConfidenceReported || f.RawCode != "disconnected" ||
+		!strings.Contains(f.Title, "network=disconnected") || !strings.Contains(f.RuleID, "jasminer") {
+		t.Fatalf("unexpected Jasminer network finding: %+v", f)
+	}
+	if countCode(rep, "device_network_issue") != 1 {
+		t.Fatalf("duplicate network status should dedupe: %+v", rep.Findings)
+	}
+
+	var b Analyzer
+	in.Signals.VendorAlerts = []VendorAlert{{Field: "network", Code: "connected"}}
+	rep = b.Evaluate(in)
+	if _, ok := findingByCode(rep, "device_network_issue"); ok {
+		t.Fatalf("connected Jasminer network must not raise fault: %+v", rep.Findings)
+	}
+}
+
 func TestReportPrivacyAndSchema(t *testing.T) {
 	var a Analyzer
 	in := normalInput()
@@ -455,6 +484,46 @@ func TestIsZeroVendorValue(t *testing.T) {
 	for _, s := range []string{"1", "540", "0x00000002", "E_TEMP", "false", "0b10"} {
 		if IsZeroVendorValue(s) {
 			t.Errorf("IsZeroVendorValue(%q)=true, want false", s)
+		}
+	}
+}
+
+func TestOutcomeCategoryValidationAndStableSchema(t *testing.T) {
+	for _, valid := range []string{
+		CategoryConnectivity, CategoryCooling, CategoryHashboard, CategoryPower,
+		CategoryConfig, CategoryNetwork, CategoryPerformance, CategoryFirmware, CategoryUnknown,
+	} {
+		if !IsValidOutcomeCategory(valid) {
+			t.Errorf("IsValidOutcomeCategory(%q)=false, want true", valid)
+		}
+	}
+	for _, invalid := range []string{"", "other", "psu", "COOLING", " cooling", "blocked", "../x", "<script>"} {
+		if IsValidOutcomeCategory(invalid) {
+			t.Errorf("IsValidOutcomeCategory(%q)=true, want false", invalid)
+		}
+	}
+	out := Outcome{
+		SchemaVersion: OutcomeSchemaVersion, CatalogVersion: CatalogVersion,
+		MinerIP: "192.0.2.10", MinerBrand: "whatsminer", MinerModel: "M63", MinerFirmware: "fw",
+		PrimaryCode: "whatsminer_board_chip_id_541", PrimaryRuleID: "vendor.whatsminer.541",
+		PrimaryCategory: CategoryHashboard, ActualCategory: CategoryCooling, RecordedAtTs: 1234,
+	}
+	raw, err := json.Marshal(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var decoded map[string]any
+	if err := json.Unmarshal(raw, &decoded); err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range []string{"schema_version", "catalog_version", "miner_ip", "miner_brand", "miner_model", "miner_firmware", "primary_code", "primary_rule_id", "primary_category", "actual_category", "recorded_at_ts"} {
+		if _, ok := decoded[key]; !ok {
+			t.Errorf("outcome JSON missing %q: %s", key, raw)
+		}
+	}
+	for _, forbidden := range []string{"note", "password", "wallet", "log", "token"} {
+		if _, ok := decoded[forbidden]; ok {
+			t.Errorf("outcome schema should not carry free-text/secret field %q: %s", forbidden, raw)
 		}
 	}
 }

@@ -79,6 +79,12 @@ func (m *Manager) BuildDiagnosticBundle(ctx context.Context, ip, symptom, client
 	report["schema_version"] = "aerotunnel-diagnose-v2"
 	report["symptom"] = symptom
 	report["client_version"] = clientVersion
+	if fr, ok := m.FaultReport(ip); ok {
+		// Structured local rules are advisory clues. Keep the versioned schema
+		// in the bundle so human/AI analysis can compare its reasoning with raw
+		// telemetry and logs instead of treating it as a confirmed diagnosis.
+		report["fault_analysis"] = fr
+	}
 
 	files, manifest := m.collectDiagnosticLogs(ctx, ip)
 	report["log_export"] = manifest
@@ -448,7 +454,7 @@ func buildDiagnosticReadme(ip, symptom, clientVersion string, manifest diagnosti
 		fmt.Fprintf(&b, "- 故障描述（用户填写）：%s\n", symptom)
 	}
 	b.WriteString("\n## 包内文件\n")
-	b.WriteString("- `report.json`：结构化诊断主报告。先看 `known_record`（最近一次快照/网络/功耗/矿池），再看 `tcp_4028`、`http_samples`、`log_export`。\n")
+	b.WriteString("- `report.json`：结构化诊断主报告。先看 `fault_analysis`（客户端本地可能故障线索：确认现象/可能原因/建议排查，仅作参考）与 `known_record`（最近一次快照/网络/功耗/矿池），再看 `tcp_4028`、`http_samples`、`log_export`。\n")
 	if manifest.Exported {
 		b.WriteString("- `logs/`：已脱敏的矿机日志：\n")
 		for _, f := range manifest.Files {
@@ -480,10 +486,11 @@ func buildDiagnosticReadme(ip, symptom, clientVersion string, manifest diagnosti
 	b.WriteString("- `upfreq_test.log`：升频/调频测试记录，用于排查掉算力、频率回退或调频失败。\n")
 	b.WriteString("- `api.log`：API 请求、权限与 Token 错误，用于排查远程读写/升级/日志下载失败。\n")
 	b.WriteString("\n## 给 AI 的分析步骤\n")
-	b.WriteString("1. 先读 `report.json` 的 `known_record`、`tcp_4028`（特别是 `status`/`get_error_code`/`get_psu`）和 `log_export`，列出异常证据与缺失项。\n")
+	b.WriteString("1. 先读 `report.json` 的 `fault_analysis`（注意 `stale`、规则版本、未知码和仅凭遥测推断的候选，不能当作确诊）、`known_record`、`tcp_4028`（特别是 `status`/`get_error_code`/`get_psu`）和 `log_export`，列出异常证据与缺失项。\n")
 	b.WriteString("2. 将矿机日志按时间对齐：优先查看 `miner.log` 最后一段及其之前的首个错误，再与 `system.log`、`power.log`、`upfreq_test.log` 同时段交叉验证。\n")
-	b.WriteString("3. 区分算力/矿池问题、供电/温控/硬件掉板、调频失败、网络或 API 权限问题；给出最可能原因、置信度、下一步只读验证与安全处置建议。\n")
+	b.WriteString("3. 区分算力/矿池问题、供电/温控/散热通道受阻、芯片/算力板、调频失败、未配置矿池、网络或 API 权限问题；如现场已知多数故障为散热板/水路堵塞，也要用温度/流量/同排对比等证据确认，不能只凭单一错误码归因。\n")
 	b.WriteString("4. 若日志缺失或被截断，明确说明证据不足，不得臆测已发生过的重启/硬件故障。\n")
+	b.WriteString("5. 将原始码、时间线、功耗/温度/频率/有效芯片与 `fault_analysis.findings[].possible_causes/checks` 对照；不要把 `confidence=likely/possible` 或未收录码当作已确认根因。\n")
 	b.WriteString("\n> 脱敏说明：诊断包已尽力替换 password/token/secret/PSK/Authorization/Cookie 等敏感值，但矿工名/钱包名会保留以关联矿池；公开分享前仍建议人工复核。\n")
 	return b.String()
 }

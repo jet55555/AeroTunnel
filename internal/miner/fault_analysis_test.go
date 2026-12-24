@@ -3,6 +3,7 @@ package miner
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -330,5 +331,92 @@ func TestManagerFailureMarksReportStaleThenOffline(t *testing.T) {
 	}
 	if len(rep.Findings) != 1 || rep.Findings[0].Code != "offline_unreachable" {
 		t.Fatalf("offline should suppress stale telemetry findings: %+v", rep.Findings)
+	}
+}
+
+func TestJasminerSummaryNetworkSignal(t *testing.T) {
+	snap := &MinerSnapshot{IP: "192.0.2.40"}
+	applyJasminerSummary(snap, map[string]any{"network": "Disconnected", "rt": "170.00 MH/s"})
+	if snap.faultSignals == nil || len(snap.faultSignals.VendorAlerts) != 1 ||
+		snap.faultSignals.VendorAlerts[0].Field != "network" || snap.faultSignals.VendorAlerts[0].Code != "Disconnected" {
+		t.Fatalf("Jasminer disconnected network signal missing: %+v", snap.faultSignals)
+	}
+	healthy := &MinerSnapshot{IP: "192.0.2.41"}
+	applyJasminerSummary(healthy, map[string]any{"network": "Connected", "rt": "170.00 MH/s"})
+	if healthy.faultSignals != nil && len(healthy.faultSignals.VendorAlerts) != 0 {
+		t.Fatalf("connected network must not be stored as an alert: %+v", healthy.faultSignals.VendorAlerts)
+	}
+}
+
+func TestRecordFaultOutcomeValidationPersistenceAndBound(t *testing.T) {
+	dir := t.TempDir()
+	statePath := filepath.Join(dir, "fleet-state.json")
+	m := &Manager{
+		statePath: statePath, cfg: FleetConfig{MaxTempC: 85}, logger: noopLogger{},
+		miners: make(map[string]MinerSnapshot),
+	}
+	const ip = "192.0.2.42"
+	m.mergeMinerLocked(MinerSnapshot{
+		IP: ip, Brand: BrandWhatsMiner, Model: "WhatsMiner M63", Firmware: "fixture",
+		Status: StatusOnline, PowerMode: PowerNormal, HashrateGHS: 170000, TempChipMax: 50,
+		UptimeSec: 3600, UpdatedAtTs: 1000,
+		Pools:        []PoolEntry{{URL: "stratum+tcp://pool.example:3333", User: "secretWallet.rig", Status: "Alive"}},
+		faultSignals: &fault.Signals{VendorAlerts: []fault.VendorAlert{{Field: "get_error_code", Code: "541", Source: "WhatsMiner 4028"}}},
+	})
+	out, err := m.RecordFaultOutcome(" "+ip+" ", " HASHBOARD ")
+	if err != nil {
+		t.Fatalf("RecordFaultOutcome: %v", err)
+	}
+	if out.SchemaVersion != fault.OutcomeSchemaVersion || out.CatalogVersion != fault.CatalogVersion ||
+		out.MinerIP != ip || out.MinerBrand != BrandWhatsMiner || out.MinerModel != "WhatsMiner M63" ||
+		out.PrimaryCode != "whatsminer_board_chip_id_541" || out.PrimaryCategory != fault.CategoryHashboard ||
+		out.ActualCategory != fault.CategoryHashboard || out.RecordedAtTs <= 0 {
+		t.Fatalf("unexpected outcome: %+v", out)
+	}
+	for _, bad := range []string{"", "other", "HASH BOARD", "psu", "unknown;drop"} {
+		if _, err := m.RecordFaultOutcome(ip, bad); !errors.Is(err, ErrFaultActualCategoryInvalid) {
+			t.Fatalf("category %q error=%v, want invalid", bad, err)
+		}
+	}
+	if _, err := m.RecordFaultOutcome("192.0.2.250", fault.CategoryCooling); !errors.Is(err, ErrFaultMinerNotFound) {
+		t.Fatalf("unknown miner error=%v, want not found", err)
+	}
+	persisted, err := os.ReadFile(statePath)
+	if err != nil {
+		t.Fatalf("read persisted state: %v", err)
+	}
+	var st persistedState
+	if err := json.Unmarshal(persisted, &st); err != nil {
+		t.Fatalf("decode persisted state: %v", err)
+	}
+	if len(st.FaultOutcomes) != 1 || st.FaultOutcomes[0] != out {
+		t.Fatalf("outcome not persisted: %+v", st.FaultOutcomes)
+	}
+	outcomeRaw, _ := json.Marshal(st.FaultOutcomes)
+	for _, forbidden := range []string{"secretWallet", "pool.example", `"note"`, `"password"`, `"wallet"`, `"raw_code"`, `"get_error_code"`} {
+		if strings.Contains(string(outcomeRaw), forbidden) {
+			t.Fatalf("persisted outcome leaked free text/secret/raw evidence %q: %s", forbidden, outcomeRaw)
+		}
+	}
+
+	loaded := &Manager{statePath: statePath, cfg: FleetConfig{MaxTempC: 85}, logger: noopLogger{}, miners: make(map[string]MinerSnapshot)}
+	loaded.loadState()
+	got := loaded.FaultOutcomes(ip)
+	if len(got) != 1 || got[0] != out {
+		t.Fatalf("outcome not reloaded: %+v", got)
+	}
+	if other := loaded.FaultOutcomes("192.0.2.99"); len(other) != 0 {
+		t.Fatalf("IP filter returned mismatched outcome: %+v", other)
+	}
+
+	// Bound history; no state path to avoid thousands of test disk writes.
+	noDisk := &Manager{cfg: FleetConfig{MaxTempC: 85}, logger: noopLogger{}, miners: loaded.miners}
+	for i := 0; i < maxFaultOutcomes+12; i++ {
+		if _, err := noDisk.RecordFaultOutcome(ip, fault.CategoryCooling); err != nil {
+			t.Fatalf("bounded outcome %d: %v", i, err)
+		}
+	}
+	if n := len(noDisk.FaultOutcomes("")); n != maxFaultOutcomes {
+		t.Fatalf("outcome history length=%d, want bound %d", n, maxFaultOutcomes)
 	}
 }

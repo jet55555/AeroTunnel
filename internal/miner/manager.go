@@ -17,6 +17,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"aerotunnel/internal/fault"
 )
 
 // LogSink is a minimal logger interface decoupling internal/miner from internal/proxy.
@@ -80,8 +82,9 @@ func NormalizeFleetConfig(cfg FleetConfig) FleetConfig {
 }
 
 type persistedState struct {
-	UpdatedAtTs int64           `json:"updated_at_ts"`
-	Miners      []MinerSnapshot `json:"miners"`
+	UpdatedAtTs   int64           `json:"updated_at_ts"`
+	Miners        []MinerSnapshot `json:"miners"`
+	FaultOutcomes []fault.Outcome `json:"fault_outcomes,omitempty"`
 }
 
 // Manager coordinates multi-brand miner discovery, telemetry polling, batch operations, and state persistence.
@@ -100,6 +103,7 @@ type Manager struct {
 	drivers      []Driver
 	driverMap    map[string]Driver
 	faultTracker faultTracker
+	stateWriteMu sync.Mutex
 
 	stopOnce sync.Once
 	stopCh   chan struct{}
@@ -239,6 +243,10 @@ func (m *Manager) loadState() {
 		return
 	}
 	m.mu.Lock()
+	m.faultTracker.outcomes = append([]fault.Outcome(nil), st.FaultOutcomes...)
+	if len(m.faultTracker.outcomes) > maxFaultOutcomes {
+		m.faultTracker.outcomes = append([]fault.Outcome(nil), m.faultTracker.outcomes[len(m.faultTracker.outcomes)-maxFaultOutcomes:]...)
+	}
 	for _, item := range st.Miners {
 		if item.IP != "" {
 			if item.CoolingType == "" {
@@ -275,6 +283,7 @@ func (m *Manager) saveState() {
 	}
 	m.mu.RLock()
 	list := m.sortedMinersLocked()
+	outcomes := append([]fault.Outcome(nil), m.faultTracker.outcomes...)
 	m.mu.RUnlock()
 	for i := range list {
 		// Derived fault fields are rebuilt from fresh/persisted source telemetry;
@@ -285,8 +294,9 @@ func (m *Manager) saveState() {
 	}
 
 	st := persistedState{
-		UpdatedAtTs: time.Now().UnixMilli(),
-		Miners:      list,
+		UpdatedAtTs:   time.Now().UnixMilli(),
+		Miners:        list,
+		FaultOutcomes: outcomes,
 	}
 	data, err := json.MarshalIndent(st, "", "  ")
 	if err != nil {
@@ -294,6 +304,8 @@ func (m *Manager) saveState() {
 	}
 	dir := filepath.Dir(m.statePath)
 	_ = os.MkdirAll(dir, 0o700)
+	m.stateWriteMu.Lock()
+	defer m.stateWriteMu.Unlock()
 	tmp := m.statePath + ".tmp"
 	if err := os.WriteFile(tmp, data, 0o600); err != nil {
 		return

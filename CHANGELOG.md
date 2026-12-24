@@ -3,6 +3,11 @@
 All notable changes to AeroTunnel are documented here.
 The project uses a unified product version for server and client releases.
 
+## v1.6.15
+
+- **故障提示第二阶段基础**：诊断包 `report.json` 新增版本化 `fault_analysis`（可能故障线索/证据），`README-AI.md` 明确它与原始遥测、日志的对照方式，不能把推断或未知码当确诊；接入 Jasminer `network` 状态原始字段；新增只读无副作用的人工实际原因回填：详情卡可选择散热/芯片/电源/配置/固件/网络/性能/离线/其他等枚举分类，`POST /api/fleet/faults/outcome` 严格校验请求，`fault_outcomes` 最多保留 500 条并跨重启保留，仅保存分类与最小稳定标识，不含备注/日志/凭据，不自动调整规则或设备。
+- **回归**：新增实际原因枚举与 schema、未知/非法输入、持久化/重启/数量上限、Jasminer 网络 signal、诊断包含 `fault_analysis` 与脱敏的回归测试；`go test ./... -count=1`、前端渲染/转义/排序测试与 `node scripts/verify.js` 全绿。
+
 ## v1.6.14
 
 - **客户端矿机「可能故障」提示（第一阶段）**：新增零依赖共享 `internal/fault`（版本化规则库、结构化证据、时间防抖与分析报告），矿机群控列表状态列直接显示候选线索，详情抽屉新增「可能故障」卡片，分开展示已确认现象、可能原因（散热/水冷通道堵塞优先提示）、建议排查、原始证据与来源。

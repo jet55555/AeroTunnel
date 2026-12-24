@@ -163,6 +163,39 @@ type Report struct {
 	Primary        *Brief    `json:"primary_fault,omitempty"`
 }
 
+// Outcome is an operator-reported actual cause for one miner's current fault
+// clue. It is intentionally limited to a stable category enum (no free text)
+// so local records and future server aggregation cannot accidentally carry
+// credentials, wallet names or raw logs. Outcome data never mutates rules
+// automatically; it is evidence for later, explicitly reviewed calibration.
+const OutcomeSchemaVersion = "aerotunnel-fault-outcome-v1"
+
+type Outcome struct {
+	SchemaVersion   string `json:"schema_version"`
+	CatalogVersion  string `json:"catalog_version,omitempty"`
+	MinerIP         string `json:"miner_ip"`
+	MinerBrand      string `json:"miner_brand,omitempty"`
+	MinerModel      string `json:"miner_model,omitempty"`
+	MinerFirmware   string `json:"miner_firmware,omitempty"`
+	PrimaryCode     string `json:"primary_code,omitempty"`
+	PrimaryRuleID   string `json:"primary_rule_id,omitempty"`
+	PrimaryCategory string `json:"primary_category,omitempty"`
+	ActualCategory  string `json:"actual_category"`
+	RecordedAtTs    int64  `json:"recorded_at_ts"`
+}
+
+// IsValidOutcomeCategory reports whether a user-selected actual cause uses a
+// stable category accepted by the client feedback endpoint.
+func IsValidOutcomeCategory(category string) bool {
+	switch category {
+	case CategoryConnectivity, CategoryCooling, CategoryHashboard, CategoryPower,
+		CategoryConfig, CategoryNetwork, CategoryPerformance, CategoryFirmware, CategoryUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
 // Candidate wraps an evaluated finding with temporal policy flags used only by
 // the analyzer. It is never serialized.
 type Candidate struct {
