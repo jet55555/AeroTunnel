@@ -174,6 +174,10 @@ func (p *PanelServer) handleSaveAlert(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "启用告警时请填写 Webhook 地址"})
 		return
 	}
+	if req.FaultNotify && !req.Enabled {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "启用矿场故障通知时需同时开启告警总开关并填写 Webhook 地址"})
+		return
+	}
 	if req.WebhookURL != "" && !strings.HasPrefix(req.WebhookURL, "https://") && !strings.HasPrefix(req.WebhookURL, "http://") {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "Webhook 地址需以 https:// 或 http:// 开头"})
 		return
@@ -192,7 +196,7 @@ func (p *PanelServer) handleSaveAlert(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusInternalServerError, map[string]any{"ok": false, "error": err.Error()})
 		return
 	}
-	p.logger.Info("alert", "运维告警配置已更新 (enabled=%v, min_conns=%d)", req.Enabled, req.MinActiveConns)
+	p.logger.Info("alert", "运维告警配置已更新 (enabled=%v, fault_notify=%v, min_conns=%d)", req.Enabled, req.FaultNotify, req.MinActiveConns)
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "alert": req})
 }
 
@@ -361,6 +365,11 @@ func (p *PanelServer) StartAlertMonitorLoop(stopCh <-chan struct{}) {
 						cancel()
 					}
 					prevFailovers = totalFailovers
+				}
+				if ac.FaultNotify {
+					ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
+					p.syncFaultAlerts(ctx, ac, nodeTitle, time.Now().UnixMilli())
+					cancel()
 				}
 			}
 		}

@@ -595,3 +595,69 @@ func (h *FaultHub) Detail(agentID, ip string, now int64) (FaultHubDetail, bool) 
 	}
 	return FaultHubDetail{}, false
 }
+
+// FaultAlertCandidate is one active, non-stale, warning/error primary finding
+// eligible for optional operator Webhook notification. It is derived only from
+// the sanitized snapshot and contains no credentials, wallet names or pool URLs.
+type FaultAlertCandidate struct {
+	Key          string `json:"key"`
+	AgentID      string `json:"agent_id"`
+	SiteID       string `json:"site_id,omitempty"`
+	IP           string `json:"ip"`
+	Brand        string `json:"brand,omitempty"`
+	Model        string `json:"model,omitempty"`
+	Code         string `json:"code"`
+	RuleID       string `json:"rule_id,omitempty"`
+	Category     string `json:"category"`
+	Severity     string `json:"severity"`
+	Confidence   string `json:"confidence,omitempty"`
+	Title        string `json:"title"`
+	RawCode      string `json:"raw_code,omitempty"`
+	FindingCount int    `json:"finding_count"`
+	ObservedAtTs int64  `json:"observed_at_ts,omitempty"`
+}
+
+// ActiveFaultAlerts returns warn/error primary fault candidates ordered by key.
+// Info hints (such as pending pool configuration) and stale data are excluded.
+func (h *FaultHub) ActiveFaultAlerts(now int64) []FaultAlertCandidate {
+	if now <= 0 {
+		now = time.Now().UnixMilli()
+	}
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	out := make([]FaultAlertCandidate, 0)
+	for _, rec := range h.agents {
+		if rec.ReceivedAtTs <= 0 || now-rec.ReceivedAtTs > FaultAgentStaleAfterMs {
+			continue
+		}
+		for _, m := range rec.Snapshot.Miners {
+			rep := m.Report
+			if rep.Stale || len(rep.Findings) == 0 {
+				continue
+			}
+			primary := rep.Primary
+			if primary == nil {
+				f := rep.Findings[0]
+				primary = &fault.Brief{Code: f.Code, RuleID: f.RuleID, Category: f.Category, Severity: f.Severity, Title: f.Title, Confidence: f.Confidence}
+			}
+			if primary.Severity != fault.SeverityError && primary.Severity != fault.SeverityWarn {
+				continue
+			}
+			rawCode := ""
+			for _, f := range rep.Findings {
+				if f.Code == primary.Code && f.RawCode != "" {
+					rawCode = f.RawCode
+					break
+				}
+			}
+			key := rec.Snapshot.AgentID + "|" + m.IP + "|" + primary.RuleID + "|" + primary.Code
+			out = append(out, FaultAlertCandidate{
+				Key: key, AgentID: rec.Snapshot.AgentID, SiteID: rec.Snapshot.SiteID, IP: m.IP, Brand: m.Brand, Model: m.Model,
+				Code: primary.Code, RuleID: primary.RuleID, Category: primary.Category, Severity: primary.Severity,
+				Confidence: primary.Confidence, Title: primary.Title, RawCode: rawCode, FindingCount: len(rep.Findings), ObservedAtTs: rep.ObservedAtTs,
+			})
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].Key < out[j].Key })
+	return out
+}

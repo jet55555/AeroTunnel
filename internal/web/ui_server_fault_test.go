@@ -12,6 +12,7 @@ func TestServerFaultHubReadOnlyViewContractAndEscaping(t *testing.T) {
 		`id="tab-faults"`,
 		`id="fhAgents"`, `id="fhFaultMiners"`, `id="fhStaleMiners"`, `id="fhOutcomeCount"`,
 		`id="faultsTbody"`, `id="faultsDetailCard"`, `id="faultsDetailBody"`, `id="faultsOutcomes"`,
+		`id="alertFaultNotify"`, `d.alert.fault_notify`, `fault_notify: document.getElementById('alertFaultNotify').checked`,
 		`api('/api/faults')`,
 		`api('/api/faults/detail?agent_id=' + encodeURIComponent(m.agent_id || '') + '&ip=' + encodeURIComponent(m.ip || '')`,
 		`function renderFaultsOverview()`,
@@ -47,6 +48,7 @@ func TestServerFaultHubReadOnlyViewContractAndEscaping(t *testing.T) {
 		`esc(rep.note || `, `只读监控：上报仅经加密隧道控制流`,
 		`不会自动重启、改池、调频或修改网络`,
 		`服务端不会自动重启、改池、调频、修改网络或下发任何矿机指令`,
+		`推送矿场故障告警（严重/警告）`,
 	} {
 		if !strings.Contains(html, want) {
 			t.Fatalf("server fault UI missing escaped field contract: %s", want)

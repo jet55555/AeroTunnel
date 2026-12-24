@@ -173,6 +173,9 @@ type AlertConfig struct {
 	WebhookURL     string `json:"webhook_url"`
 	MinActiveConns int    `json:"min_active_conns"`
 	CooldownMin    int    `json:"cooldown_min"`
+	// FaultNotify enables optional server-side Webhook notifications for new
+	// warning/error mine-fault findings and their recovery/expiry.
+	FaultNotify bool `json:"fault_notify,omitempty"`
 }
 
 // DefaultF2PoolFeePresets returns official F2Pool active PoW coin pool presets

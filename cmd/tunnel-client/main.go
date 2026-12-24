@@ -28,7 +28,7 @@ import (
 )
 
 // AppVersion can be overridden at build time with -ldflags "-X main.AppVersion=x.y.z".
-var AppVersion = "1.6.16"
+var AppVersion = "1.6.17"
 
 func main() {
 	if isCLIOnlyArgs(os.Args[1:]) {

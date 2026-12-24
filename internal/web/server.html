@@ -1166,6 +1166,13 @@ canvas{width:100%;height:200px;display:block}
             <div class="field"><label>最低在线设备阈值（台）</label><input id="alertMinConns" type="number" min="1" value="1" /></div>
             <div class="field"><label>告警冷却间隔（分钟）</label><input id="alertCooldown" type="number" min="1" value="15" /></div>
           </div>
+          <div class="switch-row" style="margin-bottom:12px">
+            <div class="switch-meta">
+              <div class="switch-title">推送矿场故障告警（严重/警告）</div>
+              <div class="switch-sub">客户端上报的 error/warn 新线索首次出现时推送；持续存在不重复，恢复/过期发送恢复通知，冷却期内同一故障不重发；待配置等 info 提示不推送。需同时开启上方总开关；仅通知，不自动处置设备</div>
+            </div>
+            <label class="ios-switch"><input type="checkbox" id="alertFaultNotify" /><span class="ios-slider"></span></label>
+          </div>
           <div class="row">
             <button type="button" class="btn-primary" id="saveAlertBtn">保存告警配置</button>
             <button type="button" class="btn-soft" id="testAlertBtn">发送测试通知</button>
@@ -2999,6 +3006,7 @@ async function loadAlert() {
   document.getElementById('alertWebhook').value = d.alert.webhook_url || '';
   document.getElementById('alertMinConns').value = d.alert.min_active_conns || 1;
   document.getElementById('alertCooldown').value = d.alert.cooldown_min || 15;
+  document.getElementById('alertFaultNotify').checked = !!d.alert.fault_notify;
 }
 
 document.getElementById('saveAlertBtn').onclick = async () => {
@@ -3007,6 +3015,7 @@ document.getElementById('saveAlertBtn').onclick = async () => {
     webhook_url: document.getElementById('alertWebhook').value.trim(),
     min_active_conns: parseInt(document.getElementById('alertMinConns').value, 10) || 1,
     cooldown_min: parseInt(document.getElementById('alertCooldown').value, 10) || 15,
+    fault_notify: document.getElementById('alertFaultNotify').checked,
   });
   if (!d.ok) return toast(d.error || '保存失败', true);
   toast('运维告警设置已保存');

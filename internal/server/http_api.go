@@ -31,6 +31,8 @@ type PanelServer struct {
 	manager           *proxy.Manager
 	tunnel            *TunnelServer
 	faultHub          *FaultHub
+	faultAlertMu      sync.Mutex
+	faultAlerts       faultAlertState
 	logger            *proxy.LogBuffer
 	certHolder        *atcrypto.CertHolder
 	loginLimiter      *atcrypto.LoginLimiter

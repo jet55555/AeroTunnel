@@ -83,7 +83,16 @@
 
 ### 7.4 当前边界
 
-`internal/fault.Analyzer` 仍可被未来集中分析直接复用；服务端暂未实现按现场结果自动调整规则、工单流程、移动端推送、自动修复或向矿机下发群控命令。本次「所有任务」指故障提示工程链路（本地证据/展示、人工实际原因回填、只读服务端汇聚与端到端模拟）；真实设备/官方错误码校准仍需脱敏现场样本。
+`internal/fault.Analyzer` 仍可被未来集中分析直接复用；服务端暂未实现按现场结果自动调整规则、工单流程、专用移动端推送、自动修复或向矿机下发群控命令。已支持的可选运维 Webhook 通知见 7.5；真实设备/官方错误码校准仍需脱敏现场样本。
+
+### 7.5 矿场故障 Webhook 通知（v1.6.17，可选）
+
+- 复用现有运维告警的 `AlertConfig.WebhookURL` 与 `Enabled` 总开关，新增 `fault_notify`（默认 `false`，旧配置/旧请求兼容）。必须同时开启总开关、填写合法 URL 且打开 `fault_notify`；单独 `fault_notify=true` 而总开关关闭会被保存接口拒绝。设置页提供同名开关及测试通知按钮。
+- 仅通知当前非历史、非过期的 `error/warn` **主要故障**（`FaultHub.ActiveFaultAlerts`）；待配置/休眠/一般 info 提示不推送，避免把未配置矿池当硬件告警。新故障首次出现立即按原有 15 秒监控节拍推送；同一活动故障不重复；每轮最多 8 条。
+- 矿机恢复、报告清除、代理断联超过 5 分钟或报告进入过期状态后，发送一次“线索解除/过期”恢复通知；恢复通知不代表已自动修复，请以管理后台最新只读详情为准。同一故障恢复后受冷却时间（沿用告警设置的 `cooldown_min`，默认 15 分钟）保护，冷却期内不立刻重发。
+- Webhook 失败不记为已通知，下一个巡检周期重试；恢复通知发送失败也保留待通知状态重试。通知去重状态仅在服务端内存中，重启后仍处于活动状态的故障会重新提示一次；不新增敏感持久化内容。
+- 通知仅含节点标题、站点/代理 ID、矿机 IP/品牌/型号、主要故障标题/代码/规则/原始码、严重度/置信度/类别与只读建议；**不包含** PSK、密码、钱包/矿工名、矿池 URL 或日志。通知仅走管理员配置的 Webhook，不会触发任何设备或分矿操作；Webhook URL 不作为日志内容输出。
+- 模拟：`internal/server/fault_alerts_test.go` 用 `httptest` 模拟 Webhook，覆盖新故障单发、持续不重复、恢复、冷却、过期、失败重试、info 排除、总开关/通知开关关闭、并发串行化和配置保存兼容。
 
 ## 8. 验收与测试
 
@@ -92,6 +101,7 @@
 - `internal/miner/diagnose_bundle_test.go`：诊断包版本、`fault_analysis` 包含及日志脱敏。
 - `internal/client/fleet_faults_test.go`：只读详情接口、紧凑摘要兼容、缺参/未知 IP、报告隐私；POST 实际原因的合法记录与严格校验（未知字段/无效枚举/未知 IP/缺失字段/超大请求）。
 - `internal/server/fault_hub_test.go`：聚合摘要/严重度/过期投影、去重、持久化重载、未知 JSON 字段不落盘、非法 schema/IP/重复 IP/超限拒绝、管理 API 鉴权/校验/详情。
+- `internal/server/fault_alerts_test.go`：httptest Webhook 模拟通知生命周期、冷却、失败重试、info/禁用不发送与配置兼容验证。
 - `internal/client/fault_reporter_test.go`：关闭/非 Mux 边界、AgentID 持久化与快照 schema。
 - `internal/client/fault_sync_e2e_test.go`：真实回环 ATTP 加密 Mux 上报端到端模拟：合成矿机台账→客户端 reporter→服务端 Hub→Overview/Detail→人工实际原因幂等同步，验证秘密/矿池字段不上行、不落服务端展示。
 - `internal/web/ui_server_fault_test.go`：服务端故障页签/API 契约、只读红线与所有动态字段转义。

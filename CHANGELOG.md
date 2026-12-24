@@ -3,6 +3,11 @@
 All notable changes to AeroTunnel are documented here.
 The project uses a unified product version for server and client releases.
 
+## v1.6.17
+
+- **服务端矿场故障 Webhook 告警（可选）**：在现有运维告警设置新增 `fault_notify` 开关（需同时开启告警总开关与 Webhook URL，默认关闭，旧配置/旧请求兼容）。客户端汇聚的非过期/非历史 `error/warn` 主要故障首次推送；`info` 待配置不告警；持续活动不重复，恢复/解除/过期发送恢复通知；同一故障在冷却期内不立刻重发，发送失败不误标已通知、下周期重试；每轮最多 8 条（按 15 秒巡检节拍，调用带超时）。复用企微/钉钉/飞书/Telegram/Slack/Discord/通用 JSON Webhook，仅发送站点/代理/矿机/故障元数据与只读提醒，不含凭据、钱包、矿池 URL 或日志，不执行任何设备操作。
+- **设置页/API/测试**：`AlertConfig.FaultNotify`、告警配置保存/读取校验与设置页开关；新增 httptest 模拟 Webhook 生命周期（新故障、单次、恢复、冷却、过期、失败重试、仅 info、总开关关闭、并发去重）与配置 API 回归，完整工作区校验全绿。
+
 ## v1.6.16
 
 - **服务端矿场故障集中只读监控（第三阶段）**：客户端后台 reporter 通过既有加密 ATTP/Mux 的私有控制流（targetPort 0，不新增端口、不转发上游、不影响矿池数据流）每 60 秒上传脱敏摘要；不发送 PSK、密码、钱包/矿工名、矿池 URL 或日志。`disable_fault_report` 可关闭，`fault_report_interval_sec` 可调（15–3600），可选 `site_id` 做站点分组。非 Mux 跳过且不降级为明文。
