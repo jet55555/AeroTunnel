@@ -13,6 +13,7 @@ import (
 
 	"aerotunnel/internal/config"
 	atcrypto "aerotunnel/internal/crypto"
+	"aerotunnel/internal/fault"
 	"aerotunnel/internal/proxy"
 )
 
@@ -23,6 +24,7 @@ type TunnelServer struct {
 	logger     *proxy.LogBuffer
 	certHolder *atcrypto.CertHolder
 	replay     *atcrypto.ReplayCache
+	faultHub   *FaultHub
 
 	mu        sync.Mutex
 	ln        net.Listener
@@ -43,6 +45,7 @@ func NewTunnelServer(cfg *config.ServerConfig, manager *proxy.Manager, logger *p
 		logger:     logger,
 		certHolder: atcrypto.NewCertHolder(tlsCert),
 		replay:     atcrypto.NewReplayCache(5 * time.Minute),
+		faultHub:   NewFaultHub(),
 	}
 	ts.lastErr.Store("")
 	ts.listenStr.Store("")
@@ -53,6 +56,15 @@ func (ts *TunnelServer) SetCertHolder(h *atcrypto.CertHolder) {
 	if h != nil {
 		ts.certHolder = h
 	}
+}
+
+// FaultHub returns the server-side aggregation store fed by authenticated
+// Mux clients. It is never exposed to unauthenticated HTTP routes.
+func (ts *TunnelServer) FaultHub() *FaultHub {
+	if ts == nil {
+		return nil
+	}
+	return ts.faultHub
 }
 
 // Restart reloads the tunnel listener from the latest ServerConfig.
@@ -159,7 +171,15 @@ func (ts *TunnelServer) handleIncoming(raw net.Conn) {
 		peer := raw.RemoteAddr().String()
 		opened := time.Now()
 		ms := atcrypto.NewMuxSession(tconn, false, func(stream *atcrypto.MuxStream, targetPort uint16) {
-			if targetPort == 0 || !ts.manager.AllowTunnelPort(targetPort) {
+			if targetPort == fault.ControlStreamPort {
+				if ts.faultHub != nil {
+					ts.faultHub.HandleStream(stream)
+				} else {
+					_ = stream.Close()
+				}
+				return
+			}
+			if ts.manager == nil || !ts.manager.AllowTunnelPort(targetPort) {
 				_ = stream.Close()
 				return
 			}

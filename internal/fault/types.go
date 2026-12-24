@@ -173,6 +173,8 @@ const OutcomeSchemaVersion = "aerotunnel-fault-outcome-v1"
 type Outcome struct {
 	SchemaVersion   string `json:"schema_version"`
 	CatalogVersion  string `json:"catalog_version,omitempty"`
+	AgentID         string `json:"agent_id,omitempty"`
+	SiteID          string `json:"site_id,omitempty"`
 	MinerIP         string `json:"miner_ip"`
 	MinerBrand      string `json:"miner_brand,omitempty"`
 	MinerModel      string `json:"miner_model,omitempty"`

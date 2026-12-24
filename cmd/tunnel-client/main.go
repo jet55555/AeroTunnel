@@ -28,7 +28,7 @@ import (
 )
 
 // AppVersion can be overridden at build time with -ldflags "-X main.AppVersion=x.y.z".
-var AppVersion = "1.6.15"
+var AppVersion = "1.6.16"
 
 func main() {
 	if isCLIOnlyArgs(os.Args[1:]) {
@@ -247,6 +247,12 @@ func main() {
 			close(stopCh)
 		})
 	}
+
+	// Fault summaries are derived data: they stay in memory locally and are
+	// sent only as metadata through the already configured encrypted Mux
+	// tunnel. This never touches miner control surfaces.
+	faultReporter := client.NewFaultReporter(engine, fleetMgr, logger, AppVersion)
+	go faultReporter.Run(stopCh)
 
 	if !*noTray {
 		trayCtrl, err := startSystemTray(trayOptions{

@@ -30,6 +30,7 @@ type PanelServer struct {
 	cfg               *config.ServerConfig
 	manager           *proxy.Manager
 	tunnel            *TunnelServer
+	faultHub          *FaultHub
 	logger            *proxy.LogBuffer
 	certHolder        *atcrypto.CertHolder
 	loginLimiter      *atcrypto.LoginLimiter
@@ -46,10 +47,15 @@ type PanelServer struct {
 }
 
 func NewPanelServer(cfg *config.ServerConfig, manager *proxy.Manager, tunnel *TunnelServer, logger *proxy.LogBuffer, tlsCert tls.Certificate, version string) *PanelServer {
+	hub := tunnel.FaultHub()
+	if hub == nil {
+		hub = NewFaultHub()
+	}
 	return &PanelServer{
 		cfg:          cfg,
 		manager:      manager,
 		tunnel:       tunnel,
+		faultHub:     hub,
 		logger:       logger,
 		certHolder:   atcrypto.NewCertHolder(tlsCert),
 		loginLimiter: atcrypto.NewLoginLimiter(5, 10*time.Minute, 15*time.Minute),
@@ -235,6 +241,10 @@ func (p *PanelServer) route(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case path == "/api/overview" && r.Method == http.MethodGet:
 		p.handleOverview(w, r)
+	case path == "/api/faults" && r.Method == http.MethodGet:
+		p.handleFaultOverview(w, r)
+	case path == "/api/faults/detail" && r.Method == http.MethodGet:
+		p.handleFaultDetail(w, r)
 	case path == "/api/rules" && r.Method == http.MethodGet:
 		p.handleListRules(w, r)
 	case path == "/api/rules" && r.Method == http.MethodPost:

@@ -3,6 +3,13 @@
 All notable changes to AeroTunnel are documented here.
 The project uses a unified product version for server and client releases.
 
+## v1.6.16
+
+- **服务端矿场故障集中只读监控（第三阶段）**：客户端后台 reporter 通过既有加密 ATTP/Mux 的私有控制流（targetPort 0，不新增端口、不转发上游、不影响矿池数据流）每 60 秒上传脱敏摘要；不发送 PSK、密码、钱包/矿工名、矿池 URL 或日志。`disable_fault_report` 可关闭，`fault_report_interval_sec` 可调（15–3600），可选 `site_id` 做站点分组。非 Mux 跳过且不降级为明文。
+- **服务端汇聚与持久化**：`FaultHub` 校验版本/随机 AgentID/矿机 IP 去重/数组与字段长度，最多 1024 个代理、每代理 5000 矿机；持久化运行期 `data/fault-hub.json`（0600 原子写入），每 5 分钟无新摘要标为历史且不计当前严重度。人工实际原因回填随快照幂等汇聚（最多 20000 条），补服务端归属的 AgentID/SiteID。未知 JSON 字段和原始请求体不入库；不改变分账、ATTP 数据面、Mux 自愈或矿机写控制。
+- **服务端页面/API**：管理员会话鉴权的 `GET /api/faults` 与 `GET /api/faults/detail?agent_id=&ip=`；后台新增「矿场故障」页签：汇总、筛选、严重度排序、完整脱敏可能故障详情、最近现场原因回填。全部动态字段 `esc()`，时间 `fmtClock/fmtStamp`；只读，无矿机命令入口。
+- **模拟与回归**：新增服务端汇聚/校验/隐私持久化/API 鉴权测试、客户端 reporter 边界测试、UI 只读/转义契约，以及真实回环 ATTP 加密 Mux 端到端测试（合成台账→客户端 reporter→服务端 Hub→详情→人工实际原因幂等同步）。详见 `docs/FAULT-HINTS.md`。
+
 ## v1.6.15
 
 - **故障提示第二阶段基础**：诊断包 `report.json` 新增版本化 `fault_analysis`（可能故障线索/证据），`README-AI.md` 明确它与原始遥测、日志的对照方式，不能把推断或未知码当确诊；接入 Jasminer `network` 状态原始字段；新增只读无副作用的人工实际原因回填：详情卡可选择散热/芯片/电源/配置/固件/网络/性能/离线/其他等枚举分类，`POST /api/fleet/faults/outcome` 严格校验请求，`fault_outcomes` 最多保留 500 条并跨重启保留，仅保存分类与最小稳定标识，不含备注/日志/凭据，不自动调整规则或设备。

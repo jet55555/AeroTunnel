@@ -419,6 +419,12 @@ type ClientConfig struct {
 	UpdateManifestURL   string            `json:"update_manifest_url,omitempty"`
 	Mappings            []ClientMapping   `json:"mappings"`
 	Fleet               ClientFleetConfig `json:"fleet,omitempty"`
+	// AgentID is a random, non-secret stable identifier for this site client's
+	// normalized fault telemetry. It is generated on first reporter startup.
+	AgentID                string `json:"agent_id,omitempty"`
+	SiteID                 string `json:"site_id,omitempty"`
+	DisableFaultReport     bool   `json:"disable_fault_report,omitempty"`
+	FaultReportIntervalSec int    `json:"fault_report_interval_sec,omitempty"`
 }
 
 // LoadOrCreateClientConfig reads client-config.json or initializes defaults.
@@ -482,6 +488,17 @@ func LoadOrCreateClientConfig(path string) (*ClientConfig, error) {
 	if cfg.MuxConns <= 0 || cfg.MuxConns > 32 {
 		cfg.MuxConns = 4
 	}
+	if cfg.FaultReportIntervalSec <= 0 {
+		cfg.FaultReportIntervalSec = 60
+	} else if cfg.FaultReportIntervalSec < 15 {
+		cfg.FaultReportIntervalSec = 15
+	} else if cfg.FaultReportIntervalSec > 3600 {
+		cfg.FaultReportIntervalSec = 3600
+	}
+	cfg.SiteID = strings.TrimSpace(cfg.SiteID)
+	if r := []rune(cfg.SiteID); len(r) > 64 {
+		cfg.SiteID = string(r[:64])
+	}
 	applyClientEnvOverrides(&cfg)
 	return &cfg, nil
 }
@@ -503,6 +520,32 @@ func (c *ClientConfig) Save() error {
 		return err
 	}
 	return atomicWriteFile(path, data, 0o600)
+}
+
+// EnsureAgentID returns the persistent random agent identifier, generating
+// and saving it on first use. It is not an authentication secret.
+func (c *ClientConfig) EnsureAgentID() string {
+	c.Lock()
+	if !validClientAgentID(c.AgentID) {
+		c.AgentID = "ag_" + atcrypto.GenerateRandomHex(12)
+	}
+	id := c.AgentID
+	c.Unlock()
+	_ = c.Save()
+	return id
+}
+
+func validClientAgentID(id string) bool {
+	if len(id) < 6 || len(id) > 64 {
+		return false
+	}
+	for _, r := range id {
+		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '_' || r == '-' || r == '.' {
+			continue
+		}
+		return false
+	}
+	return true
 }
 
 func (c *ClientConfig) RLock()   { c.mu.RLock() }

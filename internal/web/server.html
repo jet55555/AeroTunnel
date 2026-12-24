@@ -504,6 +504,7 @@ canvas{width:100%;height:200px;display:block}
       <button data-tab="rules">端口转发</button>
       <button data-tab="tunnel">加密隧道</button>
       <button data-tab="sessions">在线设备</button>
+      <button data-tab="faults">矿场故障</button>
       <button data-tab="logs">日志</button>
       <button data-tab="settings">设置</button>
     </div>
@@ -838,6 +839,59 @@ canvas{width:100%;height:200px;display:block}
             <button class="btn-sm" id="sessNextBtn">下一页</button>
           </div>
         </div>
+      </div>
+    </section>
+
+    <!-- FAULT HUB (read-only) -->
+    <section id="tab-faults" class="hidden">
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <div class="card-title">矿场故障汇聚（只读）</div>
+            <div class="stat-label" style="margin-top:3px">客户端经既有加密 Mux 隧道上报的脱敏遥测与可能故障线索；不会自动重启、改池、调频或修改网络</div>
+          </div>
+          <div class="row">
+            <span class="stat-label nums" id="fhUpdated">尚未接收</span>
+            <button class="btn-sm" id="refreshFaultsBtn">刷新</button>
+          </div>
+        </div>
+        <div class="grid grid-4" style="margin-bottom:14px">
+          <div class="group-box" style="margin:0"><div class="stat-label">接入站点客户端</div><div class="stat-val nums" id="fhAgents">0</div><div class="stat-label nums" id="fhStaleAgents">历史/过期 0</div></div>
+          <div class="group-box" style="margin:0"><div class="stat-label">矿机总数</div><div class="stat-val nums" id="fhMiners">0</div><div class="stat-label nums" id="fhHealthy">未见异常 0</div></div>
+          <div class="group-box" style="margin:0"><div class="stat-label">当前故障矿机</div><div class="stat-val nums" id="fhFaultMiners">0</div><div class="stat-label nums" id="fhSeverity">严重 0 · 警告 0 · 提示 0</div></div>
+          <div class="group-box" style="margin:0"><div class="stat-label">历史/离线矿机</div><div class="stat-val nums" id="fhStaleMiners">0</div><div class="stat-label nums" id="fhFindings">有效线索 0 条</div></div>
+        </div>
+        <div class="row" style="justify-content:space-between;flex-wrap:wrap;margin-bottom:10px">
+          <input id="faultsFilter" placeholder="搜索站点 / 代理 ID / 矿机 IP / 品牌 / 型号 / 原始码..." style="width:min(420px,100%)" />
+          <select id="faultsFilterSel" style="width:180px">
+            <option value="all">全部矿机</option>
+            <option value="problems">仅当前故障矿机</option>
+            <option value="stale">仅历史/离线矿机</option>
+            <option value="healthy">仅正常矿机</option>
+          </select>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>站点 / 代理</th><th>矿机 IP / 身份</th><th>状态</th><th>主要故障线索</th><th>接收 / 观测时间</th></tr></thead>
+            <tbody id="faultsTbody"></tbody>
+          </table>
+        </div>
+        <div id="faultsEmpty" class="stat-label" style="padding:16px 4px">暂无客户端故障摘要。请在客户端启用 Mux 并按周期上报；点击上方刷新可重新查询服务端汇聚。</div>
+        <div class="stat-label" style="margin-top:10px;line-height:1.7">只读监控：上报仅经加密隧道控制流（Mux target 0），不含密码/钱包/矿池 URL/原始日志；超过 5 分钟未收到新摘要的代理及其矿机自动标记为历史，旧错误码/旧状态不作为当前结论。</div>
+      </div>
+      <div class="card hidden" id="faultsDetailCard" style="margin-top:16px">
+        <div class="card-head">
+          <div><div class="card-title" id="faultsDetailTitle">故障详情</div><div class="stat-label" id="faultsDetailMeta" style="margin-top:3px"></div></div>
+          <button class="btn-sm" id="closeFaultDetailBtn">关闭详情</button>
+        </div>
+        <div id="faultsDetailBody"></div>
+      </div>
+      <div class="card" style="margin-top:16px">
+        <div class="card-head">
+          <div><div class="card-title">现场确认的实际原因（最近回填）</div><div class="stat-label" style="margin-top:3px">仅人工选择的分类枚举与稳定标识，不含备注；用于后续规则校准，不自动改动规则或设备</div></div>
+          <span class="badge b-blue nums" id="fhOutcomeCount">共 0 条</span>
+        </div>
+        <div id="faultsOutcomes" class="stat-label">暂无现场原因回填。</div>
       </div>
     </section>
 
@@ -3302,11 +3356,173 @@ document.getElementById('totpDisableBtn').onclick = async () => {
   }
 };
 
+// Read-only centralized mine-fault view. All server/client-provided values
+// rendered below pass through esc(); timestamps use the viewer timezone.
+let cachedFaultsOverview = null;
+let faultsDetailKey = '';
+let lastFaultsLoadTs = 0;
+let faultsLoading = false;
+const FAULT_SEV_LABELS = {error:'严重', warn:'警告', info:'提示'};
+const FAULT_SEV_BADGES = {error:'b-red', warn:'b-warn', info:'b-blue'};
+const FAULT_CONF_LABELS = {reported:'明确证据', likely:'高度疑似', possible:'可能线索'};
+const FAULT_CAT_LABELS = {connectivity:'离线/连接', cooling:'散热/水冷', hashboard:'芯片/算力板', power:'电源/供电', config:'配置', network:'网络/矿池', performance:'性能/算力', firmware:'固件/模式', unknown:'未知/其他'};
+const FAULT_ACTUAL_LABELS = {connectivity:'离线/连接', cooling:'散热/水冷通道堵塞', hashboard:'芯片/算力板', power:'电源/供电', config:'未配置/配置错误', network:'网络/矿池链路', performance:'升频/性能', firmware:'固件/模式', unknown:'其他/未确定'};
+
+function fmtFaultSev(sev) { return FAULT_SEV_LABELS[String(sev || '')] || String(sev || '未知'); }
+function fmtFaultBadge(sev) { return FAULT_SEV_BADGES[String(sev || '')] || 'b-gray'; }
+function fmtFaultCat(cat) { return FAULT_CAT_LABELS[String(cat || '')] || String(cat || '未知'); }
+function fmtFaultConf(conf) { return FAULT_CONF_LABELS[String(conf || '')] || String(conf || '未知'); }
+
+async function loadFaults(force) {
+  if (faultsLoading) return;
+  const now = Date.now();
+  if (!force && now - lastFaultsLoadTs < 8000) return;
+  faultsLoading = true;
+  try {
+    const d = await api('/api/faults');
+    if (!d.ok) return;
+    cachedFaultsOverview = d.overview || null;
+    lastFaultsLoadTs = Date.now();
+    renderFaultsOverview();
+  } finally {
+    faultsLoading = false;
+  }
+}
+
+function renderFaultsOverview() {
+  const ov = cachedFaultsOverview;
+  const sum = (ov && ov.summary) || {};
+  const miners = (ov && Array.isArray(ov.miners)) ? ov.miners : [];
+  const agents = (ov && Array.isArray(ov.agents)) ? ov.agents : [];
+  document.getElementById('fhUpdated').textContent = ov && ov.last_ingest_ts ? '最近接收 ' + fmtStamp(ov.last_ingest_ts, '-') : '尚未接收';
+  document.getElementById('fhAgents').textContent = String(sum.agents || agents.length);
+  document.getElementById('fhStaleAgents').textContent = '历史/过期 ' + String(sum.stale_agents || 0);
+  document.getElementById('fhMiners').textContent = String(sum.miners || miners.length);
+  document.getElementById('fhHealthy').textContent = '未见异常 ' + String(sum.healthy_miners || 0);
+  document.getElementById('fhFaultMiners').textContent = String(sum.fault_miners || 0);
+  document.getElementById('fhSeverity').textContent = `严重 ${sum.error_miners || 0} · 警告 ${sum.warn_miners || 0} · 提示 ${sum.info_miners || 0}`;
+  document.getElementById('fhStaleMiners').textContent = String(sum.stale_miners || 0);
+  document.getElementById('fhFindings').textContent = '有效线索 ' + String(sum.findings || 0) + ' 条';
+  document.getElementById('fhOutcomeCount').textContent = '共 ' + String(sum.outcomes || 0) + ' 条';
+  renderFaultsOutcomes((ov && Array.isArray(ov.outcomes)) ? ov.outcomes : []);
+
+  const q = String(document.getElementById('faultsFilter').value || '').trim().toLowerCase();
+  const mode = document.getElementById('faultsFilterSel').value || 'all';
+  const rows = miners.filter(m => {
+    const stale = !!m.stale;
+    const hasFault = Number(m.finding_count || 0) > 0;
+    if (mode === 'problems' && (stale || !hasFault)) return false;
+    if (mode === 'stale' && !stale) return false;
+    if (mode === 'healthy' && (stale || hasFault)) return false;
+    if (!q) return true;
+    const p = m.primary_fault || {};
+    const hay = [m.site_id, m.agent_id, m.ip, m.mac, m.brand, m.model, m.firmware, m.status, p.code, p.rule_id, p.title, p.category].join(' ').toLowerCase();
+    return hay.includes(q);
+  });
+  const tbody = document.getElementById('faultsTbody');
+  const empty = document.getElementById('faultsEmpty');
+  if (!rows.length) {
+    tbody.innerHTML = '';
+    empty.classList.remove('hidden');
+    empty.textContent = miners.length ? '当前筛选条件没有匹配的矿机。' : '暂无客户端故障摘要。请确认客户端已启用 Mux 与故障摘要上报，服务端与客户端版本兼容；点击刷新可重新查询。';
+    return;
+  }
+  empty.classList.add('hidden');
+  tbody.innerHTML = rows.map((m, i) => {
+    const p = m.primary_fault || null;
+    const stale = !!m.stale;
+    const hasFault = Number(m.finding_count || 0) > 0;
+    const sev = p ? p.severity : '';
+    const sevBadge = `<span class="badge ${hasFault ? (stale ? 'b-gray' : fmtFaultBadge(sev)) : 'b-green'} nums">${hasFault ? (stale ? '历史' : fmtFaultSev(sev)) : '未见异常'}</span>`;
+    const raw = p && p.raw_code ? ` · 原始码 ${esc(p.raw_code)}` : '';
+    const hint = p
+      ? `<div><b>${esc(p.title || p.code || '故障线索')}</b>${raw}</div><div class="stat-label" style="margin-top:3px">${esc(fmtFaultConf(p.confidence))} · ${esc(fmtFaultCat(p.category))}${stale ? ' · 旧证据，不作为当前结论' : ''}</div>`
+      : `<span class="stat-label">${m.note ? esc(m.note) : '未返回故障线索'}</span>`;
+    const agent = `<div class="mono">${esc(m.agent_id || '-')}</div><div class="stat-label">${m.site_id ? '站点 ' + esc(m.site_id) : '未设置站点'}</div>`;
+    const who = `<div class="mono"><b>${esc(m.ip || '-')}</b></div><div class="stat-label">${esc(m.brand || '未知品牌')}${m.model ? ' · ' + esc(m.model) : ''}${m.mac ? ' · ' + esc(m.mac) : ''}</div>`;
+    const times = `<div class="nums">接收 ${esc(fmtClock(m.received_at_ts, '-'))}</div><div class="stat-label nums" title="${esc(fmtStamp(m.observed_at_ts || m.last_success_ts, ''))}">观测 ${esc(fmtClock(m.observed_at_ts || m.last_success_ts, '-'))} · 线索 ${Number(m.finding_count || 0)} 条</div>`;
+    return `<tr data-fault-idx="${i}" data-agent-id="${esc(m.agent_id || '')}" data-ip="${esc(m.ip || '')}" style="cursor:pointer"><td>${agent}</td><td>${who}</td><td>${sevBadge}</td><td>${hint}</td><td>${times}</td></tr>`;
+  }).join('');
+  tbody._faultRows = rows;
+}
+
+function renderFaultsOutcomes(outcomes) {
+  const el = document.getElementById('faultsOutcomes');
+  if (!outcomes.length) {
+    el.className = 'stat-label';
+    el.textContent = '暂无现场原因回填。';
+    return;
+  }
+  el.className = '';
+  el.innerHTML = `<div class="table-wrap"><table><thead><tr><th>记录时间</th><th>站点 / 代理</th><th>矿机 IP / 型号</th><th>当时主要线索</th><th>现场确认实际原因</th></tr></thead><tbody>${outcomes.map(o => `<tr><td class="nums">${esc(fmtStamp(o.recorded_at_ts, '-'))}</td><td><div>${o.site_id ? esc(o.site_id) + ' / ' : ''}<span class="mono">${esc(o.agent_id || '-')}</span></div></td><td><div class="mono">${esc(o.miner_ip || '-')}</div><div class="stat-label">${esc([o.miner_brand, o.miner_model].filter(Boolean).join(' · ') || '-')}</div></td><td>${esc(o.primary_code || '-')}<div class="stat-label">${esc(fmtFaultCat(o.primary_category))}</div></td><td><b>${esc(FAULT_ACTUAL_LABELS[o.actual_category] || o.actual_category || '-')}</b></td></tr>`).join('')}</tbody></table></div>`;
+}
+
+function renderServerFaultFinding(f) {
+  const causes = Array.isArray(f.possible_causes) && f.possible_causes.length ? `<div class="stat-label" style="margin-top:7px"><b>可能原因（按排查优先级）</b><ul style="margin:4px 0 0 18px;line-height:1.75">${f.possible_causes.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : '';
+  const checks = Array.isArray(f.checks) && f.checks.length ? `<div class="stat-label" style="margin-top:7px"><b>建议排查（只读参考）</b><ul style="margin:4px 0 0 18px;line-height:1.75">${f.checks.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : '';
+  const evidence = Array.isArray(f.evidence) && f.evidence.length ? `<div class="stat-label" style="margin-top:7px"><b>原始证据</b>${f.evidence.map(e => `<div style="line-height:1.7">${esc(e.field || '-')}: <span class="mono">${esc(e.value || '')}</span>${e.source ? ' · ' + esc(e.source) : ''}</div>`).join('')}</div>` : '';
+  const rawCode = f.raw_code ? ` · 原始码 <span class="mono">${esc(f.raw_code)}</span>` : '';
+  return `<div class="group-box" style="margin:0 0 10px"><div class="row" style="justify-content:space-between;align-items:flex-start;gap:10px"><div><b>${esc(f.title || f.code || '故障线索')}</b><span class="badge ${fmtFaultBadge(f.severity)}" style="margin-left:7px">${esc(fmtFaultSev(f.severity))} · ${esc(fmtFaultConf(f.confidence))} · ${esc(fmtFaultCat(f.category))}</span></div></div><div class="stat-label" style="margin-top:4px">${esc(f.summary || '')}${rawCode}</div>${causes}${checks}${evidence}<div class="stat-label" style="margin-top:5px">规则 <span class="mono">${esc(f.rule_id || '-')}</span>${f.source ? ' · 来源 ' + esc(f.source) : ''} · 观测 <span class="nums">${esc(fmtStamp(f.observed_at_ts, '-'))}</span>${f.stale ? ' · 已过期' : ''}</div></div>`;
+}
+
+async function loadFaultDetail(m) {
+  const card = document.getElementById('faultsDetailCard');
+  const title = document.getElementById('faultsDetailTitle');
+  const meta = document.getElementById('faultsDetailMeta');
+  const body = document.getElementById('faultsDetailBody');
+  const key = String(m.agent_id || '') + '|' + String(m.ip || '');
+  faultsDetailKey = key;
+  card.classList.remove('hidden');
+  title.textContent = '正在读取 ' + (m.ip || '') + ' 的故障详情…';
+  meta.textContent = '';
+  body.innerHTML = '<div class="stat-label">请稍候…</div>';
+  try {
+    const d = await api('/api/faults/detail?agent_id=' + encodeURIComponent(m.agent_id || '') + '&ip=' + encodeURIComponent(m.ip || ''));
+    if (faultsDetailKey !== key) return;
+    if (!d.ok || !d.detail) {
+      title.textContent = '读取故障详情失败';
+      body.innerHTML = `<div class="stat-label">${esc(d.error || '未知错误')}</div>`;
+      return;
+    }
+    const det = d.detail;
+    const vm = det.miner || {};
+    const rep = det.report || {};
+    const stale = !!(vm.stale || rep.stale);
+    title.textContent = `故障详情 · ${vm.ip || m.ip || ''}${vm.model ? ' · ' + vm.model : ''}`;
+    meta.textContent = `${vm.site_id ? '站点 ' + vm.site_id + ' · ' : ''}代理 ${vm.agent_id || m.agent_id || '-'} · 规则库 ${rep.catalog_version || '-'} · 观测 ${fmtStamp(rep.observed_at_ts || vm.observed_at_ts, '-')} · 接收 ${fmtStamp(vm.received_at_ts, '-')}`;
+    const staleBanner = stale ? `<div class="group-box" style="margin:0 0 10px"><b>历史/过期数据：</b>客户端或服务端已标记旧证据；以下错误码、温度和推断仅用于历史对照，不代表设备当前状态。</div>` : '';
+    const facts = Array.isArray(rep.facts) && rep.facts.length ? `<div class="group-box" style="margin:0 0 10px"><b>已确认现象</b><div style="margin-top:5px;line-height:1.8">${rep.facts.map(f => `<div><span class="stat-label">${esc(f.label || '')}：</span>${esc(f.value || '')}</div>`).join('')}</div></div>` : '';
+    const findings = Array.isArray(rep.findings) && rep.findings.length ? rep.findings.map(renderServerFaultFinding).join('') : `<div class="group-box" style="margin:0 0 10px"><b>未发现已知故障线索</b><div class="stat-label" style="margin-top:4px">${esc(rep.note || '设备当前上报的遥测未命中规则；这不等于所有硬件均正常。')}</div></div>`;
+    const note = rep.note ? `<div class="stat-label" style="margin:6px 0 10px">${esc(rep.note)}</div>` : '';
+    body.innerHTML = staleBanner + facts + findings + note + `<div class="stat-label">仅作只读排查参考，不代表已确诊；服务端不会自动重启、改池、调频、修改网络或下发任何矿机指令。完整遥测与日志请在对应站点客户端查看/导出诊断包。</div>`;
+  } catch (e) {
+    if (faultsDetailKey !== key) return;
+    title.textContent = '读取故障详情失败';
+    body.innerHTML = '<div class="stat-label">请求网络或会话异常，请稍后重试。</div>';
+  }
+}
+
+document.getElementById('refreshFaultsBtn').onclick = () => { lastFaultsLoadTs = 0; loadFaults(true); };
+document.getElementById('faultsFilter').oninput = renderFaultsOverview;
+document.getElementById('faultsFilterSel').onchange = renderFaultsOverview;
+document.getElementById('faultsTbody').onclick = ev => {
+  const tr = ev.target && ev.target.closest ? ev.target.closest('tr[data-fault-idx]') : null;
+  if (!tr) return;
+  const rows = document.getElementById('faultsTbody')._faultRows || [];
+  const row = rows[Number(tr.dataset.faultIdx)];
+  if (row) loadFaultDetail(row);
+};
+document.getElementById('closeFaultDetailBtn').onclick = () => {
+  faultsDetailKey = '';
+  document.getElementById('faultsDetailCard').classList.add('hidden');
+};
+
 function refreshCurrent() {
   if (activeTab === 'overview') loadOverview();
   else if (activeTab === 'rules') loadRules();
   else if (activeTab === 'tunnel') loadTunnel();
   else if (activeTab === 'sessions') loadSessions();
+  else if (activeTab === 'faults') loadFaults(true);
   else if (activeTab === 'logs') loadLogs();
   else if (activeTab === 'settings') loadSettings();
 }
@@ -3355,6 +3571,7 @@ setInterval(() => {
     if (activeTab === 'overview') loadOverview();
     else if (activeTab === 'sessions') loadSessions();
     else if (activeTab === 'rules') loadRules();
+    else if (activeTab === 'faults') loadFaults(false);
   }
 }, 2500);
 

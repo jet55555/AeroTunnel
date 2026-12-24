@@ -24,7 +24,7 @@ import (
 )
 
 // AppVersion can be overridden at build time with -ldflags "-X main.AppVersion=x.y.z".
-var AppVersion = "1.6.15"
+var AppVersion = "1.6.16"
 
 func main() {
 	cfgPath := flag.String("config", "data/server-config.json", "服务端配置文件路径")
@@ -159,6 +159,9 @@ func main() {
 	if cfg.Web.Enabled {
 		panel := server.NewPanelServer(cfg, mgr, ts, logger, tlsCert, AppVersion)
 		panel.SetCertHolder(certHolder, certDir)
+		if err := panel.SetFaultStore(filepath.Join(certDir, "fault-hub.json")); err != nil {
+			logger.Warn("fault", "加载/启用服务端故障汇聚持久化失败，将仅使用内存: %v", err)
+		}
 		panel.StartACMERenewLoop(renewStopCh)
 		panel.StartAlertMonitorLoop(renewStopCh)
 		httpSrv = panel.BuildHTTPServer()
