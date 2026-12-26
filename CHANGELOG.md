@@ -3,6 +3,11 @@
 All notable changes to AeroTunnel are documented here.
 The project uses a unified product version for server and client releases.
 
+## v1.6.18
+
+- **修复 PRL 抽水（内置 0.2% 软件服务费）worker 频繁掉线的问题**：当单个周期的应得份额小于 `FeeMinWindow`（例如 PRL 默认 300s 周期 × 0.2% = 0.6s）时，旧逻辑要累计 4 个周期（20 分钟）才集中开一次 2.4s 窗口；并发矿机逐个接入时又都拿到完整周期相位，所有会话在同一秒切换，矿池侧 fee worker 因超过 10 分钟没有新份额而反复离线。现按目标比例与活跃会话数自适应计算有效窗口（仍只消费已累计信用，长期平均严格等于后台配置比例，不做向上取整），并新增规则级 `feeWindowGate`，把同一目标各会话的窗口起点均匀错开（默认不超过 `feeMaxWindowGap` 300s）。PRL 5 个会话从每 20 分钟同秒集中切换改为约每 4 分钟一次 2.4s 窗口，长期抽水比例仍为 0.2%。
+- **回归**：新增 `internal/proxy/fee_gate_test.go`，覆盖 0.2% 目标在 1–8 个会话下的窗口/间距、只消费累计信用（40 个周期合计 24s 严格等于 0.2%）、并发错峰与上下文取消；`go test ./... -count=1`、`go vet ./...`、`go build ./...` 与完整 `node scripts/verify.js` 通过。
+
 ## v1.6.17
 
 - **服务端矿场故障 Webhook 告警（可选）**：在现有运维告警设置新增 `fault_notify` 开关（需同时开启告警总开关与 Webhook URL，默认关闭，旧配置/旧请求兼容）。客户端汇聚的非过期/非历史 `error/warn` 主要故障首次推送；`info` 待配置不告警；持续活动不重复，恢复/解除/过期发送恢复通知；同一故障在冷却期内不立刻重发，发送失败不误标已通知、下周期重试；每轮最多 8 条（按 15 秒巡检节拍，调用带超时）。复用企微/钉钉/飞书/Telegram/Slack/Discord/通用 JSON Webhook，仅发送站点/代理/矿机/故障元数据与只读提醒，不含凭据、钱包、矿池 URL 或日志，不执行任何设备操作。

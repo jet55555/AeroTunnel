@@ -325,7 +325,7 @@ AeroTunnel 针对**合并挖矿（单连接一机多收）**与**双挖（单机
 - 手动部署：将 `install-server.sh` / `install-client.sh` 与对应二进制放到同一目录，执行 `sudo bash install-server.sh` 或 `sudo bash install-client.sh`，按菜单选择安装；服务端会自动配置 BBR、连接数优化与 systemd 开机自启。
 
 ### 4. Windows 客户端升级（配置不动，矿机自动重连）
-新版包文件名带版本号，例如 `AeroTunnel-Client-Windows-x64-v1.6.17.zip`，包内附 **《升级说明.txt》**。
+新版包文件名带版本号，例如 `AeroTunnel-Client-Windows-x64-v1.6.18.zip`，包内附 **《升级说明.txt》**。
 
 **一行命令自动升级（在客户端目录或客户端运行中执行）：**
 

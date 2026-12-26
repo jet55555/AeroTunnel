@@ -162,6 +162,7 @@ type ruleRunner struct {
 	compatSelector      *CompatibleFeeSelector
 	feeSched            feeSchedulerRegistry
 	feeCredit           feeCreditBank
+	feeGate             feeWindowGate
 	ownerWallets        ownerWalletCache
 }
 

@@ -87,6 +87,14 @@ type feeWindow struct {
 // (clamping such slices up would inflate e.g. 0.2% to 0.67%). Failed windows are
 // refunded by the caller, so short pool outages do not permanently skew the ratio.
 func planFeeWindows(period time.Duration, targets []FeeTarget, credit map[string]time.Duration, minWindow time.Duration) ([]feeWindow, time.Duration) {
+	return planFeeWindowsWithMin(period, targets, credit, nil, minWindow)
+}
+
+// planFeeWindowsWithMin is planFeeWindows with an optional per-target minimum
+// window override (used for tiny percentages whose windows would otherwise be
+// spaced further apart than feeMaxWindowGap). Targets without an entry fall
+// back to defaultMinWindow.
+func planFeeWindowsWithMin(period time.Duration, targets []FeeTarget, credit map[string]time.Duration, minWindows map[string]time.Duration, defaultMinWindow time.Duration) ([]feeWindow, time.Duration) {
 	maxFeeTotal := time.Duration(float64(period) * 0.90)
 	feeDur := time.Duration(0)
 	windows := make([]feeWindow, 0, len(targets))
@@ -94,6 +102,10 @@ func planFeeWindows(period time.Duration, targets []FeeTarget, credit map[string
 		nominal := time.Duration(float64(period) * (t.Percent / 100.0))
 		if nominal <= 0 {
 			continue
+		}
+		minWindow := defaultMinWindow
+		if perTarget, ok := minWindows[t.ID]; ok && perTarget > 0 {
+			minWindow = perTarget
 		}
 		credit[t.ID] += nominal
 		d := credit[t.ID]
@@ -1544,7 +1556,14 @@ func (m *Manager) runEfficientFeeProxy(
 					claimed[t.ID] += got
 				}
 			}
-			windows, totalFeeDur := planFeeWindows(cyclePeriod, targets, credit, FeeMinWindow)
+			minWindows := make(map[string]time.Duration, len(targets))
+			for _, t := range targets {
+				if t.Percent <= 0 {
+					continue
+				}
+				minWindows[t.ID] = feeTargetMinWindow(effPeriod, t.Percent, n, FeeMinWindow, time.Second)
+			}
+			windows, totalFeeDur := planFeeWindowsWithMin(cyclePeriod, targets, credit, minWindows, FeeMinWindow)
 
 			primaryDur := cyclePeriod - totalFeeDur
 			if primaryDur < time.Second {
@@ -1609,6 +1628,16 @@ func (m *Manager) runEfficientFeeProxy(
 					}
 				}
 				if fc.ready.Load() {
+					// Spread windows of concurrent sessions across the rule instead of
+					// letting every miner switch at the same second. Without the gate
+					// all sessions fire together and the pool sees no fee share for
+					// most of the cycle (the fee worker flaps offline).
+					if spacing := feeWindowSpacing(effPeriod, w.target, minWindows[w.target.ID], n); spacing > 0 {
+						if !runner.feeGate.wait(ctx, w.target.ID, spacing) {
+							credit[w.target.ID] += w.dur
+							return
+						}
+					}
 					winStart := time.Now()
 					activateFee(fc)
 					noteFeeWindowStart(runner)
