@@ -77,7 +77,11 @@ func TestAnodizedAluminiumShellAndFleetContract(t *testing.T) {
 		`rankCounts[minerIPSortRank(m)]++`,
 		`const colCount = visibleColumnKeys.size + 2;`,
 		`colspan="${colCount}"`,
-		`#fleetView .fl-kpi-val .big { font-family:inherit; font-size:29px; line-height:1; font-weight:700; letter-spacing:-.7px; }`,
+		`#fleetView .fl-kpi-val .big { font-family:inherit; font-size:25px; line-height:1.05; font-weight:700; letter-spacing:-.5px; }`,
+		`#fleetView .fl-kpi { min-height:102px; padding:10px 13px 10px; justify-content:flex-start; }`,
+		`#fleetView .fl-kpi-row { display:flex; align-items:center; justify-content:space-between;`,
+		`#fleetView .fl-kpi-side { display:flex; flex-direction:column; align-items:flex-end;`,
+		`#fleetView .fl-triage-grid { grid-template-columns:repeat(4,minmax(0,1fr)); gap:4px; margin-top:6px; }`,
 	} {
 		if !strings.Contains(js, want) {
 			t.Fatalf("client_fleet.js missing final aluminium/grouping contract: %s", want)

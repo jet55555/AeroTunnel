@@ -35,7 +35,11 @@ func TestFleetFaultHintAndDrawerCardContract(t *testing.T) {
 		`${C.esc(shown)}`,
 		`${C.esc(String(primary.title || ''))}`,
 		`const ev = faultEvidenceHTML(primary.evidence || []);`,
-		`<td data-fl-col="status"><div>${statusChipHTML(m)}</div>${faultBriefHintHTML(m)}</td>`,
+		`<td data-fl-col="status"><div class="fl-status-cell">${statusChipHTML(m)}${faultBriefHintHTML(m)}</div></td>`,
+		`状态 / 故障描述`,
+		`.fl-status-cell { display:flex; align-items:center;`,
+		`.fl-fault-hint-title { display:block; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;`,
+		`class="fl-fault-more">+${faultCount - 1}</span>`,
 	} {
 		if !strings.Contains(js, want) {
 			t.Fatalf("client_fleet.js missing fault hint/detail contract: %s", want)

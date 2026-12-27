@@ -52,7 +52,7 @@
   const FLEET_COLUMN_DEFS = [
     { key: 'ip', label: 'IP / 机位', hint: 'IP、机位标签、网络与后缀提示', default: true, locked: true },
     { key: 'model', label: '品牌 / 型号', hint: '品牌胶囊与设备型号', default: true },
-    { key: 'status', label: '状态', hint: '在线状态与告警标签', default: true },
+    { key: 'status', label: '状态 / 故障描述', hint: '运行状态、告警标签与故障描述（单行显示）', default: true },
     { key: 'hash', label: '实时算力', hint: '实时算力与额定进度条', default: true },
     { key: 'avg_hash', label: '平均算力', hint: '设备上报的平均算力', default: true },
     { key: 'rated', label: '额定算力 / 达成率', hint: '标称算力与实时达成比例' },
@@ -369,9 +369,12 @@
       .fl-d-box { background: var(--fl-surface-2); border: 1px solid var(--fl-border); border-radius: var(--fl-r-btn); padding: 11px 12px; }
       .fl-d-grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
       .fl-d-kv { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; padding: 3px 0; }
-      .fl-fault-hint { display: flex; align-items: flex-start; gap: 4px; margin-top: 4px; max-width: 132px; white-space: normal; font-size: 10.5px; line-height: 1.35; color: var(--fl-text-2); }
-      .fl-fault-hint-dot { width: 6px; height: 6px; flex: none; margin-top: 4px; border-radius: 50%; display: inline-block; }
-      .fl-fault-hint-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+      .fl-status-cell { display:flex; align-items:center; gap:6px; min-width:0; max-width:236px; white-space:nowrap; overflow:hidden; }
+      .fl-status-cell > .fl-status-pill { flex:none; }
+      .fl-fault-hint { display:inline-flex; align-items:center; gap:4px; min-width:0; max-width:none; margin-top:0; white-space:nowrap; overflow:hidden; font-size:10.5px; line-height:1.35; color:var(--fl-text-2); }
+      .fl-fault-hint-dot { width:6px; height:6px; flex:none; margin-top:0; border-radius:50%; display:inline-block; }
+      .fl-fault-hint-title { display:block; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; overflow-wrap:normal; }
+      .fl-fault-more { flex:none; font-size:9.5px; font-weight:700; color:var(--fl-warn); background:var(--fl-warn-soft); border-radius:999px; padding:0 4px; line-height:16px; }
       .fl-fault-card { border: 1px solid var(--fl-border); border-left: 3px solid var(--fl-accent); border-radius: var(--fl-r-btn); background: var(--fl-accent-soft); padding: 12px; min-width: 0; }
       .fl-fault-card.is-error { border-left-color: var(--fl-err); background: var(--fl-err-soft); }
       .fl-fault-card.is-warn { border-left-color: var(--fl-warn); background: var(--fl-warn-soft); }
@@ -402,7 +405,8 @@
       .fl-fault-outcome-row .fl-select { min-width: 0; max-width: 100%; flex: 1 1 152px; padding: 4px 6px; font-size: 11.5px; }
       .fl-fault-outcome-msg { font-size: 11px; color: var(--fl-text-2); line-height: 1.5; overflow-wrap: anywhere; }
       @media (max-width: 520px) {
-        .fl-fault-hint { max-width: 112px; }
+        .fl-status-cell { max-width: 180px; }
+        .fl-fault-hint { max-width: none; }
         .fl-fault-card { padding: 10px; }
       }
 
@@ -521,26 +525,31 @@
       }
       #fleetView .fl-kpi-grid { grid-template-columns:repeat(4,minmax(0,1fr)); gap:13px; margin-bottom:17px; }
       #fleetView .fl-triage-card { grid-column:auto; }
-      #fleetView .fl-kpi { min-height:132px; padding:15px 16px 13px; }
-      #fleetView .fl-kpi-top { font-size:11.5px; font-weight:560; color:var(--fl-text-2); }
-      #fleetView .fl-kpi-icon { width:29px; height:29px; border-radius:9px; display:grid; place-items:center; flex:0 0 auto; background:var(--fl-accent-soft); color:var(--fl-accent); }
-      #fleetView .fl-kpi-icon svg { width:16px; height:16px; display:block; }
+      #fleetView .fl-kpi { min-height:102px; padding:10px 13px 10px; justify-content:flex-start; }
+      #fleetView .fl-kpi-top { font-size:11px; font-weight:560; color:var(--fl-text-2); }
+      #fleetView .fl-kpi-icon { width:24px; height:24px; border-radius:8px; display:grid; place-items:center; flex:0 0 auto; background:var(--fl-accent-soft); color:var(--fl-accent); }
+      #fleetView .fl-kpi-icon svg { width:13px; height:13px; display:block; }
       #fleetView .fl-kpi-icon.power { background:var(--fl-warn-soft); color:var(--fl-warn); }
       #fleetView .fl-kpi-icon.alert { background:var(--fl-err-soft); color:var(--fl-err); }
-      #fleetView .fl-kpi-val { margin-top:8px; align-items:baseline; gap:5px; }
-      #fleetView .fl-kpi-val .big { font-family:inherit; font-size:29px; line-height:1; font-weight:700; letter-spacing:-.7px; }
-      #fleetView .fl-kpi-unit { font-size:11px; color:var(--fl-muted); font-weight:550; }
-      #fleetView .fl-kpi-trend { margin-left:auto; display:inline-flex; align-items:center; gap:3px; font-family:ui-monospace,Consolas,monospace; font-size:10px; font-weight:600; color:var(--fl-ok); background:var(--fl-ok-soft); padding:2px 6px; border-radius:999px; }
+      #fleetView .fl-kpi-row { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:5px; min-width:0; }
+      #fleetView .fl-kpi-val { margin-top:0; align-items:baseline; gap:4px; min-width:0; }
+      #fleetView .fl-kpi-val .big { font-family:inherit; font-size:25px; line-height:1.05; font-weight:700; letter-spacing:-.5px; }
+      #fleetView .fl-kpi-unit { font-size:10.5px; color:var(--fl-muted); font-weight:550; }
+      #fleetView .fl-kpi-side { display:flex; flex-direction:column; align-items:flex-end; justify-content:center; gap:2px; min-width:0; text-align:right; }
+      #fleetView .fl-kpi-side-main { font-family:ui-monospace,Consolas,monospace; font-size:9.5px; font-weight:600; color:var(--fl-text-2); white-space:nowrap; }
+      #fleetView .fl-kpi-side-sub { font-size:9.5px; color:var(--fl-muted); white-space:nowrap; }
+      #fleetView .fl-kpi-trend { margin-left:0; display:inline-flex; align-items:center; gap:3px; font-family:ui-monospace,Consolas,monospace; font-size:9.5px; font-weight:600; color:var(--fl-ok); background:var(--fl-ok-soft); padding:1px 6px; border-radius:999px; }
       #fleetView .fl-kpi-trend.danger { color:var(--fl-err); background:var(--fl-err-soft); }
-      #fleetView .fl-kpi-sub { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:auto; padding-top:8px; font-size:10.5px; color:var(--fl-muted); }
-      #fleetView .fl-kpi-note { font-family:ui-monospace,Consolas,monospace; font-size:10px; color:var(--fl-text-2); white-space:nowrap; }
-      #fleetView .fl-ratio-bar { height:4px; margin-top:9px; gap:2px; background:var(--fl-surface); }
+      #fleetView .fl-kpi-foot { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:5px; font-size:9.5px; color:var(--fl-muted); white-space:nowrap; }
+      #fleetView .fl-kpi-foot b { font-size:10px; }
+      #fleetView .fl-kpi-note { font-family:ui-monospace,Consolas,monospace; font-size:9.5px; color:var(--fl-text-2); white-space:nowrap; }
+      #fleetView .fl-ratio-bar { height:3px; margin-top:6px; gap:2px; background:var(--fl-surface); }
       #fleetView .fl-triage-card { background-image:repeating-linear-gradient(112deg,var(--fl-brushed) 0 1px,transparent 1px 5px),radial-gradient(125% 140% at 100% 0%,var(--fl-err-soft),transparent 63%),linear-gradient(150deg,var(--fl-surface-2),var(--fl-surface)); }
       #fleetView .fl-triage-card .fl-kpi-val .big { color:var(--fl-err); }
-      #fleetView .fl-triage-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; margin-top:9px; }
-      #fleetView .fl-triage-btn { flex-direction:row; align-items:center; justify-content:space-between; gap:5px; min-height:25px; padding:4px 9px; border-radius:999px; background:transparent; border-color:transparent; }
-      #fleetView .fl-triage-btn .tl { font-size:9.5px; font-weight:620; white-space:nowrap; }
-      #fleetView .fl-triage-btn .tv { font-size:11.5px; font-weight:720; }
+      #fleetView .fl-triage-grid { grid-template-columns:repeat(4,minmax(0,1fr)); gap:4px; margin-top:6px; }
+      #fleetView .fl-triage-btn { flex-direction:row; align-items:center; justify-content:space-between; gap:4px; min-height:20px; padding:2px 6px; border-radius:999px; background:transparent; border-color:transparent; }
+      #fleetView .fl-triage-btn .tl { font-size:9px; font-weight:620; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; }
+      #fleetView .fl-triage-btn .tv { font-size:10.5px; font-weight:720; flex:none; }
       #fleetView .fl-panel-head { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; padding:18px 20px 11px; flex-wrap:wrap; }
       #fleetView .fl-panel-title-row { display:flex; align-items:center; gap:8px; }
       #fleetView .fl-panel-title { font-size:16px; font-weight:680; letter-spacing:-.2px; color:var(--fl-text); }
@@ -581,6 +590,7 @@
         #fleetView .fl-table .fl-tag-pill { font-size:9px; padding:0 4px; margin-left:3px; }
         #fleetView .fl-table .fl-brand-pill { font-size:9.5px; margin-right:4px; }
         #fleetView .fl-hash-bar { width:40px; }
+        #fleetView .fl-status-cell { max-width:190px; }
       }
       #fleetView .fl-footer { padding:11px 20px; background:transparent; border-top:0; font-size:10.5px; color:var(--fl-muted); }
       #fleetView .fl-group-row td { padding:6px 20px; background:var(--fl-surface-2); border-top:1px solid var(--fl-border); border-bottom:1px solid var(--fl-border); }
@@ -653,7 +663,7 @@
       @media (max-width:640px) { #fleetView .fl-col-grid { grid-template-columns:1fr; } }
       @media (max-width:960px) {
         #fleetView .fl-kpi-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
-        #fleetView .fl-kpi { min-height:122px; }
+        #fleetView .fl-kpi { min-height:102px; }
       }
       @media (max-width:640px) {
         #fleetView .fl-kpi-grid { grid-template-columns:1fr; }
@@ -766,8 +776,10 @@
     if (!f || !f.title) return '';
     const stale = !!f.stale;
     const shown = (stale ? '上次：' : '') + String(f.title || '');
-    const tip = (stale ? '历史状态（非当前）：' : '疑似故障提示：') + String(f.title || '') + '；点击行查看依据与排查建议';
-    return `<div class="fl-fault-hint" title="${C.esc(tip)}"><i class="fl-fault-hint-dot" style="background:${faultHintColor(f.severity, stale)}"></i><span class="fl-fault-hint-title">${C.esc(shown)}</span></div>`;
+    const faultCount = Math.max(0, Number(m.fault_count || 0));
+    const extra = faultCount > 1 ? `<span class="fl-fault-more">+${faultCount - 1}</span>` : '';
+    const tip = (stale ? '历史状态（非当前）：' : '疑似故障提示：') + String(f.title || '') + (faultCount > 1 ? `（共 ${faultCount} 条故障）` : '') + '；点击行查看依据与排查建议';
+    return `<span class="fl-fault-hint" title="${C.esc(tip)}"><i class="fl-fault-hint-dot" style="background:${faultHintColor(f.severity, stale)}"></i><span class="fl-fault-hint-title">${C.esc(shown)}</span>${extra}</span>`;
   }
 
   function faultListHTML(items, ordered) {
@@ -1090,17 +1102,19 @@
             <span>矿机总数</span>
             <span class="fl-kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="14" height="14" rx="3"/><rect x="9" y="9" width="6" height="6" rx="1.2"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></svg></span>
           </div>
-          <div class="fl-kpi-val">
-            <span class="big" id="flTotal">0</span>
-            <span class="fl-kpi-unit">台</span>
-            <span class="fl-kpi-trend" id="flOnlineRate">0%</span>
+          <div class="fl-kpi-row">
+            <div class="fl-kpi-val">
+              <span class="big" id="flTotal">0</span>
+              <span class="fl-kpi-unit">台</span>
+            </div>
+            <div class="fl-kpi-side"><span class="fl-kpi-trend" id="flOnlineRate">0%</span></div>
           </div>
           <div class="fl-ratio-bar">
             <i id="flBarOk" style="width:0%;background:var(--fl-ok)"></i>
             <i id="flBarWarn" style="width:0%;background:var(--fl-warn)"></i>
             <i id="flBarErr" style="width:0%;background:var(--fl-err)"></i>
           </div>
-          <div class="fl-kpi-sub">在线 <b class="fl-num" style="color:var(--fl-ok)" id="flOnline">0</b> 台 · 实时汇总</div>
+          <div class="fl-kpi-foot"><span>在线 <b class="fl-num" style="color:var(--fl-ok)" id="flOnline">0</b> 台</span><span>实时汇总</span></div>
         </div>
 
         <div class="fl-card fl-kpi">
@@ -1108,11 +1122,13 @@
             <span>实时总算力</span>
             <span class="fl-kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m13 2-8 12h6l-1 8 9-13h-6l0-7Z"/></svg></span>
           </div>
-          <div class="fl-kpi-val">
-            <span class="big" id="flHashVal">0.00</span>
-            <span class="fl-kpi-unit" id="flHashUnit">TH/s</span>
+          <div class="fl-kpi-row">
+            <div class="fl-kpi-val">
+              <span class="big" id="flHashVal">0.00</span>
+              <span class="fl-kpi-unit" id="flHashUnit">TH/s</span>
+            </div>
+            <div class="fl-kpi-side"><span class="fl-kpi-side-main" id="flHashSub">平均 0.00 TH/s</span><span class="fl-kpi-side-sub" id="flScanShort">未扫描</span></div>
           </div>
-          <div class="fl-kpi-sub"><span id="flHashSub">平均 0.00 TH/s</span><span class="fl-kpi-note" id="flScanShort">未扫描</span></div>
         </div>
 
         <div class="fl-card fl-kpi">
@@ -1120,11 +1136,13 @@
             <span>实时功耗</span>
             <span class="fl-kpi-icon power"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.3 18a9 9 0 1 1 15.4 0"/><path d="m12 13 4-4"/><circle cx="12" cy="13" r="1.6"/></svg></span>
           </div>
-          <div class="fl-kpi-val">
-            <span class="big" id="flPowerVal">0</span>
-            <span class="fl-kpi-unit" id="flPowerUnit">W</span>
+          <div class="fl-kpi-row">
+            <div class="fl-kpi-val">
+              <span class="big" id="flPowerVal">0</span>
+              <span class="fl-kpi-unit" id="flPowerUnit">W</span>
+            </div>
+            <div class="fl-kpi-side"><span class="fl-kpi-side-main fl-kpi-note" id="flEfficiency">- J/T</span><span class="fl-kpi-side-sub" id="flCoolingSub">水冷 0 台 · 风冷 0 台</span></div>
           </div>
-          <div class="fl-kpi-sub"><span id="flCoolingSub">水冷 0 台 · 风冷 0 台</span><span class="fl-kpi-note" id="flEfficiency">- J/T</span></div>
         </div>
 
         <div class="fl-card fl-kpi fl-triage-card">
@@ -1132,10 +1150,12 @@
             <span>需要关注</span>
             <span class="fl-kpi-icon alert"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 4.2 2.9 17a2 2 0 0 0 1.7 3h14.8a2 2 0 0 0 1.7-3L13.7 4.2a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4.5"/><circle cx="12" cy="17" r=".7" fill="currentColor" stroke="none"/></svg></span>
           </div>
-          <div class="fl-kpi-val">
-            <span class="big" id="flAttentionCount">0</span>
-            <span class="fl-kpi-unit">台</span>
-            <span class="fl-kpi-trend danger">待处理</span>
+          <div class="fl-kpi-row">
+            <div class="fl-kpi-val">
+              <span class="big" id="flAttentionCount">0</span>
+              <span class="fl-kpi-unit">台</span>
+            </div>
+            <div class="fl-kpi-side"><span class="fl-kpi-trend danger">待处理</span></div>
           </div>
           <div class="fl-triage-grid">
             <button type="button" class="fl-triage-btn" data-fl-quick="high_temp" style="background:var(--fl-warn-soft);color:var(--fl-warn)">
@@ -1244,7 +1264,7 @@
                 <th style="width:32px;padding-left:14px"><input type="checkbox" id="flCheckAll" style="width:auto;cursor:pointer" /></th>
                 <th class="th-sort" data-fl-col="ip" data-fl-sort="ip" title="默认排序：0 算力 → 高温 → 正常，同组内按 IP">IP / 机位</th>
                 <th class="th-sort" data-fl-col="model" data-fl-sort="model">品牌 / 型号</th>
-                <th class="th-sort" data-fl-col="status" data-fl-sort="status">状态</th>
+                <th class="th-sort" data-fl-col="status" data-fl-sort="status">状态 / 故障描述</th>
                 <th class="th-sort fl-r" data-fl-col="hash" data-fl-sort="hash">实时算力</th>
                 <th class="fl-r" data-fl-col="avg_hash">平均算力</th>
                 <th class="fl-r fl-col-off" data-fl-col="rated">额定算力 / 达成率</th>
@@ -2835,7 +2855,7 @@
           <a href="${C.esc(webHref)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" class="fl-num" style="color:var(--fl-accent);font-weight:650;text-decoration:none" title="${C.esc(webTip)}">${safeIP}</a>${netBadge}${suffixBadge}${blinkDot}${m.tag ? `<span class="fl-tag-pill">${C.esc(m.tag)}</span>` : ''}
         </td>
         <td data-fl-col="model"><span class="fl-model-cell">${brandBadgeHTML(m.brand)}<span class="fl-model-name">${C.esc(m.model || '-')}</span></span></td>
-        <td data-fl-col="status"><div>${statusChipHTML(m)}</div>${faultBriefHintHTML(m)}</td>
+        <td data-fl-col="status"><div class="fl-status-cell">${statusChipHTML(m)}${faultBriefHintHTML(m)}</div></td>
         <td class="fl-r" data-fl-col="hash">${hashCellHTML(m)}</td>
         <td class="fl-r fl-num" data-fl-col="avg_hash" style="color:var(--fl-text-2)">${Number(m.hashrate_avg || 0).toFixed(2)} ${C.esc(m.hash_unit || 'TH/s')}</td>
         <td class="fl-r fl-col-off" data-fl-col="rated">${ratedCellHTML(m)}</td>

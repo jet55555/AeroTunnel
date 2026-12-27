@@ -3,6 +3,12 @@
 All notable changes to AeroTunnel are documented here.
 The project uses a unified product version for server and client releases.
 
+## v1.6.21
+
+- **矿机列表「状态」列改为「状态 / 故障描述」并尽量单行显示**：状态胶囊与故障描述合并到同一行，列头更新为「状态 / 故障描述」；故障描述过长时单行省略（保留完整 `title` 悬停提示），多条故障折叠显示 `+N` 并提示总条数，点击行仍可查看全部故障依据；行高随单行描述收紧。
+- **群控概览 KPI 卡片紧凑化（保留全部信息）**：四张卡片高度由约 132px 压缩到约 108px（省约 1–2 行高度）：图标 29→24px、主数字 29→25px、内边距收紧；平均算力/就绪、能效 J/T、水冷/风冷等副信息合并到主数值右侧双行；在线台数与实时汇总收进进度条下方一行；「需要关注」四项入口由 2×2 改为单行 4 列紧凑胶囊。
+- **回归**：更新 `internal/web/ui_aluminum_test.go` 与 `ui_fleet_fault_test.go` 的样式/标记契约；无头 Chrome 实测 1960×1050 确认状态胶囊与故障描述同一水平线、单行省略、`+N` 显示、行高约 43px、KPI 高度约 108px、关注项单行 4 列、无控制台错误；`node scripts/verify.js` 全绿。
+
 ## v1.6.20
 
 - **客户端界面一键自动更新扩展支持 Linux / OpenWrt**：`/api/update/apply` 在非 Windows 平台不再返回“仅支持 Windows 客户端”，改为在客户端进程内调用 `updater.Run(RoleClient)`：读取 `latest.json` 的 `linux-client` 资产、下载并校验 SHA-256 与 Linux ELF 头、备份旧二进制并原子替换（不改动 `data/`），随后自动探测并重启 `systemd` 服务或 OpenWrt `/etc/init.d/aerotunnel-client`。若未检测到托管服务，界面会明确提示「程序文件已替换，请手动重启客户端」。Windows 仍走原包内 `update-client.ps1` 脚本路径不变；更新弹窗文案改为跨平台。
