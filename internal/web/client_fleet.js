@@ -1192,7 +1192,7 @@
             <button type="button" class="fl-btn" id="flPwdQuickBtn" title="配置蚂蚁/神马/阿瓦隆/冰河/Auradine 默认密码与免密后台">默认密码</button>
             <button type="button" class="fl-btn" id="flCfgBtn">网段设置</button>
             <button type="button" class="fl-btn" id="flColumnsBtn" title="选择要显示的列">列表项设置</button>
-            <button type="button" class="fl-btn" id="flRefreshBtn">↻ 刷新</button>
+            <button type="button" class="fl-btn" id="flRefreshBtn" title="只刷新当前勾选的矿机">↻ 刷新所选</button>
             <button type="button" class="fl-btn" id="flExportCsvBtn">↓ CSV</button>
             <button type="button" class="fl-btn" id="flDensityBtn" title="切换表格行高密度">紧凑</button>
           </div>
@@ -1756,10 +1756,12 @@
       } catch (e) { C.toast(e.message || '停止失败', true); }
     };
     document.getElementById('flRefreshBtn').onclick = async () => {
+      const ips = Array.from(selectedIPs);
+      if (!ips.length) { C.toast('请先勾选需要刷新的矿机', true); return; }
       try {
-        C.toast('正在刷新全部已知矿机状态...');
-        const d = await C.api('/api/fleet/refresh', 'POST', { ips: [] });
-        C.toast(`刷新完成：在线 ${d.online || 0} 台，失败 ${d.failed || 0} 台`);
+        C.toast(`正在刷新所选 ${ips.length} 台矿机状态...`);
+        const d = await C.api('/api/fleet/refresh', 'POST', { ips });
+        C.toast(`已刷新 ${ips.length} 台（在线 ${d.online || 0}，失败 ${d.failed || 0}）`);
         fetchState();
       } catch (e) { C.toast(e.message || '刷新失败', true); }
     };

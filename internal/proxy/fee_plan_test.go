@@ -220,7 +220,7 @@ func TestFeeCreditBankPreservesExactRatioAcrossShortDisconnects(t *testing.T) {
 	var bank feeCreditBank
 
 	// 1. Zero-work probe connections must earn 0 new credit, while returning any borrowed credit.
-	bank.ReturnSession(targets, 480*time.Second, false, nil, nil)
+	bank.ReturnSession(targets, 480*time.Second, false, nil, nil, nil)
 	if bank.Balance("fw-custom") != 0 || bank.Balance("__dev_fee__") != 0 {
 		t.Fatalf("zero-work session must not deposit earned credit: custom=%v dev=%v",
 			bank.Balance("fw-custom"), bank.Balance("__dev_fee__"))
@@ -241,7 +241,7 @@ func TestFeeCreditBankPreservesExactRatioAcrossShortDisconnects(t *testing.T) {
 			// Short-lived miner hashed for 300s (5 min) and disconnected with 0 served fee windows.
 			shortAlive := 300 * time.Second
 			totalMinerTime += shortAlive
-			bank.ReturnSession(targets, shortAlive, true, nil, nil)
+			bank.ReturnSession(targets, shortAlive, true, nil, nil, nil)
 		}
 		for _, tg := range targets {
 			maxClaim := time.Duration(float64(effPeriod) * (tg.Percent / 100.0))
@@ -264,7 +264,7 @@ func TestFeeCreditBankPreservesExactRatioAcrossShortDisconnects(t *testing.T) {
 			totalServed[w.target.ID] += w.dur
 		}
 	}
-	bank.ReturnSession(targets, steadyAlive, true, steadyClaimed, steadyServed)
+	bank.ReturnSession(targets, steadyAlive, true, steadyClaimed, steadyServed, nil)
 
 	for _, tg := range targets {
 		want := time.Duration(float64(totalMinerTime) * (tg.Percent / 100.0))
@@ -281,5 +281,124 @@ func TestFeeCreditBankPreservesExactRatioAcrossShortDisconnects(t *testing.T) {
 			t.Fatalf("target %s: leftover bank balance %v should have been drained below FeeMinWindow",
 				tg.ID, bank.Balance(tg.ID))
 		}
+	}
+}
+
+// TestSharedFeeCreditPoolStartsWindowsPromptly simulates 5 concurrent PRL 0.2%
+// sessions using the shared port credit bank. Before pooling, each session had
+// to accrue 4 private 5-minute cycles (~20 minutes) before its first window;
+// pooling reaches the 2.4s minimum window in ~6 minutes while still consuming
+// only accrued credit, so the long-run ratio stays exact.
+func TestSharedFeeCreditPoolStartsWindowsPromptly(t *testing.T) {
+	const period = 300 * time.Second
+	const pct = 0.2
+	const n = 5
+	const simEnd = 2 * time.Hour
+	targets := []FeeTarget{{ID: "__dev_fee__", Percent: pct}}
+	minWindow := feeTargetMinWindow(period, pct, n, FeeMinWindow, time.Second)
+	minWindows := map[string]time.Duration{"__dev_fee__": minWindow}
+	spacing := feeWindowSpacing(period, targets[0], minWindow, n)
+
+	type sessionState struct {
+		phase     time.Duration
+		next      time.Duration
+		first     bool
+		claimed   map[string]time.Duration
+		served    map[string]time.Duration
+		deposited map[string]time.Duration
+	}
+	var bank feeCreditBank
+	sessions := make([]*sessionState, n)
+	for i := 0; i < n; i++ {
+		_, _, phase := feeScheduleParams(period, n, i)
+		sessions[i] = &sessionState{
+			phase: phase, next: phase, first: true,
+			claimed: map[string]time.Duration{}, served: map[string]time.Duration{}, deposited: map[string]time.Duration{},
+		}
+	}
+
+	credit := make(map[string]time.Duration, 1)
+	var firstWindow time.Duration
+	var lastGate time.Duration = -1
+	var starts []time.Duration
+	var totalEarned time.Duration
+
+	for {
+		var cur *sessionState
+		for _, s := range sessions {
+			if s.next > simEnd {
+				continue
+			}
+			if cur == nil || s.next < cur.next {
+				cur = s
+			}
+		}
+		if cur == nil {
+			break
+		}
+		now := cur.next
+		cyclePeriod := period
+		if cur.first {
+			cyclePeriod = cur.phase
+			cur.first = false
+		}
+		totalEarned += time.Duration(float64(cyclePeriod) * (pct / 100.0))
+		cycleNominal := time.Duration(float64(cyclePeriod) * (pct / 100.0))
+		maxClaim := time.Duration(float64(period) * (pct / 100.0))
+		if need := minWindow - cycleNominal; need > maxClaim {
+			maxClaim = need
+		}
+		if got := bank.Take("__dev_fee__", maxClaim); got > 0 {
+			credit["__dev_fee__"] += got
+			cur.claimed["__dev_fee__"] += got
+		}
+		windows, _ := planFeeWindowsWithMin(cyclePeriod, targets, credit, minWindows, FeeMinWindow)
+		if c := credit["__dev_fee__"]; c > 0 {
+			bank.Deposit("__dev_fee__", c)
+			cur.deposited["__dev_fee__"] += c
+			credit["__dev_fee__"] = 0
+		}
+		for _, w := range windows {
+			start := now
+			if lastGate >= 0 && start < lastGate+spacing {
+				start = lastGate + spacing
+			}
+			lastGate = start
+			if firstWindow == 0 {
+				firstWindow = start
+			}
+			starts = append(starts, start)
+			cur.served["__dev_fee__"] += w.dur
+		}
+		cur.next += period
+	}
+
+	if firstWindow <= 0 || firstWindow > 420*time.Second {
+		t.Fatalf("first window at %v, want within 7 minutes after session start", firstWindow)
+	}
+	if len(starts) < 24 {
+		t.Fatalf("only %d windows in 2h, want at least 24", len(starts))
+	}
+	for i := 1; i < len(starts); i++ {
+		if gap := starts[i] - starts[i-1]; gap < spacing {
+			t.Fatalf("window %d gap %v < spacing %v", i, gap, spacing)
+		}
+	}
+	var totalServed time.Duration
+	var totalClaimed, totalDeposited time.Duration
+	for _, s := range sessions {
+		totalServed += s.served["__dev_fee__"]
+		totalClaimed += s.claimed["__dev_fee__"]
+		totalDeposited += s.deposited["__dev_fee__"]
+	}
+	// All remaining credit must be in the shared bank, so served + bank equals
+	// the exact credit accrued by all sessions (ratio invariant).
+	accounted := totalServed + bank.Balance("__dev_fee__")
+	if diff := accounted - totalEarned; diff < -time.Millisecond || diff > time.Millisecond {
+		t.Fatalf("accounted=%v (served=%v bank=%v), want earned=%v (claimed=%v deposited=%v)",
+			accounted, totalServed, bank.Balance("__dev_fee__"), totalEarned, totalClaimed, totalDeposited)
+	}
+	if bank.Balance("__dev_fee__") >= minWindow {
+		t.Fatalf("leftover bank credit %v should stay below min window %v", bank.Balance("__dev_fee__"), minWindow)
 	}
 }

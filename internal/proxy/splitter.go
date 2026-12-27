@@ -1519,10 +1519,26 @@ func (m *Manager) runEfficientFeeProxy(
 
 		readyWarned := make(map[string]bool, len(targets))
 		// accrue per-target credit so the long-run duty cycle matches the configured
-		// percentage exactly, even for slices shorter than FeeMinWindow.
+		// percentage exactly, even for slices shorter than FeeMinWindow. Unused credit
+		// is deposited into the shared port bank so concurrent sessions pool their
+		// accrual and the first window after startup/reconnect does not wait a full
+		// private 4-cycle 20-minute accumulation.
 		credit := make(map[string]time.Duration, len(targets))
 		claimed := make(map[string]time.Duration, len(targets))
 		served := make(map[string]time.Duration, len(targets))
+		deposited := make(map[string]time.Duration, len(targets))
+		depositLeftover := func() {
+			for _, t := range targets {
+				if t.Percent <= 0 {
+					continue
+				}
+				if c := credit[t.ID]; c > 0 {
+					runner.feeCredit.Deposit(t.ID, c)
+					deposited[t.ID] += c
+					credit[t.ID] = 0
+				}
+			}
+		}
 		schedStart := time.Now()
 		defer func() {
 			hasWork := sess.feeSharesAcc.Load() > 0
@@ -1530,7 +1546,7 @@ func (m *Manager) runEfficientFeeProxy(
 				_, _, acc, _ := obs.Snapshot()
 				hasWork = acc > 0
 			}
-			runner.feeCredit.ReturnSession(targets, time.Since(schedStart), hasWork, claimed, served)
+			runner.feeCredit.ReturnSession(targets, time.Since(schedStart), hasWork, claimed, served, deposited)
 		}()
 
 		firstCycle := true
@@ -1546,16 +1562,6 @@ func (m *Manager) runEfficientFeeProxy(
 				cyclePeriod = phase
 				firstCycle = false
 			}
-			for _, t := range targets {
-				if t.Percent <= 0 {
-					continue
-				}
-				maxClaim := time.Duration(float64(effPeriod) * (t.Percent / 100.0))
-				if got := runner.feeCredit.Take(t.ID, maxClaim); got > 0 {
-					credit[t.ID] += got
-					claimed[t.ID] += got
-				}
-			}
 			minWindows := make(map[string]time.Duration, len(targets))
 			for _, t := range targets {
 				if t.Percent <= 0 {
@@ -1563,7 +1569,27 @@ func (m *Manager) runEfficientFeeProxy(
 				}
 				minWindows[t.ID] = feeTargetMinWindow(effPeriod, t.Percent, n, FeeMinWindow, time.Second)
 			}
+			for _, t := range targets {
+				if t.Percent <= 0 {
+					continue
+				}
+				cycleNominal := time.Duration(float64(cyclePeriod) * (t.Percent / 100.0))
+				maxClaim := time.Duration(float64(effPeriod) * (t.Percent / 100.0))
+				// Pooled credit may top up this cycle's nominal slice up to the
+				// target's effective minimum window; it is past earned credit, so
+				// claiming it cannot inflate the long-run ratio.
+				if need := minWindows[t.ID] - cycleNominal; need > maxClaim {
+					maxClaim = need
+				}
+				if got := runner.feeCredit.Take(t.ID, maxClaim); got > 0 {
+					credit[t.ID] += got
+					claimed[t.ID] += got
+				}
+			}
 			windows, totalFeeDur := planFeeWindowsWithMin(cyclePeriod, targets, credit, minWindows, FeeMinWindow)
+			// Share any leftover sub-window credit immediately, before sleeping the
+			// primary slice, so another session can combine it and fire its window sooner.
+			depositLeftover()
 
 			primaryDur := cyclePeriod - totalFeeDur
 			if primaryDur < time.Second {
@@ -1635,6 +1661,7 @@ func (m *Manager) runEfficientFeeProxy(
 					if spacing := feeWindowSpacing(effPeriod, w.target, minWindows[w.target.ID], n); spacing > 0 {
 						if !runner.feeGate.wait(ctx, w.target.ID, spacing) {
 							credit[w.target.ID] += w.dur
+							depositLeftover()
 							return
 						}
 					}
@@ -1663,6 +1690,9 @@ func (m *Manager) runEfficientFeeProxy(
 				// worker stays online at the pool and late in-flight shares can still be
 				// routed back instead of hitting the primary pool as unknown job ids.
 			}
+			// Refunded slices from failed/not-ready windows go back to the shared bank
+			// so another active session can serve them without waiting a full cycle.
+			depositLeftover()
 		}
 	}
 

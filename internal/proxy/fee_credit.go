@@ -10,11 +10,12 @@ import (
 // catch-up accumulation if a fee pool is unreachable across mass reconnects.
 const maxBankCreditPerTarget = 120 * time.Second
 
-// feeCreditBank preserves unserved fee time credit across short-lived miner connections
-// on the same forwarding port. When a miner mines primary shares for several minutes and
-// disconnects before its scheduled fee window fires, its unserved fee time is banked here
-// and smoothly claimed (at most one nominal cycle slice per cycle) by active sessions on
-// the same port so the port's long-run fee ratio converges to the configured percentage.
+// feeCreditBank preserves unserved fee time credit across all sessions of one
+// forwarding port: sessions deposit leftover sub-window credit here and any active
+// session can claim it to reach its target window sooner, so a newly connected or
+// reconnected session does not wait a full private accrual cycle. When a miner
+// disconnects, its unserved fee time is banked here as well, so the port's long-run
+// fee ratio converges to the configured percentage.
 type feeCreditBank struct {
 	mu  sync.Mutex
 	bal map[string]time.Duration
@@ -39,15 +40,36 @@ func (b *feeCreditBank) Take(targetID string, maxClaim time.Duration) time.Durat
 	return avail
 }
 
-// ReturnSession deposits a disconnecting session's unserved fee credit back to the port bank.
-// Sessions with zero accepted shares (e.g. probes or dead sockets) earn 0 new credit and only
-// return any banked credit they previously claimed without serving.
+// Deposit adds unserved fee duration to the port bank. The balance is capped so
+// an unreachable fee pool across mass reconnects cannot accumulate unbounded catch-up.
+func (b *feeCreditBank) Deposit(targetID string, d time.Duration) {
+	if targetID == "" || d <= 0 {
+		return
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.bal == nil {
+		b.bal = make(map[string]time.Duration, 4)
+	}
+	next := b.bal[targetID] + d
+	if next > maxBankCreditPerTarget {
+		next = maxBankCreditPerTarget
+	}
+	b.bal[targetID] = next
+}
+
+// ReturnSession deposits a disconnecting session's remaining unserved fee credit back
+// to the port bank. deposited is the amount this session already deposited during its
+// cycles; subtracting it avoids double-counting that credit. Sessions with zero accepted
+// shares (e.g. probes or dead sockets) earn 0 new credit and only return any banked
+// credit they previously claimed without serving.
 func (b *feeCreditBank) ReturnSession(
 	targets []FeeTarget,
 	alive time.Duration,
 	hasAcceptedWork bool,
 	claimed map[string]time.Duration,
 	served map[string]time.Duration,
+	deposited map[string]time.Duration,
 ) {
 	if len(targets) == 0 {
 		return
@@ -65,7 +87,7 @@ func (b *feeCreditBank) ReturnSession(
 		if hasAcceptedWork && alive > 0 {
 			earned = time.Duration(float64(alive) * (t.Percent / 100.0))
 		}
-		rem := earned + claimed[t.ID] - served[t.ID]
+		rem := earned + claimed[t.ID] - served[t.ID] - deposited[t.ID]
 		if rem <= 0 {
 			continue
 		}
