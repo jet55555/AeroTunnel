@@ -3,6 +3,13 @@
 All notable changes to AeroTunnel are documented here.
 The project uses a unified product version for server and client releases.
 
+## v1.6.23
+
+- **更新检查/一键更新多级回退**：默认并发尝试 GitHub 直连与公共镜像前缀（`gh-proxy.com`、`gh-proxy.org`、`ghproxy.net`、`ghfast.top`），全部失败后按顺序回退到自有 VPS 镜像（`https://45.197.150.11/aerotunnel/latest.json` 与 `http://45.197.150.11/aerotunnel/latest-http.json`）；下载安装包失败或 SHA-256 不匹配时自动切换下一个源，所有安装包最终均按清单 SHA-256 校验。可用 `AEROTUNNEL_MIRRORS` / `AEROTUNNEL_VPS_MANIFEST` 覆盖或 `off` 关闭。
+- **默认使用阿里公共 DNS**：更新器 HTTP 请求优先通过 `223.5.5.5` / `223.6.6.6` 解析（失败回退系统 DNS），可用 `AEROTUNNEL_DNS` 覆盖或设为 `system` 关闭；自建更新镜像 `latest.json` 支持相对资源路径。
+- **脚本同步**：`scripts/update.sh` 同步支持公共镜像与 VPS 保底回退；`update-client.ps1` / `update.ps1` / 客户端/服务端界面与 CLI 更新均复用内置更新器的多源回退逻辑。
+- **回归**：新增 DNS 默认值、默认源顺序、公共镜像回退、VPS 保底回退、相对资源路径、下载失败跨源切换测试；`bash -n scripts/update.sh` 与 `node scripts/verify.js` 全绿。
+
 ## v1.6.22
 
 - **Linux / OpenWrt 客户端安装脚本菜单调整**：将「升级客户端（保留 data）」调整为第 2 项，方便直接升级；其余菜单顺延为 3. 重启客户端、4. 停止客户端、5. 查看日志、6. 卸载客户端。选择「升级客户端（保留 data）」只替换二进制并重启服务，不改动 `data/`，也不会再次询问控制台监听地址、管理密码或接入码；选择「安装并启动客户端」才会进入控制台监听地址/密码/接入码配置流程。

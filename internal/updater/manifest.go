@@ -57,6 +57,7 @@ type CheckResult struct {
 	CheckedAt       int64            `json:"checked_at"`
 	Cached          bool             `json:"cached,omitempty"`
 	Disabled        bool             `json:"disabled,omitempty"`
+	Source          string           `json:"source,omitempty"`
 	Error           string           `json:"error,omitempty"`
 }
 
@@ -86,7 +87,7 @@ func FetchManifestWithClient(ctx context.Context, hc *http.Client, manifestURL, 
 		req.Header.Set("User-Agent", userAgent)
 	}
 	if hc == nil {
-		hc = &http.Client{}
+		hc = newDefaultHTTPClient()
 	}
 	resp, err := hc.Do(req)
 	if err != nil {
@@ -138,8 +139,18 @@ func FetchManifestWithClient(ctx context.Context, hc *http.Client, manifestURL, 
 	if len(m.Assets) > 0 {
 		clean := make(map[string]Asset, len(m.Assets))
 		for k, a := range m.Assets {
-			au, err := url.Parse(strings.TrimSpace(a.URL))
-			if err != nil || !IsHTTPURL(au) {
+			rawURL := strings.TrimSpace(a.URL)
+			if rawURL == "" {
+				continue
+			}
+			au, err := url.Parse(rawURL)
+			if err != nil {
+				continue
+			}
+			if !au.IsAbs() {
+				au = u.ResolveReference(au)
+			}
+			if !IsHTTPURL(au) {
 				continue
 			}
 			clean[k] = Asset{

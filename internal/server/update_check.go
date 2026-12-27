@@ -71,7 +71,7 @@ func (p *PanelServer) checkUpdate(ctx context.Context, force bool) updater.Check
 		}
 	}
 
-	res := updater.FetchManifest(ctx, manifestURL, p.version, "AeroTunnel-Server/"+p.version)
+	res := updater.FetchManifestAuto(ctx, manifestURL, p.version, "AeroTunnel-Server/"+p.version)
 	res.UpdateCommand, res.RemoteCommand = updater.BuildCommands(updater.RoleServer, manifestURL, runtime.GOOS)
 	res.CheckedAt = time.Now().UnixMilli()
 	p.updater.last = time.Now()

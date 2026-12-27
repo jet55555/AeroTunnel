@@ -96,7 +96,7 @@ func (wc *WebConsole) checkUpdate(ctx context.Context, force bool) updateCheckRe
 }
 
 func fetchUpdateManifest(ctx context.Context, manifestURL, currentVersion string) updateCheckResult {
-	return updater.FetchManifest(ctx, manifestURL, currentVersion, "AeroTunnel-Client/"+currentVersion)
+	return updater.FetchManifestAuto(ctx, manifestURL, currentVersion, "AeroTunnel-Client/"+currentVersion)
 }
 
 func compareVersions(a, b string) int {

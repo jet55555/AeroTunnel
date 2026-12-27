@@ -325,7 +325,7 @@ AeroTunnel 针对**合并挖矿（单连接一机多收）**与**双挖（单机
 - 手动部署：将 `install-server.sh` / `install-client.sh` 与对应二进制放到同一目录，执行 `sudo bash install-server.sh` 或 `sudo bash install-client.sh`，按菜单选择安装；服务端会自动配置 BBR、连接数优化与 systemd 开机自启。
 
 ### 4. Windows 客户端升级（配置不动，矿机自动重连）
-新版包文件名带版本号，例如 `AeroTunnel-Client-Windows-x64-v1.6.22.zip`，包内附 **《升级说明.txt》**。
+新版包文件名带版本号，例如 `AeroTunnel-Client-Windows-x64-v1.6.23.zip`，包内附 **《升级说明.txt》**。
 
 **一行命令自动升级（在客户端目录或客户端运行中执行）：**
 
@@ -381,6 +381,12 @@ curl -fsSL https://github.com/jet55555/AeroTunnel/releases/latest/download/updat
 ```bash
 sudo /opt/aerotunnel-server/aerotunnel-server -update -update-url <latest.json地址> -update-proxy <镜像前缀>
 ```
+
+**默认更新源与多级回退**
+
+- 更新请求默认优先使用阿里公共 DNS `223.5.5.5` / `223.6.6.6`（解析失败时回退系统 DNS；可用 `AEROTUNNEL_DNS=system` 或 `AEROTUNNEL_DNS=223.5.5.5,119.29.29.29` 覆盖）。
+- 默认更新清单并发尝试 GitHub 直连与公共镜像前缀（`gh-proxy.com`、`gh-proxy.org`、`ghproxy.net`、`ghfast.top`，可用 `AEROTUNNEL_MIRRORS` 覆盖或 `off` 关闭）；全部失败后按顺序回退到自建 VPS 镜像 `https://45.197.150.11/aerotunnel/latest.json` 与 `http://45.197.150.11/aerotunnel/latest-http.json`（可用 `AEROTUNNEL_VPS_MANIFEST` 覆盖或 `off`）。
+- 清单或安装包下载失败 / SHA-256 不匹配时会自动切换下一个更新源，所有安装包最终都按清单中的 SHA-256 校验；通过 `update_manifest_url` 或 `-update-url` 指定的自定义清单按配置值使用，不会混入公共镜像。
 
 **服务端重置管理员密码**
 

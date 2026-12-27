@@ -7,7 +7,7 @@
 #   --dir <安装目录>         指定安装目录（默认自动探测）
 #   --service <服务名>       指定 systemd 服务名（默认自动探测）
 #   --manifest <URL>         自定义 latest.json 地址
-#   --proxy <镜像前缀>       下载镜像代理前缀（如 https://ghfast.top/）
+#   --proxy <镜像前缀>       下载镜像代理前缀（如 https://gh-proxy.com/）
 #   --force                  即使版本相同也强制重新下载替换
 #   --no-restart             仅替换程序，不重启服务
 #   --rollback               回滚至最近一次 .bak-* 备份
@@ -196,23 +196,26 @@ sha256_of() {
     fi
 }
 
-TMP_DIR="$(mktemp -d)"
-trap 'rm -rf "$TMP_DIR"' EXIT
+http_try() {
+    local url="$1" dest="$2" max_time="${3:-300}"
+    rm -f "$dest"
+    if command -v curl >/dev/null 2>&1; then
+        curl -fsSL --connect-timeout 10 --max-time "$max_time" -o "$dest" "$url" 2>/dev/null
+    elif command -v wget >/dev/null 2>&1; then
+        wget -qO "$dest" --timeout=15 --tries=1 "$url" 2>/dev/null
+    else
+        log_err "需要 curl 或 wget 以下载更新包"
+        exit 1
+    fi
+}
 
-MANIFEST_FILE="${TMP_DIR}/latest.json"
-FETCH_MANIFEST="$(apply_proxy "$MANIFEST_URL")"
-log_step "获取更新清单: ${FETCH_MANIFEST}"
-http_get "$FETCH_MANIFEST" "$MANIFEST_FILE"
-
-ASSET_KEY="server-linux"
-[ "$ROLE" = "client" ] && ASSET_KEY="linux-client"
-
-LATEST_VER=""
-ASSET_URL=""
-ASSET_SHA=""
-
-if command -v python3 >/dev/null 2>&1; then
-    eval "$(python3 - "$MANIFEST_FILE" "$ASSET_KEY" <<'PY'
+parse_manifest() {
+    local file="$1" key="$2"
+    LATEST_VER=""
+    ASSET_URL=""
+    ASSET_SHA=""
+    if command -v python3 >/dev/null 2>&1; then
+        eval "$(python3 - "$file" "$key" <<'PY'
 import json, shlex, sys
 m = json.load(open(sys.argv[1], 'r', encoding='utf-8'))
 k = sys.argv[2]
@@ -222,39 +225,97 @@ print(f"ASSET_URL={shlex.quote(str(a.get('url', '')))}")
 print(f"ASSET_SHA={shlex.quote(str(a.get('sha256', '')).lower())}")
 PY
 )"
-elif command -v jq >/dev/null 2>&1; then
-    LATEST_VER="$(jq -r '.version // ""' "$MANIFEST_FILE" | sed 's/^[vV]//')"
-    ASSET_URL="$(jq -r --arg k "$ASSET_KEY" '.assets[$k].url // ""' "$MANIFEST_FILE")"
-    ASSET_SHA="$(jq -r --arg k "$ASSET_KEY" '.assets[$k].sha256 // ""' "$MANIFEST_FILE" | tr 'A-Z' 'a-z')"
-else
-    LATEST_VER="$(grep -oE '"version"[[:space:]]*:[[:space:]]*"[^"]+"' "$MANIFEST_FILE" | head -n1 | sed -E 's/.*"([^"]+)"$/\1/; s/^[vV]//')"
-    block="$(awk -v key="\"${ASSET_KEY}\"" 'index($0,key){f=1} f{print} f && /\}/{exit}' "$MANIFEST_FILE")"
-    ASSET_URL="$(echo "$block" | grep -oE '"url"[[:space:]]*:[[:space:]]*"[^"]+"' | head -n1 | sed -E 's/.*"([^"]+)"$/\1/')"
-    ASSET_SHA="$(echo "$block" | grep -oE '"sha256"[[:space:]]*:[[:space:]]*"[^"]+"' | head -n1 | sed -E 's/.*"([^"]+)"$/\1/' | tr 'A-Z' 'a-z')"
-fi
-
-[ -n "$LATEST_VER" ] && [ -n "$ASSET_URL" ] && [ ${#ASSET_SHA} -eq 64 ] || {
-    log_err "更新清单缺少版本、下载地址或合法 SHA-256（资产键: ${ASSET_KEY}）"
-    exit 1
+    elif command -v jq >/dev/null 2>&1; then
+        LATEST_VER="$(jq -r '.version // ""' "$file" | sed 's/^[vV]//')"
+        ASSET_URL="$(jq -r --arg k "$key" '.assets[$k].url // ""' "$file")"
+        ASSET_SHA="$(jq -r --arg k "$key" '.assets[$k].sha256 // ""' "$file" | tr 'A-Z' 'a-z')"
+    else
+        LATEST_VER="$(grep -oE '"version"[[:space:]]*:[[:space:]]*"[^"]+"' "$file" | head -n1 | sed -E 's/.*"([^"]+)"$/\1/; s/^[vV]//')"
+        block="$(awk -v key="\"${key}\"" 'index($0,key){f=1} f{print} f && /\}/{exit}' "$file")"
+        ASSET_URL="$(echo "$block" | grep -oE '"url"[[:space:]]*:[[:space:]]*"[^"]+"' | head -n1 | sed -E 's/.*"([^"]+)"$/\1/')"
+        ASSET_SHA="$(echo "$block" | grep -oE '"sha256"[[:space:]]*:[[:space:]]*"[^"]+"' | head -n1 | sed -E 's/.*"([^"]+)"$/\1/' | tr 'A-Z' 'a-z')"
+    fi
 }
 
-CUR_VER="$("$BIN_PATH" -version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -n1 || true)"
-if [ "$FORCE" -eq 0 ] && [ -n "$CUR_VER" ] && [ "$CUR_VER" = "$LATEST_VER" ]; then
-    log_ok "当前已是最新版本 v${CUR_VER}，无需更新（强制重装请加 --force）"
-    exit 0
+TMP_DIR="$(mktemp -d)"
+trap 'rm -rf "$TMP_DIR"' EXIT
+
+MANIFEST_FILE="${TMP_DIR}/latest.json"
+ASSET_KEY="server-linux"
+[ "$ROLE" = "client" ] && ASSET_KEY="linux-client"
+
+CANDIDATE_MANIFESTS=()
+CANDIDATE_PROXIES=()
+if [ -n "$PROXY_PREFIX" ]; then
+    CANDIDATE_MANIFESTS+=("$(apply_proxy "$MANIFEST_URL")")
+    CANDIDATE_PROXIES+=("$PROXY_PREFIX")
+fi
+CANDIDATE_MANIFESTS+=("$MANIFEST_URL")
+CANDIDATE_PROXIES+=("")
+if [ -z "${AEROTUNNEL_MANIFEST:-}" ] && [ "$MANIFEST_URL" = "$DEFAULT_MANIFEST_URL" ] && [ -z "$PROXY_PREFIX" ]; then
+    MIRRORS="${AEROTUNNEL_MIRRORS:-https://gh-proxy.com/,https://gh-proxy.org/,https://ghproxy.net/,https://ghfast.top/}"
+    if [ "$MIRRORS" != "off" ] && [ "$MIRRORS" != "none" ]; then
+        IFS=',' read -ra _mirror_arr <<< "$MIRRORS"
+        for _m in "${_mirror_arr[@]}"; do
+            _m="${_m// /}"; _m="${_m%/}"
+            [ -n "$_m" ] || continue
+            CANDIDATE_MANIFESTS+=("${_m}/${DEFAULT_MANIFEST_URL}")
+            CANDIDATE_PROXIES+=("${_m}/")
+        done
+    fi
+    FALLBACKS="${AEROTUNNEL_VPS_MANIFEST:-https://45.197.150.11/aerotunnel/latest.json,http://45.197.150.11/aerotunnel/latest-http.json}"
+    if [ "$FALLBACKS" != "off" ] && [ "$FALLBACKS" != "none" ]; then
+        IFS=',' read -ra _fb_arr <<< "$FALLBACKS"
+        for _fb in "${_fb_arr[@]}"; do
+            _fb="${_fb// /}"
+            [ -n "$_fb" ] || continue
+            CANDIDATE_MANIFESTS+=("$_fb")
+            CANDIDATE_PROXIES+=("")
+        done
+    fi
 fi
 
-DL_URL="$(apply_proxy "$ASSET_URL")"
 PKG_FILE="${TMP_DIR}/package.zip"
-log_step "发现版本 v${LATEST_VER}（当前 v${CUR_VER:-unknown}），正在下载 ${DL_URL} ..."
-http_get "$DL_URL" "$PKG_FILE"
+UPDATED=0
+LATEST_VER=""
+CUR_VER="$("$BIN_PATH" -version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -n1 || true)"
 
-ACTUAL_SHA="$(sha256_of "$PKG_FILE")"
-if [ "$ACTUAL_SHA" != "$ASSET_SHA" ]; then
-    log_err "SHA-256 校验失败: 期望 ${ASSET_SHA}，实际 ${ACTUAL_SHA}（已中止更新）"
-    exit 1
-fi
-log_ok "SHA-256 校验通过: ${ACTUAL_SHA}"
+for i in "${!CANDIDATE_MANIFESTS[@]}"; do
+    M_URL="${CANDIDATE_MANIFESTS[$i]}"
+    M_PROXY="${CANDIDATE_PROXIES[$i]}"
+    log_step "获取更新清单: ${M_URL}"
+    if ! http_try "$M_URL" "$MANIFEST_FILE" 20; then
+        log_warn "更新清单源不可用，尝试下一个源"
+        continue
+    fi
+    parse_manifest "$MANIFEST_FILE" "$ASSET_KEY"
+    if [ -z "$LATEST_VER" ] || [ -z "$ASSET_URL" ] || [ ${#ASSET_SHA} -ne 64 ]; then
+        log_warn "更新清单缺少版本、下载地址或合法 SHA-256（资产键: ${ASSET_KEY}），尝试下一个源"
+        continue
+    fi
+    if [ "$FORCE" -eq 0 ] && [ -n "$CUR_VER" ] && [ "$CUR_VER" = "$LATEST_VER" ]; then
+        log_ok "当前已是最新版本 v${CUR_VER}，无需更新（强制重装请加 --force）"
+        exit 0
+    fi
+    DL_URL="$ASSET_URL"
+    if [ -n "$M_PROXY" ] && [[ "$ASSET_URL" == *github.com/* || "$ASSET_URL" == *githubusercontent.com/* ]]; then
+        DL_URL="${M_PROXY%/}/${ASSET_URL}"
+    fi
+    log_step "发现版本 v${LATEST_VER}（当前 v${CUR_VER:-unknown}），正在下载 ${DL_URL} ..."
+    if ! http_try "$DL_URL" "$PKG_FILE" 300; then
+        log_warn "下载失败，尝试下一个更新源"
+        continue
+    fi
+    ACTUAL_SHA="$(sha256_of "$PKG_FILE")"
+    if [ "$ACTUAL_SHA" != "$ASSET_SHA" ]; then
+        log_warn "SHA-256 校验失败（源 ${M_URL}），尝试下一个更新源"
+        continue
+    fi
+    log_ok "SHA-256 校验通过: ${ACTUAL_SHA}"
+    UPDATED=1
+    break
+done
+[ "$UPDATED" -eq 1 ] || { log_err "所有更新源均失败，请检查网络或稍后重试"; exit 1; }
 
 ARCH="$(detect_arch)"
 WANT_BIN="${BIN_NAME}-linux-${ARCH}"

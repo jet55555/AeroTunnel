@@ -90,17 +90,21 @@ func Run(ctx context.Context, opts Options) (*Result, error) {
 	if manifestURL == "" {
 		return nil, errors.New("未配置更新清单地址，请使用 -update-url 指定 latest.json 地址")
 	}
-	fetchManifestURL, err := ApplyProxy(manifestURL, opts.ProxyPrefix)
-	if err != nil {
-		return nil, err
+	sources := UpdateSources(manifestURL, opts.ProxyPrefix)
+	if len(sources) == 0 {
+		return nil, errors.New("未配置可用的更新源")
 	}
-
-	fmt.Fprintf(out, "==> 检查更新: %s\n", fetchManifestURL)
+	hc := opts.HTTPClient
+	if hc == nil {
+		hc = newDefaultHTTPClient()
+	}
 	ua := fmt.Sprintf("AeroTunnel-%s/%s (%s/%s)", opts.Role, opts.CurrentVersion, goos, goarch)
-	chk := FetchManifestWithClient(ctx, opts.HTTPClient, fetchManifestURL, opts.CurrentVersion, ua)
+	fmt.Fprintf(out, "==> 检查更新: %s\n", manifestURL)
+	chk, chosen := FetchManifestFromSources(ctx, hc, sources, opts.CurrentVersion, ua)
 	if !chk.OK {
 		return nil, fmt.Errorf("检查更新失败: %s", chk.Error)
 	}
+	fmt.Fprintf(out, "[OK] 更新源: %s\n", chosen.Name)
 
 	res := &Result{
 		CurrentVersion: NormalizeVersion(opts.CurrentVersion),
@@ -118,35 +122,86 @@ func Run(ctx context.Context, opts Options) (*Result, error) {
 		}
 	}
 
-	assetKey, asset, ok := selectAsset(chk.Assets, opts.Role, goos, goarch)
-	if !ok {
-		return nil, fmt.Errorf("更新清单中未找到适用于 %s/%s (%s) 的发布包", goos, goarch, opts.Role)
+	// Put the source that answered the manifest first, then try the remaining
+	// sources if the asset download or SHA-256 verification fails.
+	ordered := make([]Source, 0, len(sources))
+	ordered = append(ordered, chosen)
+	for _, src := range sources {
+		if src.ManifestURL != chosen.ManifestURL {
+			ordered = append(ordered, src)
+		}
 	}
-	if !isValidSHA256(asset.SHA256) {
-		return nil, fmt.Errorf("发布包 %s 缺少有效的 SHA-256 校验值，出于安全原因拒绝更新", assetKey)
-	}
-
-	downloadURL, err := ApplyProxy(asset.URL, opts.ProxyPrefix)
-	if err != nil {
-		return nil, err
-	}
-	fmt.Fprintf(out, "==> 发现版本 v%s（当前 v%s），正在下载 %s ...\n", chk.LatestVersion, res.CurrentVersion, downloadURL)
 
 	tmpDir, err := os.MkdirTemp("", "aerotunnel-update-*")
 	if err != nil {
 		return nil, fmt.Errorf("创建临时目录失败: %w", err)
 	}
 	defer os.RemoveAll(tmpDir)
-
 	dlPath := filepath.Join(tmpDir, "package.bin")
-	actualHash, err := downloadAndHash(ctx, opts.HTTPClient, downloadURL, ua, dlPath)
-	if err != nil {
-		return nil, err
+
+	var pickedVersion string
+	var pickedKey string
+	var lastErr error
+	picked := false
+	for _, src := range ordered {
+		srcChk := chk
+		if src.ManifestURL != chosen.ManifestURL {
+			srcChk = fetchSourceManifest(ctx, hc, src, opts.CurrentVersion, ua)
+			if !srcChk.OK {
+				lastErr = fmt.Errorf("更新源 %s 不可用: %s", src.Name, srcChk.Error)
+				continue
+			}
+			if !srcChk.UpdateAvailable && !opts.Force {
+				lastErr = fmt.Errorf("更新源 %s 未提供新版本", src.Name)
+				continue
+			}
+		}
+		assetKey, asset, ok := selectAsset(srcChk.Assets, opts.Role, goos, goarch)
+		if !ok {
+			lastErr = fmt.Errorf("更新清单中未找到适用于 %s/%s (%s) 的发布包", goos, goarch, opts.Role)
+			continue
+		}
+		if !isValidSHA256(asset.SHA256) {
+			lastErr = fmt.Errorf("发布包 %s 缺少有效的 SHA-256 校验值，出于安全原因拒绝更新", assetKey)
+			continue
+		}
+		downloadURL := asset.URL
+		if src.ProxyPrefix != "" && (strings.HasPrefix(src.Name, "proxy:") || shouldProxyAssetURL(asset.URL)) {
+			proxied, proxyErr := ApplyProxy(asset.URL, src.ProxyPrefix)
+			if proxyErr != nil {
+				lastErr = proxyErr
+				continue
+			}
+			downloadURL = proxied
+		}
+		fmt.Fprintf(out, "==> 发现版本 v%s（当前 v%s），正在通过 %s 下载 %s ...\n", srcChk.LatestVersion, res.CurrentVersion, src.Name, downloadURL)
+		_ = os.Remove(dlPath)
+		actualHash, dlErr := downloadAndHash(ctx, hc, downloadURL, ua, dlPath)
+		if dlErr != nil {
+			lastErr = dlErr
+			fmt.Fprintf(out, "[WARN] 更新源 %s 下载失败: %v\n", src.Name, dlErr)
+			continue
+		}
+		if !strings.EqualFold(actualHash, asset.SHA256) {
+			lastErr = fmt.Errorf("SHA-256 校验失败: 期望 %s，实际 %s（已中止更新）", asset.SHA256, actualHash)
+			fmt.Fprintf(out, "[WARN] 更新源 %s SHA-256 不匹配，已拒绝该包\n", src.Name)
+			continue
+		}
+		fmt.Fprintf(out, "[OK] SHA-256 校验通过: %s\n", actualHash)
+		pickedVersion = srcChk.LatestVersion
+		pickedKey = assetKey
+		picked = true
+		lastErr = nil
+		break
 	}
-	if !strings.EqualFold(actualHash, asset.SHA256) {
-		return nil, fmt.Errorf("SHA-256 校验失败: 期望 %s，实际 %s（已中止更新）", asset.SHA256, actualHash)
+	if !picked {
+		if lastErr != nil {
+			return nil, lastErr
+		}
+		return nil, fmt.Errorf("更新清单中未找到适用于 %s/%s (%s) 的发布包", goos, goarch, opts.Role)
 	}
-	fmt.Fprintf(out, "[OK] SHA-256 校验通过: %s\n", actualHash)
+	_ = pickedKey
+	res.TargetVersion = pickedVersion
 
 	extractedPath := filepath.Join(tmpDir, "extracted.bin")
 	if err := extractBinary(dlPath, extractedPath, opts.Role, goos, goarch); err != nil {
@@ -157,7 +212,7 @@ func Run(ctx context.Context, opts Options) (*Result, error) {
 	}
 
 	if opts.DryRun {
-		fmt.Fprintf(out, "[OK] 预检完成（DryRun）：可将 %s 更新至 v%s\n", targetPath, chk.LatestVersion)
+		fmt.Fprintf(out, "[OK] 预检完成（DryRun）：可将 %s 更新至 v%s\n", targetPath, res.TargetVersion)
 		res.Updated = true
 		return res, nil
 	}
@@ -168,7 +223,7 @@ func Run(ctx context.Context, opts Options) (*Result, error) {
 	}
 	res.Updated = true
 	res.BackupPath = backupPath
-	fmt.Fprintf(out, "[OK] 程序已替换至 v%s（data 目录未改动）\n", chk.LatestVersion)
+	fmt.Fprintf(out, "[OK] 程序已替换至 v%s（data 目录未改动）\n", res.TargetVersion)
 	if backupPath != "" {
 		fmt.Fprintf(out, "[OK] 旧版本已备份: %s\n", backupPath)
 	}
@@ -275,7 +330,7 @@ func downloadAndHash(ctx context.Context, hc *http.Client, downloadURL, userAgen
 		req.Header.Set("User-Agent", userAgent)
 	}
 	if hc == nil {
-		hc = &http.Client{}
+		hc = newDefaultHTTPClient()
 	}
 	resp, err := hc.Do(req)
 	if err != nil {
