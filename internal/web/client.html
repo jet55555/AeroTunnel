@@ -920,7 +920,7 @@ html[data-skin="aluminum"][data-theme="dark"] .seg-pill button.active{background
     </div>
     <div class="upd-autotip" id="cliUpdAutoTip">
       <svg class="upd-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 20h14"/></svg>
-      <div>推荐升级：点击下方 <b>立即自动更新</b>，等同运行同目录的 <b>更新客户端.bat</b>：自动下载、SHA-256 校验、备份旧版并重启；<code>data\</code> 配置保持不变。重启会短暂断开矿机连接，通常几秒内自动重连。</div>
+      <div>推荐升级：点击下方 <b>立即自动更新</b>（Windows 等同运行同目录的 <b>更新客户端.bat</b>，Linux / OpenWrt 由客户端内置自更新并重启服务）：自动下载、SHA-256 校验、备份旧版并重启；<code>data</code> 配置保持不变。重启会短暂断开矿机连接，通常几秒内自动重连。</div>
     </div>
     <div class="upd-apply-status hidden" id="cliUpdApplyStatus" role="status" aria-live="polite"></div>
     <details class="upd-adv" id="cliUpdAdvanced">
@@ -1824,7 +1824,7 @@ async function pollUpdateApply(runID, attempt = 0) {
       return pollUpdateApply(runID, attempt + 1);
     }
     if (data.success) {
-      setUpdateApplyStatus((data.message || '更新脚本已完成，正在刷新页面…') + '\n正在等待新版本就绪…', 'ok');
+      setUpdateApplyStatus((data.message || '自动更新已完成，正在刷新页面…') + '\n正在等待新版本就绪…', 'ok');
       await sleep(900);
       location.reload();
       return;
@@ -1852,7 +1852,7 @@ document.getElementById('cliApplyUpdBtn').onclick = async () => {
   const btn = document.getElementById('cliApplyUpdBtn');
   btn.disabled = true;
   btn.textContent = '正在更新…';
-  setUpdateApplyStatus('正在确认最新版本并启动更新脚本…', 'info');
+  setUpdateApplyStatus('正在确认最新版本并启动自动更新…', 'info');
   try {
     const d = await api('/api/update/apply', 'POST', {});
     if (!d.ok) {
@@ -1863,7 +1863,7 @@ document.getElementById('cliApplyUpdBtn').onclick = async () => {
       return;
     }
     updateApplyRunID = d.run_id || '';
-    setUpdateApplyStatus('已启动更新脚本，正在检查版本并下载新版…\n客户端会自动重启，请稍候，不要关闭此页面。', 'info');
+    setUpdateApplyStatus('已启动自动更新，正在检查版本并下载新版…\n客户端会自动重启，请稍候，不要关闭此页面。', 'info');
     pollUpdateApply(updateApplyRunID, 0);
   } catch (e) {
     updateApplyBusy = false;

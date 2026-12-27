@@ -3,6 +3,11 @@
 All notable changes to AeroTunnel are documented here.
 The project uses a unified product version for server and client releases.
 
+## v1.6.20
+
+- **客户端界面一键自动更新扩展支持 Linux / OpenWrt**：`/api/update/apply` 在非 Windows 平台不再返回“仅支持 Windows 客户端”，改为在客户端进程内调用 `updater.Run(RoleClient)`：读取 `latest.json` 的 `linux-client` 资产、下载并校验 SHA-256 与 Linux ELF 头、备份旧二进制并原子替换（不改动 `data/`），随后自动探测并重启 `systemd` 服务或 OpenWrt `/etc/init.d/aerotunnel-client`。若未检测到托管服务，界面会明确提示「程序文件已替换，请手动重启客户端」。Windows 仍走原包内 `update-client.ps1` 脚本路径不变；更新弹窗文案改为跨平台。
+- **回归**：`internal/client/update_apply_test.go` 新增非 Windows 进程内更新成功（校验 `Role=client`、清单地址、日志与状态轮询）、下载失败、自动重启未完成提示，以及无需 `update-client.ps1` 即可启动更新的测试；现有 Windows PowerShell 路径测试继续通过；`node scripts/verify.js` 全绿。
+
 ## v1.6.19
 
 - **客户端矿机列表刷新改为只刷新所选矿机**：顶部「↻ 刷新」按钮改为「↻ 刷新所选」，只对当前勾选的矿机调用 `/api/fleet/refresh`；未勾选任何矿机时提示「请先勾选需要刷新的矿机」，不再默认刷新全部台账。批量悬浮坞的单选/批量刷新入口保持不变。

@@ -2,6 +2,7 @@ package client
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
@@ -12,6 +13,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"aerotunnel/internal/updater"
 )
 
 const updateApplyLogLimit = 3200
@@ -64,12 +67,15 @@ func (m *updateApplyManager) progress(runID, message string) {
 }
 
 func (m *updateApplyManager) finish(runID string, err error, rawLog string) {
-	logText := trimUpdateApplyLog(rawLog)
 	message := "自动更新脚本已完成，正在等待客户端重启…"
-	success := err == nil
 	if err != nil {
 		message = "自动更新失败（" + describeUpdateApplyError(err) + "）。请查看下方日志摘要，或改用下方命令行方式。"
 	}
+	m.finishOutcome(runID, err == nil, message, rawLog)
+}
+
+func (m *updateApplyManager) finishOutcome(runID string, success bool, message, rawLog string) {
+	logText := trimUpdateApplyLog(rawLog)
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.state.RunID != runID || !m.state.Running {
@@ -123,22 +129,27 @@ func (wc *WebConsole) clientInstallDir() string {
 }
 
 func (wc *WebConsole) handleUpdateApply(w http.ResponseWriter, r *http.Request) {
-	if runtime.GOOS != "windows" {
-		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": "界面一键自动更新当前仅支持 Windows 客户端；请使用下方命令行更新。"})
-		return
-	}
+	wc.handleUpdateApplyForOS(w, r, runtime.GOOS)
+}
+
+func (wc *WebConsole) handleUpdateApplyForOS(w http.ResponseWriter, r *http.Request, goos string) {
 	dir := wc.clientInstallDir()
-	script := filepath.Join(dir, "update-client.ps1")
-	if dir == "" {
-		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": "无法定位客户端安装目录"})
-		return
-	}
-	if fi, err := os.Stat(script); err != nil || fi.IsDir() {
-		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": "未找到更新脚本 update-client.ps1，请使用新版完整客户端包或下方命令行方式更新。"})
-		return
+	var script string
+	if goos == "windows" {
+		// Windows keeps using the packaged PowerShell script because it also
+		// handles the scheduled-task/console details of the Windows bundle.
+		script = filepath.Join(dir, "update-client.ps1")
+		if dir == "" {
+			writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": "无法定位客户端安装目录"})
+			return
+		}
+		if fi, err := os.Stat(script); err != nil || fi.IsDir() {
+			writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": "未找到更新脚本 update-client.ps1，请使用新版完整客户端包或下方命令行方式更新。"})
+			return
+		}
 	}
 
-	// Confirm the update before spawning the script so a blocked GitHub connection
+	// Confirm the update before spawning the updater so a blocked GitHub connection
 	// returns a clear error in the UI instead of opening a doomed helper process.
 	res := wc.checkUpdate(r.Context(), true)
 	if !res.OK {
@@ -163,10 +174,31 @@ func (wc *WebConsole) handleUpdateApply(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	args := []string{"-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script, "-InstallDir", dir}
 	wc.cfg.RLock()
 	manifestURL := strings.TrimSpace(wc.cfg.UpdateManifestURL)
 	wc.cfg.RUnlock()
+	if manifestURL == "" {
+		manifestURL = strings.TrimSpace(DefaultUpdateManifestURL)
+	}
+
+	if goos != "windows" {
+		// Linux / OpenWrt clients update in-process: the updater downloads the
+		// linux-client package, verifies SHA-256/ELF, replaces the binary while
+		// keeping data intact, then restarts systemd or the OpenWrt init script.
+		opts := updater.Options{
+			Role:           updater.RoleClient,
+			CurrentVersion: wc.version,
+			ManifestURL:    manifestURL,
+		}
+		if wc.logger != nil {
+			wc.logger.Info("update", "用户从界面触发客户端自动更新: v%s → v%s", res.CurrentVersion, res.LatestVersion)
+		}
+		go wc.runUpdaterApply(runID, opts)
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "running": true, "run_id": runID, "message": "客户端自动更新已启动"})
+		return
+	}
+
+	args := []string{"-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script, "-InstallDir", dir}
 	if manifestURL != "" {
 		args = append(args, "-UpdateUrl", manifestURL)
 	}
@@ -197,6 +229,46 @@ func (wc *WebConsole) handleUpdateApply(w http.ResponseWriter, r *http.Request) 
 	}()
 
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "running": true, "run_id": runID, "message": "更新脚本已启动"})
+}
+
+func (wc *WebConsole) runUpdaterApply(runID string, opts updater.Options) {
+	var buf bytes.Buffer
+	opts.Out = &buf
+	wc.updateApply.progress(runID, "正在检查最新版本并下载更新包…")
+
+	run := wc.updateRun
+	if run == nil {
+		run = updater.Run
+	}
+	result, err := run(context.Background(), opts)
+
+	success := err == nil
+	message := "客户端自动更新完成，正在重启服务并等待新版本就绪…"
+	switch {
+	case err != nil:
+		message = "自动更新失败（" + err.Error() + "）。请查看下方日志摘要，或改用下方命令行方式。"
+	case result != nil && !result.Updated:
+		message = "当前已是最新版本，无需更新。"
+	case result != nil && !result.Restarted:
+		success = false
+		detail := strings.TrimSpace(result.RestartDetail)
+		if detail == "" {
+			detail = "未检测到 systemd / OpenWrt 托管服务"
+		}
+		message = "新版本程序文件已替换，但客户端自动重启未完成：" + detail + "。请手动重启客户端后生效。"
+	}
+	wc.updateApply.finishOutcome(runID, success, message, buf.String())
+
+	if wc.logger != nil {
+		switch {
+		case err != nil:
+			wc.logger.Warn("update", "界面自动更新失败: %v", err)
+		case success:
+			wc.logger.Info("update", "界面自动更新完成")
+		default:
+			wc.logger.Warn("update", "界面自动更新未完成自动重启，请手动处理")
+		}
+	}
 }
 
 func (wc *WebConsole) handleUpdateApplyStatus(w http.ResponseWriter, _ *http.Request) {

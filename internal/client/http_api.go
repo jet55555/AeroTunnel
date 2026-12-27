@@ -1,6 +1,7 @@
 package client
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -16,6 +17,7 @@ import (
 	"aerotunnel/internal/miner"
 	"aerotunnel/internal/proxy"
 	"aerotunnel/internal/token"
+	"aerotunnel/internal/updater"
 	"aerotunnel/internal/web"
 )
 
@@ -30,6 +32,7 @@ type WebConsole struct {
 	version      string
 	updater      *updateChecker
 	updateApply  updateApplyManager
+	updateRun    func(context.Context, updater.Options) (*updater.Result, error)
 	autoStart    autoStartManager
 	installDir   string
 }
