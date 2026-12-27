@@ -265,22 +265,22 @@ update_client() {
 
 echo -e "${CYAN}=== ${APP_NAME} 安装/管理 ===${RESET}"
 echo "1. 安装并启动客户端"
-echo "2. 重启客户端"
-echo "3. 停止客户端"
-echo "4. 查看日志"
-echo "5. 卸载客户端"
-echo "6. 升级客户端（保留 data）"
+echo "2. 升级客户端（保留 data）"
+echo "3. 重启客户端"
+echo "4. 停止客户端"
+echo "5. 查看日志"
+echo "6. 卸载客户端"
 read -rp "请选择 [1-6]: " ch
 case "$ch" in
     1) install_client ;;
-    2) is_openwrt && "/etc/init.d/${SERVICE_NAME}" restart || systemctl restart "${SERVICE_NAME}" ;;
-    3) is_openwrt && "/etc/init.d/${SERVICE_NAME}" stop || systemctl stop "${SERVICE_NAME}" ;;
-    4) tail -f "$LOG_FILE" ;;
-    5)
+    2) update_client ;;
+    3) is_openwrt && "/etc/init.d/${SERVICE_NAME}" restart || systemctl restart "${SERVICE_NAME}" ;;
+    4) is_openwrt && "/etc/init.d/${SERVICE_NAME}" stop || systemctl stop "${SERVICE_NAME}" ;;
+    5) tail -f "$LOG_FILE" ;;
+    6)
         is_openwrt && { "/etc/init.d/${SERVICE_NAME}" stop; "/etc/init.d/${SERVICE_NAME}" disable; rm -f "/etc/init.d/${SERVICE_NAME}"; }
         is_systemd && { systemctl disable --now "${SERVICE_NAME}" 2>/dev/null || true; rm -f "/etc/systemd/system/${SERVICE_NAME}.service"; systemctl daemon-reload; }
         rm -rf "$INSTALL_DIR"
         echo -e "${GREEN}已卸载${RESET}"
         ;;
-    6) update_client ;;
 esac

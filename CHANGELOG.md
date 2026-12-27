@@ -3,6 +3,11 @@
 All notable changes to AeroTunnel are documented here.
 The project uses a unified product version for server and client releases.
 
+## v1.6.22
+
+- **Linux / OpenWrt 客户端安装脚本菜单调整**：将「升级客户端（保留 data）」调整为第 2 项，方便直接升级；其余菜单顺延为 3. 重启客户端、4. 停止客户端、5. 查看日志、6. 卸载客户端。选择「升级客户端（保留 data）」只替换二进制并重启服务，不改动 `data/`，也不会再次询问控制台监听地址、管理密码或接入码；选择「安装并启动客户端」才会进入控制台监听地址/密码/接入码配置流程。
+- **回归**：`bash -n scripts/install-client.sh` 语法检查通过；`node scripts/verify.js` 全绿。
+
 ## v1.6.21
 
 - **矿机列表「状态」列改为「状态 / 故障描述」并尽量单行显示**：状态胶囊与故障描述合并到同一行，列头更新为「状态 / 故障描述」；故障描述过长时单行省略（保留完整 `title` 悬停提示），多条故障折叠显示 `+N` 并提示总条数，点击行仍可查看全部故障依据；行高随单行描述收紧。
