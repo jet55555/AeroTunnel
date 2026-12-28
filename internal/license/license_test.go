@@ -239,15 +239,21 @@ func TestManagerInstallIDPersistActivateAndReload(t *testing.T) {
 		t.Fatal(err)
 	}
 	codeStr, _ := sf["license_code"].(string)
-	if len(codeStr) < 4 {
+	parts := strings.Split(codeStr, ".")
+	if len(parts) != 3 || len(parts[2]) < 8 {
 		t.Fatalf("unexpected persisted code: %q", codeStr)
 	}
-	last := codeStr[len(codeStr)-1:]
-	repl := "A"
-	if last == "A" {
-		repl = "B"
+	// Flip a character in the middle of the signature payload. Do not touch the
+	// final base64url character: its unused padding bits can decode to the same
+	// signature bytes depending on the original signature's random trailing bits.
+	sig := parts[2]
+	idx := len(sig) / 2
+	repl := byte('A')
+	if sig[idx] == 'A' {
+		repl = 'B'
 	}
-	sf["license_code"] = codeStr[:len(codeStr)-1] + repl
+	parts[2] = sig[:idx] + string(repl) + sig[idx+1:]
+	sf["license_code"] = strings.Join(parts, ".")
 	bad, _ := json.Marshal(sf)
 	if err := os.WriteFile(path, bad, 0o600); err != nil {
 		t.Fatal(err)
