@@ -680,6 +680,42 @@ html[data-skin="aluminum"][data-theme="dark"] .seg-pill button.active{background
   .gpu-gw-form{gap:8px;margin:8px 0}
   .gpu-gw-form input,.gpu-gw-form select,.gpu-gw-form button{flex:1 1 100%;width:100%;min-width:0;min-height:34px}
 }
+/* 服务端群控接入：站点本地矿池模板 */
+.ca-tpl-panel{margin:0 0 12px;padding:14px;background:var(--bg2,var(--surface-2));border:1px solid var(--border);border-radius:14px}
+.ca-tpl-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 14px;margin-top:10px}
+.ca-tpl-field{min-width:0}
+.ca-tpl-field label{display:block;margin-bottom:5px;color:var(--text);font-size:12.5px;font-weight:650}
+.ca-tpl-field input{width:100%;min-width:0;box-sizing:border-box}
+.ca-tpl-req{margin-left:2px;color:var(--red);font-weight:700}
+.ca-tpl-opt{margin-left:4px;color:var(--muted);font-size:11px;font-weight:500}
+.ca-tpl-help{margin-top:5px;color:var(--muted);font-size:11.5px;line-height:1.55}
+.ca-tpl-list-head{margin:2px 0;color:var(--text-2);font-size:12.5px;font-weight:650}
+.ca-tpl-empty{margin-top:6px;padding:14px;border:1px dashed var(--border-strong);border-radius:12px;color:var(--muted);font-size:12px;text-align:center;line-height:1.6}
+.ca-tpl-card{margin-top:8px;padding:12px 14px;border:1px solid var(--border);border-radius:12px;background:var(--surface-solid,var(--surface));box-shadow:var(--shadow-sm,none)}
+.ca-tpl-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.ca-tpl-card-main{min-width:0;flex:1 1 220px}
+.ca-tpl-card-name{color:var(--text);font-size:14px;font-weight:700;line-height:1.4;overflow-wrap:anywhere}
+.ca-tpl-card-id{margin-top:2px;color:var(--muted);font-family:ui-monospace,Consolas,monospace;font-size:11px;line-height:1.5;overflow-wrap:anywhere}
+.ca-tpl-card-actions{display:flex;gap:6px;flex-wrap:wrap;flex:0 0 auto}
+.ca-tpl-detail-grid{display:grid;grid-template-columns:86px minmax(0,1fr);gap:6px 10px;margin-top:10px;padding-top:10px;border-top:1px solid var(--border);font-size:12.5px;line-height:1.55}
+.ca-tpl-detail-label{color:var(--muted);white-space:nowrap}
+.ca-tpl-detail-val{min-width:0;color:var(--text-2);overflow-wrap:anywhere;word-break:break-word}
+.ca-tpl-mono{font-family:ui-monospace,Consolas,monospace;font-size:12px}
+.ca-tpl-state-set{color:var(--green-text,var(--green));font-weight:600}
+.ca-tpl-state-unset{color:var(--muted)}
+.ca-tpl-slots{margin:10px 0 0;padding:0;list-style:none;display:grid;gap:8px}
+.ca-tpl-slot{padding:9px 10px;border:1px solid var(--border);border-radius:10px;background:var(--bg2,transparent)}
+.ca-tpl-slot-title{margin-bottom:6px;color:var(--text);font-size:12px;font-weight:650}
+.ca-tpl-slot .ca-tpl-detail-grid{margin-top:0;padding-top:0;border-top:0;grid-template-columns:70px minmax(0,1fr);gap:4px 8px;font-size:12px}
+@media(max-width:720px){
+  .ca-tpl-panel{padding:12px}
+  .ca-tpl-grid{grid-template-columns:minmax(0,1fr)}
+  .ca-tpl-detail-grid{grid-template-columns:minmax(0,1fr);gap:2px}
+  .ca-tpl-detail-label{white-space:normal}
+  .ca-tpl-detail-val{margin-bottom:6px}
+  .ca-tpl-card-actions{width:100%}
+  .ca-tpl-card-actions .btn-sm{flex:1 1 auto}
+}
 </style>
 </head>
 <body>
@@ -2063,7 +2099,7 @@ setInterval(() => {
   });
 })();
 </script>
-<script src="assets/client_control.js?v=2.0.0"></script>
+<script src="assets/client_control.js?v=2.0.1"></script>
 <script src="assets/client_gpu_gateway.js?v=2.0.0-gpu1"></script>
 </body>
 </html>

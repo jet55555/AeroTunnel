@@ -1,4 +1,4 @@
-/* AeroTunnel v1.7 Stage A 客户端「服务端群控接入」面板；不展示私钥、签名或接入码历史。 */
+/* AeroTunnel 2.0 客户端「服务端群控接入」面板；不展示私钥、签名或接入码历史。 */
 (function () {
   "use strict";
   const mount = document.getElementById("controlAgentMount");
@@ -7,6 +7,88 @@
   let mounted = false;
   let busy = false;
   let status = null;
+  let editingID = "";
+  let editingExtraPools = [];
+
+  function $(id) {
+    return document.getElementById(id);
+  }
+
+  function renderVersionTitle() {
+    const el = $("caPanelTitle");
+    if (!el) return;
+    const verEl = $("verTag");
+    const v = verEl ? String(verEl.textContent || "").trim().replace(/^v/i, "") : "";
+    el.textContent = v ? "服务端群控接入 · v" + v : "服务端群控接入";
+  }
+
+  function setTplFormError(msg) {
+    const el = $("caTplFormErr");
+    if (!el) return;
+    el.textContent = msg || "";
+    el.classList.toggle("hidden", !msg);
+  }
+
+  function resetTemplateForm() {
+    editingID = "";
+    editingExtraPools = [];
+    ["caTplName", "caTplUrl", "caTplUser", "caTplPass"].forEach(function (id) {
+      const el = $(id);
+      if (el) el.value = "";
+    });
+    setTplFormError("");
+    const save = $("caTplSave");
+    if (save) save.textContent = "保存模板";
+    const cancel = $("caTplCancel");
+    if (cancel) cancel.classList.add("hidden");
+    const hint = $("caTplModeHint");
+    if (hint) hint.textContent = "新建本地模板";
+    const pass = $("caTplPass");
+    if (pass) pass.placeholder = "留空表示无密码";
+    const passHelp = $("caTplPassHelp");
+    if (passHelp) passHelp.textContent = "只保存在站点本机，保存后不回显；留空表示无密码。";
+  }
+
+  function startEditTemplate(tpl) {
+    if (!tpl) return;
+    const pools = Array.isArray(tpl.pools) ? tpl.pools : [];
+    const first = pools[0] || {};
+    editingID = tpl.id || "";
+    editingExtraPools = pools.slice(1).map(function (p) {
+      return {
+        url: p.url || "",
+        user_template: p.user_template || "",
+        pass: "",
+        keep_if_empty: !!p.keep_if_empty,
+      };
+    });
+    $("caTplName").value = tpl.name || "";
+    $("caTplUrl").value = first.url || "";
+    $("caTplUser").value = first.user_template || "";
+    $("caTplPass").value = "";
+    setTplFormError("");
+    const save = $("caTplSave");
+    if (save) save.textContent = "更新模板";
+    const cancel = $("caTplCancel");
+    if (cancel) cancel.classList.remove("hidden");
+    const hint = $("caTplModeHint");
+    if (hint) {
+      hint.textContent = "正在编辑模板（ID 不变）" +
+        (editingExtraPools.length ? " · 仅编辑第 1 个矿池槽位，其余槽位保持不变" : "");
+    }
+    const pass = $("caTplPass");
+    if (pass) pass.placeholder = first.pass_set ? "留空保持原密码" : "留空表示无密码";
+    const passHelp = $("caTplPassHelp");
+    if (passHelp) {
+      passHelp.textContent = first.pass_set
+        ? "当前已设置密码（不回显）：留空保持原密码，填写则覆盖。"
+        : "当前未设置密码：留空保持未设置，填写则设置密码。";
+    }
+    const panel = mount.querySelector(".ca-tpl-panel");
+    if (panel && panel.scrollIntoView) panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    const nameInput = $("caTplName");
+    if (nameInput && nameInput.focus) nameInput.focus();
+  }
 
   function skeleton() {
     if (mounted) return;
@@ -15,7 +97,7 @@
       <div class="card" style="margin-top:18px">
         <div class="card-head">
           <div>
-            <div class="card-title">服务端群控接入 · v1.7</div>
+            <div class="card-title" id="caPanelTitle">服务端群控接入</div>
             <div class="stat-label" style="margin-top:4px">通过既有加密 Mux 私有控制流与矿场服务端通信；默认关闭，仅可在本地完成纳管后显式开启。已开放刷新、点灯、功耗、重启、标签、站点本地矿池模板、网段扫描、诊断包与网络/IP 配置（双端独立开关）。</div>
           </div>
           <div class="row" style="gap:8px"><span id="caEnrollBadge" class="badge">未纳管</span><span id="caEnabledBadge" class="badge">已暂停</span></div>
@@ -45,17 +127,38 @@
           <input type="checkbox" id="caNetworkInput" style="width:16px;height:16px;margin-top:3px" />
           <span><b>允许远程修改网络/IP（独立高风险开关，默认关闭）</b><span class="stat-label" style="display:block;margin-top:2px">即使远程群控已开启，此开关未开启时库存中的网络能力仍为 false，服务端预检和站点最终执行都会拒绝。开启前请确认现场可恢复；操作仍需管理员在服务端页面提交并确认高风险提示。</span></span>
         </label>
-        <div class="card" style="margin:0 0 12px;padding:12px;background:var(--bg2,transparent)">
-          <div class="card-title" style="font-size:15px">站点本地矿池模板（钱包/矿工名模板/密码只留本机）</div>
-          <div class="stat-label" style="margin:4px 0 8px">服务端只接收模板 ID 与名称，管理员选择模板后，站点执行时才会在本机读取实际矿池参数。请确认本机文件权限仅当前系统用户可读。</div>
-          <div class="row" style="gap:8px;flex-wrap:wrap">
-            <input id="caTplName" placeholder="模板名称（最多 64 字）" maxlength="64" style="width:170px" />
-            <input id="caTplUrl" placeholder="stratum+tcp://pool.example:3333" maxlength="300" style="width:245px" />
-            <input id="caTplUser" placeholder="矿工名模板 wallet.{ip3}" maxlength="256" style="width:210px" />
-            <input id="caTplPass" type="password" autocomplete="new-password" placeholder="矿池密码（保存后不回显）" maxlength="256" style="width:190px" />
-            <button type="button" class="btn-sm btn-primary" id="caTplSave">保存模板</button>
+        <div class="ca-tpl-panel">
+          <div class="card-title" style="font-size:15px">站点本地矿池模板（钱包 / 矿工名模板 / 密码只留本机）</div>
+          <div class="stat-label" style="margin:4px 0 10px">服务端只同步模板 ID 与名称，管理员选择模板后，站点执行时才会在本机读取实际矿池参数。模板内容仅保存在本机，密码保存后不回显。</div>
+          <div class="ca-tpl-grid">
+            <div class="ca-tpl-field">
+              <label for="caTplName">模板名称 <span class="ca-tpl-req">*</span></label>
+              <input id="caTplName" placeholder="例：BTC 主池（蚂蚁）" maxlength="64" autocomplete="off" />
+              <div class="ca-tpl-help">服务端管理员选择模板时看到的名字；只同步名称与模板 ID，建议包含币种和用途，最多 64 字。</div>
+            </div>
+            <div class="ca-tpl-field">
+              <label for="caTplUrl">矿池地址 <span class="ca-tpl-req">*</span></label>
+              <input id="caTplUrl" class="mono" placeholder="stratum+tcp://btc.f2pool.com:1314" maxlength="300" autocomplete="off" spellcheck="false" />
+              <div class="ca-tpl-help">完整填写协议、主机和端口，需与矿机实际支持的矿池地址一致（例：stratum+tcp://btc.f2pool.com:1314）。</div>
+            </div>
+            <div class="ca-tpl-field">
+              <label for="caTplUser">矿工名 / 钱包模板 <span class="ca-tpl-opt">可选</span></label>
+              <input id="caTplUser" class="mono" placeholder="wallet.{ip4}" maxlength="256" autocomplete="off" spellcheck="false" />
+              <div class="ca-tpl-help">填写钱包地址或子账户模板，支持 {ip4}、{ip3}、{tag}、{mac4} 等占位符，例如 wallet.{ip3}x{ip4}。</div>
+            </div>
+            <div class="ca-tpl-field">
+              <label for="caTplPass">矿池密码 <span class="ca-tpl-opt">可选</span></label>
+              <input id="caTplPass" type="password" autocomplete="new-password" placeholder="留空表示无密码" maxlength="256" />
+              <div class="ca-tpl-help" id="caTplPassHelp">只保存在站点本机，保存后不回显；留空表示无密码。</div>
+            </div>
           </div>
-          <div id="caTplList" style="margin-top:8px"></div>
+          <div id="caTplFormErr" class="stat-label hidden" style="color:var(--red);margin-top:8px" role="alert"></div>
+          <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center">
+            <button type="button" class="btn-sm btn-primary" id="caTplSave">保存模板</button>
+            <button type="button" class="btn-sm hidden" id="caTplCancel">取消编辑</button>
+            <span class="stat-label" id="caTplModeHint">新建本地模板</span>
+          </div>
+          <div id="caTplList" style="margin-top:12px"></div>
         </div>
         <div class="row" style="gap:8px;flex-wrap:wrap">
           <button type="button" class="btn-sm" id="caRefreshBtn">刷新状态</button>
@@ -63,12 +166,12 @@
         </div>
         <div class="stat-label" style="margin-top:10px;line-height:1.7">安全说明：本地只保存 Ed25519 私钥与执行回执（仅当前系统用户可读）；服务端只保存公钥。接入码、私钥和签名不会显示在本页面或写入日志。暂停或解除纳管首先在本地生效；解除时若通知服务端失败，请管理员在后台撤销该代理。</div>
       </div>`;
-    const enrollBtn = document.getElementById("caEnrollBtn");
-    const enableInput = document.getElementById("caEnabledInput");
-    const networkInput = document.getElementById("caNetworkInput");
+    const enrollBtn = $("caEnrollBtn");
+    const enableInput = $("caEnabledInput");
+    const networkInput = $("caNetworkInput");
     enrollBtn.addEventListener("click", async () => {
       if (busy) return;
-      const input = document.getElementById("caTokenInput");
+      const input = $("caTokenInput");
       const token = input.value.trim();
       if (!token) return C.toast("请输入一次性接入码", true);
       busy = true;
@@ -131,31 +234,10 @@
         busy = false;
       }
     });
-    document.getElementById("caTplSave").addEventListener("click", async () => {
-      if (busy) return;
-      busy = true;
-      try {
-        const name = document.getElementById("caTplName").value.trim();
-        const url = document.getElementById("caTplUrl").value.trim();
-        const user = document.getElementById("caTplUser").value.trim();
-        const pass = document.getElementById("caTplPass").value;
-        if (!name || !url) throw new Error("请填写模板名称与矿池 URL");
-        const d = await C.api("/api/control-agent/pool-templates", "POST", { name, pools: [{ url, user_template: user, pass }] });
-        if (!d.ok) throw new Error(d.error || "保存矿池模板失败");
-        document.getElementById("caTplName").value = "";
-        document.getElementById("caTplUrl").value = "";
-        document.getElementById("caTplUser").value = "";
-        document.getElementById("caTplPass").value = "";
-        C.toast("矿池模板已仅保存在本机");
-        loadTemplates();
-      } catch (e) {
-        C.toast(e.message || "保存矿池模板失败", true);
-      } finally {
-        busy = false;
-      }
-    });
-    document.getElementById("caRefreshBtn").addEventListener("click", () => refresh(true));
-    document.getElementById("caUnenrollBtn").addEventListener("click", async () => {
+    $("caTplSave").addEventListener("click", saveTemplate);
+    $("caTplCancel").addEventListener("click", resetTemplateForm);
+    $("caRefreshBtn").addEventListener("click", () => refresh(true));
+    $("caUnenrollBtn").addEventListener("click", async () => {
       if (busy || !window.confirm("确认解除纳管？本地私钥与执行回执会被删除；若无法通知服务端，请管理员手动撤销。")) return;
       busy = true;
       try {
@@ -171,10 +253,62 @@
         busy = false;
       }
     });
+    renderVersionTitle();
+  }
+
+  async function saveTemplate() {
+    if (busy) return;
+    const name = ($("caTplName").value || "").trim();
+    const url = ($("caTplUrl").value || "").trim();
+    const user = ($("caTplUser").value || "").trim();
+    const pass = $("caTplPass").value || "";
+    setTplFormError("");
+    if (!name) {
+      setTplFormError("请填写模板名称");
+      C.toast("请填写模板名称", true);
+      $("caTplName").focus();
+      return;
+    }
+    if (!url) {
+      setTplFormError("请填写矿池地址");
+      C.toast("请填写矿池地址", true);
+      $("caTplUrl").focus();
+      return;
+    }
+    if (/\s/.test(url)) {
+      setTplFormError("矿池地址不能包含空白字符");
+      C.toast("矿池地址不能包含空白字符", true);
+      $("caTplUrl").focus();
+      return;
+    }
+    const isEdit = !!editingID;
+    const payload = {
+      name: name,
+      pools: [{ url: url, user_template: user, pass: pass }].concat(editingExtraPools),
+    };
+    if (isEdit) payload.id = editingID;
+    busy = true;
+    const saveBtn = $("caTplSave");
+    if (saveBtn) saveBtn.disabled = true;
+    try {
+      const d = await C.api("/api/control-agent/pool-templates", "POST", payload);
+      if (!d.ok) throw new Error(d.error || "保存矿池模板失败");
+      resetTemplateForm();
+      if (Array.isArray(d.templates)) renderTemplates(d.templates);
+      else await loadTemplates();
+      C.toast(isEdit ? "矿池模板已更新（仅保存在本机）" : "矿池模板已保存（仅保存在本机）");
+    } catch (e) {
+      const msg = (e && e.message) || "保存矿池模板失败";
+      setTplFormError(msg);
+      C.toast(msg, true);
+    } finally {
+      busy = false;
+      if (saveBtn) saveBtn.disabled = false;
+    }
   }
 
   function setBadge(id, text, cls) {
-    const el = document.getElementById(id);
+    const el = $(id);
     if (!el) return;
     el.textContent = text;
     el.className = "badge" + (cls ? " " + cls : "");
@@ -187,23 +321,23 @@
     const enabled = !!s.remote_control_enabled;
     setBadge("caEnrollBadge", enrolled ? "已纳管" : "未纳管", enrolled ? "b-green" : "b-gray");
     setBadge("caEnabledBadge", enabled ? "已开启" : "已暂停", enabled ? "b-blue" : "b-gray");
-    document.getElementById("caAgentId").textContent = s.agent_id || "—";
-    document.getElementById("caSite").textContent = s.site_name ? `${s.site_name}${s.site_id ? " · " + s.site_id : ""}` : "—";
-    document.getElementById("caServerId").textContent = s.server_id || "—";
-    document.getElementById("caLastSuccess").textContent = s.last_success_at_ts ? C.fmtStamp(s.last_success_at_ts, "—") : "尚未同步";
-    document.getElementById("caPending").textContent = String(s.pending_local_receipts || 0);
-    const enrollRow = document.getElementById("caEnrollRow");
+    $("caAgentId").textContent = s.agent_id || "—";
+    $("caSite").textContent = s.site_name ? `${s.site_name}${s.site_id ? " · " + s.site_id : ""}` : "—";
+    $("caServerId").textContent = s.server_id || "—";
+    $("caLastSuccess").textContent = s.last_success_at_ts ? C.fmtStamp(s.last_success_at_ts, "—") : "尚未同步";
+    $("caPending").textContent = String(s.pending_local_receipts || 0);
+    const enrollRow = $("caEnrollRow");
     enrollRow.classList.toggle("hidden", enrolled);
-    const input = document.getElementById("caEnabledInput");
+    const input = $("caEnabledInput");
     input.checked = enabled;
     input.disabled = busy || !enrolled || !s.ready;
-    const netInput = document.getElementById("caNetworkInput");
+    const netInput = $("caNetworkInput");
     netInput.checked = !!s.allow_remote_network;
     netInput.disabled = busy || !enrolled || !s.ready;
-    const unenroll = document.getElementById("caUnenrollBtn");
+    const unenroll = $("caUnenrollBtn");
     unenroll.classList.toggle("hidden", !enrolled);
     unenroll.disabled = busy;
-    const errBox = document.getElementById("caError");
+    const errBox = $("caError");
     const errs = [];
     if (s.init_error) errs.push("本地凭据/回执异常：" + s.init_error);
     if (!s.transport_ready) errs.push("当前 Mux 隧道未启用；ControlAgent 不会降级到非 Mux 通道。");
@@ -213,45 +347,112 @@
     errBox.classList.toggle("hidden", errs.length === 0);
   }
 
+  function slotDetailHTML(slot) {
+    const s = slot || {};
+    const user = String(s.user_template || "").trim();
+    const pass = s.pass_set
+      ? '<span class="ca-tpl-state-set">已设置（不回显）</span>'
+      : '<span class="ca-tpl-state-unset">未设置</span>';
+    const userHTML = user
+      ? C.esc(user)
+      : '<span class="ca-tpl-state-unset">未设置</span>';
+    return '<div class="ca-tpl-detail-grid">' +
+      '<div class="ca-tpl-detail-label">矿池地址</div><div class="ca-tpl-detail-val ca-tpl-mono">' + C.esc(s.url || "未填写") + '</div>' +
+      '<div class="ca-tpl-detail-label">矿工名模板</div><div class="ca-tpl-detail-val ca-tpl-mono">' + userHTML + '</div>' +
+      '<div class="ca-tpl-detail-label">矿池密码</div><div class="ca-tpl-detail-val">' + pass + '</div>' +
+      '</div>';
+  }
+
   function renderTemplates(items) {
-    const root = document.getElementById("caTplList");
+    const root = $("caTplList");
     if (!root) return;
+    const list = Array.isArray(items) ? items : [];
+    if (editingID && !list.some(function (t) { return t && t.id === editingID; })) {
+      resetTemplateForm();
+    }
     root.textContent = "";
-    if (!Array.isArray(items) || !items.length) {
-      const empty = document.createElement("span");
-      empty.className = "stat-label";
-      empty.textContent = "尚无本地矿池模板。模板只保存在站点本机，服务端仅收到 ID 与名称摘要。";
+    if (!list.length) {
+      const empty = document.createElement("div");
+      empty.className = "ca-tpl-empty";
+      empty.textContent = "尚无本地矿池模板。请在上方填写模板名称与矿池地址并保存；模板内容只保存在本机，服务端仅收到 ID 与名称。";
       root.appendChild(empty);
       return;
     }
-    for (const t of items) {
-      const row = document.createElement("div");
-      row.className = "row";
-      row.style.cssText = "gap:8px;margin-top:6px;flex-wrap:wrap";
-      const label = document.createElement("span");
-      const first = t.pools && t.pools[0] ? t.pools[0] : {};
-      label.textContent = `${t.name || "未命名"} · ${first.url || "—"} · 密码${first.pass_set ? "已设置" : "未设置"} · ${t.id || ""}`;
-      row.appendChild(label);
-      const del = document.createElement("button");
-      del.type = "button";
-      del.className = "btn-sm";
-      del.textContent = "删除模板";
-      del.addEventListener("click", async () => {
-        if (busy || !window.confirm("确认删除该站点本地矿池模板？已排队任务如果引用该模板将跳过并报告缺失，不会回退到明文通道。")) return;
-        busy = true;
-        try {
-          const d = await C.api("/api/control-agent/pool-templates/delete", "POST", { id: t.id });
-          if (!d.ok) throw new Error(d.error || "删除矿池模板失败");
-          renderTemplates(d.templates || []);
-          C.toast("本地矿池模板已删除");
-        } catch (e) {
-          C.toast(e.message || "删除矿池模板失败", true);
-        } finally {
-          busy = false;
-        }
-      });
-      row.appendChild(del);
-      root.appendChild(row);
+    const head = document.createElement("div");
+    head.className = "ca-tpl-list-head";
+    head.textContent = "已保存模板（" + list.length + "）";
+    root.appendChild(head);
+    for (const t of list) {
+      const tpl = t || {};
+      const pools = Array.isArray(tpl.pools) ? tpl.pools : [];
+      const card = document.createElement("div");
+      card.className = "ca-tpl-card";
+      let poolsHTML = "";
+      if (pools.length > 1) {
+        poolsHTML =
+          '<div class="ca-tpl-detail-grid" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border)">' +
+          '<div class="ca-tpl-detail-label">矿池槽位</div><div class="ca-tpl-detail-val">' + pools.length + ' 个（表单编辑第 1 个，其余保持不变）</div>' +
+          '</div><ul class="ca-tpl-slots">' +
+          pools.map(function (slot, idx) {
+            const title = idx === 0 ? "主矿池" : "备用矿池 " + idx;
+            return '<li class="ca-tpl-slot"><div class="ca-tpl-slot-title">' + C.esc(title) + '</div>' + slotDetailHTML(slot) + '</li>';
+          }).join("") +
+          '</ul>';
+      } else {
+        const first = pools[0] || {};
+        const passHTML = first.pass_set
+          ? '<span class="ca-tpl-state-set">已设置（不回显）</span>'
+          : '<span class="ca-tpl-state-unset">未设置</span>';
+        const userHTML = String(first.user_template || "").trim()
+          ? C.esc(first.user_template)
+          : '<span class="ca-tpl-state-unset">未设置</span>';
+        poolsHTML =
+          '<div class="ca-tpl-detail-grid">' +
+          '<div class="ca-tpl-detail-label">矿池地址</div><div class="ca-tpl-detail-val ca-tpl-mono">' + C.esc(first.url || "未填写") + '</div>' +
+          '<div class="ca-tpl-detail-label">矿工名模板</div><div class="ca-tpl-detail-val ca-tpl-mono">' + userHTML + '</div>' +
+          '<div class="ca-tpl-detail-label">矿池密码</div><div class="ca-tpl-detail-val">' + passHTML + '</div>' +
+          '<div class="ca-tpl-detail-label">矿池槽位</div><div class="ca-tpl-detail-val">1 个</div>' +
+          '</div>';
+      }
+      card.innerHTML =
+        '<div class="ca-tpl-card-head">' +
+          '<div class="ca-tpl-card-main">' +
+            '<div class="ca-tpl-card-name">' + C.esc(tpl.name || "未命名模板") + '</div>' +
+            '<div class="ca-tpl-card-id">模板 ID：' + C.esc(tpl.id || "—") + '</div>' +
+          '</div>' +
+          '<div class="ca-tpl-card-actions">' +
+            '<button type="button" class="btn-sm" data-ca-tpl-edit>编辑模板</button>' +
+            '<button type="button" class="btn-sm" data-ca-tpl-del style="color:var(--red)">删除模板</button>' +
+          '</div>' +
+        '</div>' + poolsHTML;
+      const editBtn = card.querySelector("[data-ca-tpl-edit]");
+      const delBtn = card.querySelector("[data-ca-tpl-del]");
+      if (editBtn) {
+        editBtn.addEventListener("click", function () {
+          if (busy) return;
+          startEditTemplate(tpl);
+        });
+      }
+      if (delBtn) {
+        delBtn.addEventListener("click", async function () {
+          if (busy) return;
+          if (!window.confirm("确认删除模板「" + (tpl.name || "未命名") + "」？已排队任务如果引用该模板将跳过并报告缺失，不会回退到明文通道。")) return;
+          busy = true;
+          try {
+            const d = await C.api("/api/control-agent/pool-templates/delete", "POST", { id: tpl.id });
+            if (!d.ok) throw new Error(d.error || "删除矿池模板失败");
+            if (editingID === tpl.id) resetTemplateForm();
+            if (Array.isArray(d.templates)) renderTemplates(d.templates);
+            else await loadTemplates();
+            C.toast("本地矿池模板已删除");
+          } catch (e) {
+            C.toast(e.message || "删除矿池模板失败", true);
+          } finally {
+            busy = false;
+          }
+        });
+      }
+      root.appendChild(card);
     }
   }
 
@@ -267,11 +468,13 @@
 
   async function refresh(manual) {
     if (busy) return;
+    renderVersionTitle();
     try {
       const d = await C.api("/api/control-agent/status");
       if (!d.ok) throw new Error(d.error || "读取群控接入状态失败");
       status = d.status || {};
       renderStatus();
+      renderVersionTitle();
       loadTemplates();
       if (manual) C.toast("群控接入状态已刷新");
     } catch (e) {
@@ -281,12 +484,13 @@
 
   function onShow() {
     skeleton();
+    renderVersionTitle();
     refresh(false);
   }
   window.AeroControlPanel = { onShow, refresh };
   if (C.getActiveView() === "fleet") onShow();
   setInterval(() => {
-    const login = document.getElementById("cliLoginView");
+    const login = $("cliLoginView");
     if (C.getActiveView() === "fleet" && login && login.classList.contains("hidden")) refresh(false);
   }, 5000);
 })();

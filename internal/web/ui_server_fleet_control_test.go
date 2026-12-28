@@ -66,7 +66,7 @@ func TestClientControlPanelStaticContract(t *testing.T) {
 	html := string(ClientHTML)
 	js := string(ClientControlJS)
 	for _, want := range []string{
-		`id="controlAgentMount"`, `assets/client_control.js?v=2.0.0`,
+		`id="controlAgentMount"`, `assets/client_control.js?v=2.0.1`,
 		`window.AeroControlPanel`, `window.AeroControlPanel.onShow()`,
 	} {
 		if !strings.Contains(html, want) {
@@ -77,15 +77,19 @@ func TestClientControlPanelStaticContract(t *testing.T) {
 		`/api/control-agent/status`, `/api/control-agent/enroll`,
 		`/api/control-agent/enabled`, `/api/control-agent/unenroll`,
 		`/api/control-agent/network-enabled`, `/api/control-agent/pool-templates`,
-		`caNetworkInput`, `caTplSave`, `allow_remote_network`,
+		`caNetworkInput`, `caTplSave`, `caTplCancel`, `caTplFormErr`, `allow_remote_network`,
 		`input.value = ""`, `不会自动开启远程群控`, `fmtStamp(`, `textContent`,
 		`默认关闭`, `不会回退明文或非 Mux 通道`,
+		`caPanelTitle`, `verTag`, `服务端群控接入`,
+		`ca-tpl-panel`, `模板名称`, `矿池地址`, `矿工名 / 钱包模板`, `矿池密码`, `矿工名模板`,
+		`已保存模板（`, `编辑模板`, `删除模板`, `更新模板`, `取消编辑`,
+		`已设置（不回显）`, `未设置`, `startEditTemplate`, `renderVersionTitle`,
 	} {
 		if !strings.Contains(js, want) {
 			t.Fatalf("client_control.js missing contract %q", want)
 		}
 	}
-	for _, forbidden := range []string{`private_key_seed`, `document.cookie`, `eval(`, `http://`, `https://`, `localStorage.setItem("caToken`} {
+	for _, forbidden := range []string{`private_key_seed`, `document.cookie`, `eval(`, `http://`, `https://`, `localStorage.setItem("caToken`, `服务端群控接入 · v1.7`} {
 		if strings.Contains(js, forbidden) {
 			t.Fatalf("client_control.js contains forbidden contract %q", forbidden)
 		}

@@ -3,6 +3,11 @@
 All notable changes to AeroTunnel are documented here.
 The project uses a unified product version for server and client releases.
 
+## v2.0.1
+- **客户端「服务端群控接入」版本显示修正**：标题改为读取客户端实际版本号（显示为「服务端群控接入 · v2.0.1」），不再写死为 v1.7；同步更新 `client_control.js` 资源版本避免旧缓存。
+- **站点本地矿池模板表单逐项说明**：模板表单改为两列（移动端单列）带标签布局，逐项说明模板名称（同步给管理员选择、最多 64 字）、矿池地址（完整协议/主机/端口示例）、矿工名/钱包模板（可选，支持 `{ip4}`、`{ip3}`、`{tag}`、`{mac4}` 等占位符及示例）、矿池密码（可选，只存本机、不回显；新建留空表示无密码，编辑留空保持原密码）；增加字段级中文错误提示与取消编辑。
+- **已保存模板详情卡片与编辑**：已保存模板改为信息卡片，显示模板名称、模板 ID、矿池地址、矿工名模板、矿池密码状态（已设置/未设置，绝不回显密码）与矿池槽位数量；新增「编辑模板」（复用既有本机接口，`id` 不变、密码留空保持原密码，多槽位模板保留其余槽位）与「删除模板」；空状态与移动端适配优化。不涉及 API/协议/存储格式变化；`node scripts/verify.js` 全绿并补充客户端面板无头浏览器回归。
+
 ## v2.0.0
 - **2.0 矿场管理功能授权（离线 License）**：新增纯标准库 `internal/license`（安装码、`AT2.` Ed25519 签名授权码、功能开关、试用/到期/7 天宽限期、状态评估、`data/license.json` 0600 持久化）；新增厂商离线工具 `cmd/aerotunnel-license-tool`。服务端「矿场管理」按 `fleet_asic` / `fleet_gpu` 功能授权，不限制站点/矿机/GPU 主机数量；未授权/过期时保留只读查看但拒绝纳管、任务创建/确认、设置修改与 Mux 控制流同步，管理员后台新增「授权」入口/横幅/激活弹窗及 `/api/license/status`、`/api/license/activate`，授权弹窗内置购买/续费/升级指引、USDT-TRC20 收款码与地址复制、QQ 联系入口（不显示价格、不提供在线支付或自动发码，具体套餐与价格由 QQ 人工确认）；客户端免费（可作为 GPU 网关），不校验客户端 License。详见 `docs/LICENSE.md`。
 - **矿场群控强制绑定 Mux 加密隧道（安全加固）**：客户端配置加载与保存时，只要 `mux_enabled=false` 就自动清除并落盘 `remote_control_enabled`、`allow_remote_network`、`gpu_gateway_enabled`、`gpu_allow_tuning`、`gpu_allow_host_reboot`，同时唤醒群控代理与 GPU 网关停止轮询；本地开启远程网络、GPU 调参或 GPU 主机重启前也会强制校验 Mux 已启用。`ControlAgent` / `GPUGateway` 每次打开控制流仍强制 `route=mux`，非 Mux 直接拒绝且不回落；服务端仅 Mux 会话的 `targetPort=0` 进入群控/GPU 控制路由，非 Mux 的 `targetPort=0` 仅作加密探针并关闭，新增回归测试确认其无法向控制 Hub 投递信封。同步更新 `docs/FLEET-CONTROL.md`、`docs/GPU-CONTROL.md`。
