@@ -786,6 +786,44 @@ details.fc-miners-note summary{cursor:pointer;font-size:11px;color:var(--muted);
   .fc-task-status{bottom:128px!important}
   .toast{bottom:128px}
 }
+/* 矿场管理授权弹窗：购买 / 续费面板 */
+#licenseModal{z-index:85}
+#licenseModal .card-head{align-items:flex-start;flex-wrap:nowrap;margin-bottom:12px}
+#licenseModal .card-head>div:first-child{flex:1 1 auto;min-width:0}
+#licenseModal .btn-icon{flex:0 0 auto}
+.license-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,330px);gap:16px;align-items:start}
+.license-col{min-width:0}
+.license-pay{border:1px solid var(--border);border-radius:16px;padding:14px;background:var(--surface-solid)}
+.license-pay-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.license-pay-title{font-size:14px;font-weight:700;color:var(--text)}
+.license-pay-badge{font-size:11px;padding:2px 7px;border-radius:999px;background:var(--blue-soft);color:var(--blue);font-weight:600;white-space:nowrap}
+.license-pay-steps{margin:4px 0 12px;padding-left:18px;color:var(--text-2);font-size:12px;line-height:1.65}
+.license-pay-steps li{margin:2px 0}
+.license-pay-steps b{color:var(--text)}
+.license-pay-qr-wrap{display:flex;flex-direction:column;align-items:stretch;gap:10px;padding:12px;border-radius:12px;background:#0b0f16;border:1px solid rgba(255,255,255,.08)}
+.license-pay-qr{width:176px;height:176px;flex:0 0 auto;border-radius:8px;display:block;background:#0b0f16;margin:0 auto}
+.license-pay-info{flex:0 0 auto;min-width:0;width:100%;color:#f5f5f7}
+.license-pay-label{font-size:11px;color:#8e8e93;letter-spacing:.04em;margin-bottom:2px}
+.license-pay-net{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:999px;background:rgba(48,209,88,.16);color:#30d158;font-size:11px;font-weight:700;margin-bottom:6px}
+.license-pay-addr{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:4px}
+.license-pay-addr code{flex:1 1 180px;min-width:0;font-family:ui-monospace,Consolas,monospace;font-size:11.5px;line-height:1.45;word-break:break-all;color:#f5f5f7;user-select:all}
+.license-pay-copy{flex:0 0 auto;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.1);color:#f5f5f7;border-radius:8px;padding:5px 8px;font-size:11px;cursor:pointer;white-space:nowrap}
+.license-pay-copy:hover{background:rgba(255,255,255,.2)}
+.license-pay-copy.light{border-color:var(--border-strong);background:var(--surface-2);color:var(--text)}
+.license-pay-copy.light:hover{background:var(--surface-3)}
+.license-pay-warn{margin:8px 0 0;color:#ffd60a;font-size:11px;line-height:1.55}
+.license-pay-warn b{color:#ff9f0a}
+.license-pay-contact{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:10px;padding-top:10px;border-top:1px solid var(--border);font-size:12px;color:var(--text-2)}
+.license-pay-qq{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.license-pay-qq b{font-size:15px;color:var(--text);font-variant-numeric:tabular-nums}
+.license-pay-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.license-pay-link{color:var(--blue);font-weight:600;text-decoration:none;white-space:nowrap}
+.license-pay-link:hover{text-decoration:underline}
+.license-pay-note{margin:8px 0 0;color:var(--muted);font-size:11px;line-height:1.55}
+@media(max-width:760px){
+  .license-grid{grid-template-columns:minmax(0,1fr)}
+  .license-pay-qr{width:164px;height:164px}
+}
 </style>
 </head>
 <body>
@@ -2387,7 +2425,7 @@ details.fc-miners-note summary{cursor:pointer;font-size:11px;color:var(--muted);
 </div>
 
 <div id="licenseModal" class="modal-mask hidden" role="dialog" aria-modal="true" aria-labelledby="licenseModalTitle">
-  <div class="sheet" style="max-width:660px;max-height:90vh;overflow-y:auto">
+  <div class="sheet" style="max-width:920px;max-height:90vh;overflow-y:auto">
     <div class="card-head">
       <div>
         <div class="card-title" id="licenseModalTitle">矿场管理授权</div>
@@ -2396,21 +2434,57 @@ details.fc-miners-note summary{cursor:pointer;font-size:11px;color:var(--muted);
       <button type="button" class="btn-icon" id="licenseModalClose" aria-label="关闭">✕</button>
     </div>
     <div id="licenseStatusBox" class="card" style="padding:12px 14px;margin:10px 0;line-height:1.6;font-size:13px"></div>
-    <div class="field" style="margin-top:10px">
-      <label for="licenseInstallId">服务器安装码（发给供应商生成授权码）</label>
-      <div class="row" style="gap:8px;flex-wrap:nowrap">
-        <input id="licenseInstallId" readonly style="flex:1 1 auto;font-family:ui-monospace,Consolas,monospace" />
-        <button type="button" class="btn-sm" id="licenseCopyInstallBtn" style="flex:0 0 auto">复制</button>
+    <div class="license-grid">
+      <div class="license-col">
+        <div class="field" style="margin-top:0">
+          <label for="licenseInstallId">服务器安装码（发给供应商生成授权码）</label>
+          <div class="row" style="gap:8px;flex-wrap:nowrap">
+            <input id="licenseInstallId" readonly style="flex:1 1 auto;font-family:ui-monospace,Consolas,monospace" />
+            <button type="button" class="btn-sm" id="licenseCopyInstallBtn" style="flex:0 0 auto">复制</button>
+          </div>
+        </div>
+        <div class="field" style="margin-top:10px">
+          <label for="licenseCodeInput">授权码（AT2. 开头，可粘贴整段）</label>
+          <textarea id="licenseCodeInput" rows="5" placeholder="粘贴供应商提供的授权码..." style="width:100%;font-family:ui-monospace,Consolas,monospace;font-size:12px"></textarea>
+        </div>
+        <div id="licenseActivateMsg" class="stat-label" style="min-height:20px;line-height:1.5"></div>
+        <div class="row" style="justify-content:space-between;margin-top:10px;flex-wrap:wrap">
+          <span class="stat-label" style="line-height:1.5">到期后保留只读查看与 7 天续费宽限期；激活新授权码即可续期。</span>
+          <button type="button" class="btn-primary" id="licenseActivateBtn">激活 / 续期</button>
+        </div>
       </div>
-    </div>
-    <div class="field" style="margin-top:10px">
-      <label for="licenseCodeInput">授权码（AT2. 开头，可粘贴整段）</label>
-      <textarea id="licenseCodeInput" rows="4" placeholder="粘贴供应商提供的授权码..." style="width:100%;font-family:ui-monospace,Consolas,monospace;font-size:12px"></textarea>
-    </div>
-    <div id="licenseActivateMsg" class="stat-label" style="min-height:20px;line-height:1.5"></div>
-    <div class="row" style="justify-content:space-between;margin-top:10px;flex-wrap:wrap">
-      <span class="stat-label" style="line-height:1.5">到期后保留只读查看与 7 天续费宽限期；激活新授权码即可续期。</span>
-      <button type="button" class="btn-primary" id="licenseActivateBtn">激活 / 续期</button>
+      <aside class="license-col license-pay" aria-label="购买与续费">
+        <div class="license-pay-head">
+          <span class="license-pay-title">购买 / 续费 / 升级</span>
+          <span class="license-pay-badge">人工收款 · 人工发码</span>
+        </div>
+        <ol class="license-pay-steps">
+          <li>复制左侧<b>安装码</b>，联系 QQ 确认所需功能与期限。</li>
+          <li>通过下方 USDT-TRC20 收款码付款；其他付款方式请 QQ 联系。</li>
+          <li>把「安装码 + 付款凭证 + 客户名称 + 所需功能」发给 QQ，等待人工回复授权码。</li>
+          <li>将授权码粘贴到左侧输入框，点击「激活 / 续期」。</li>
+        </ol>
+        <div class="license-pay-qr-wrap">
+          <img class="license-pay-qr" id="licensePaymentQR" src="assets/license_payment_qr.png" width="378" height="378" alt="USDT-TRC20 收款二维码" loading="lazy">
+          <div class="license-pay-info">
+            <span class="license-pay-net">TRC20 · Tron</span>
+            <div class="license-pay-label">USDT 收款地址</div>
+            <div class="license-pay-addr">
+              <code id="licenseUsdtAddress">TG8ejnv4Uifz5NXfMnap33r2hJ8FjXEjYy</code>
+              <button type="button" class="license-pay-copy" id="licenseCopyUsdtAddrBtn">复制地址</button>
+            </div>
+            <p class="license-pay-warn"><b>仅支持 TRC20 网络 USDT</b>，请勿使用 ERC20/BEP20 等其他网络。</p>
+          </div>
+        </div>
+        <div class="license-pay-contact">
+          <span class="license-pay-qq">QQ：<b id="licenseQQText">3440413</b></span>
+          <span class="license-pay-actions">
+            <button type="button" class="license-pay-copy light" id="licenseCopyQQBtn">复制 QQ</button>
+            <a class="license-pay-link" id="licenseQQLink" href="https://wpa.qq.com/msgrd?v=3&uin=3440413&site=qq&menu=yes" target="_blank" rel="noopener">打开 QQ 对话</a>
+          </span>
+        </div>
+        <p class="license-pay-note">价格与套餐请 QQ 咨询确认；本页不提供在线支付或自动发码。激活遇到问题可将安装码与错误提示发给 QQ。</p>
+      </aside>
     </div>
   </div>
 </div>
@@ -4471,6 +4545,6 @@ setInterval(() => {
 </script>
 <script src="assets/server_fleet_control.js?v=2.0.0-fleet5"></script>
 <script src="assets/server_gpu_control.js?v=2.0.0-gpu1"></script>
-<script src="assets/server_license.js?v=2.0.0-license1"></script>
+<script src="assets/server_license.js?v=2.0.0-license2"></script>
 </body>
 </html>

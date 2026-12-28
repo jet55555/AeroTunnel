@@ -238,6 +238,12 @@ func (p *PanelServer) route(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write(web.ServerLicenseJS)
 		return
 	}
+	if path == "/assets/license_payment_qr.png" {
+		w.Header().Set("Content-Type", "image/png")
+		w.Header().Set("Cache-Control", "no-store")
+		_, _ = w.Write(web.LicensePaymentQRPNG)
+		return
+	}
 
 	if !strings.HasPrefix(path, "/api/") {
 		w.WriteHeader(http.StatusNotFound)

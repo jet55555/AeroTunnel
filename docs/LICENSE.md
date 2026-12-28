@@ -74,7 +74,7 @@ go run ./cmd/aerotunnel-license-tool verify -code "AT2..." -install-id inst_0123
 
 ## 4. 服务端管理与 API
 
-- 管理后台：顶部「授权」按钮与未授权/即将到期/宽限期顶部横幅；弹窗显示状态、客户、功能、到期时间、安装码，并提供授权码粘贴激活/续期。
+- 管理后台：顶部「授权」按钮与未授权/即将到期/宽限期顶部横幅；弹窗显示状态、客户、功能、到期时间、安装码，并提供授权码粘贴激活/续期；弹窗右侧内置「购买 / 续费 / 升级」面板（人工收款、人工发码流程、USDT-TRC20 收款码与地址复制、QQ 联系/复制/打开对话），不显示价格、不提供在线支付或自动发码；具体套餐与价格由 QQ 人工确认。
 - `GET /api/license/status`：管理员会话鉴权；返回 `state`、`active`、`install_id`、`license_id`、`customer`、`edition`、`features`、`issued_at`、`expires_at`、`grace_until`、`days_remaining`、`trial`、`managed` 等。
 - `POST /api/license/activate`：管理员会话鉴权；请求 `{"code":"AT2..."}`；校验签名、安装码和到期时间并持久化。
 - 写接口门禁：未授权/过期时返回 HTTP 403 与 `error_code`：
@@ -85,10 +85,10 @@ go run ./cmd/aerotunnel-license-tool verify -code "AT2..." -install-id inst_0123
 ## 5. 交付与收款流程（第一阶段）
 
 1. 客户部署服务端或在托管实例中打开管理后台，进入「授权」弹窗复制安装码；
-2. 客户通过收款码付款（微信/支付宝或 USDT-TRC20）并提供安装码、套餐、期限、客户名称；
-3. 厂商用 `license-tool gen` 签发授权码并交付；
+2. 客户通过弹窗内「购买 / 续费 / 升级」面板的 QQ 联系供应商，确认套餐、期限与最终价格；通过 USDT-TRC20 收款码付款（其他付款方式以 QQ 确认为准）；
+3. 厂商人工核对到账后，使用 `license-tool gen` 签发授权码并交付；
 4. 客户粘贴激活，后台显示有效与功能列表。
-5. 后续可选二期：私有授权服务 + USDT-TRC20 订单监听自动发码，不放进公开仓库。
+5. 后续可选二期：私有授权服务 + USDT-TRC20 订单监听自动发码，不放进公开仓库（当前不自动发码，价格也不写进程序代码）。
 
 ## 6. 安全注意事项
 

@@ -134,6 +134,51 @@
       btn.disabled = false;
     }
   }
+  function copyText(text, okMsg, btn) {
+    if (!text) return;
+    var original = btn ? btn.textContent : '';
+    function onOk() {
+      if (typeof toast === 'function') toast(okMsg);
+      if (btn && original) {
+        btn.textContent = '已复制';
+        window.clearTimeout(btn._copyTimer);
+        btn._copyTimer = window.setTimeout(function () { btn.textContent = original; }, 1400);
+      }
+    }
+    function fallback() {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      ta.style.top = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      document.body.removeChild(ta);
+      if (ok) onOk();
+      else if (typeof toast === 'function') toast('复制失败，请手动选择复制');
+    }
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(onOk, fallback);
+        return;
+      }
+    } catch (e) {}
+    fallback();
+  }
+  function bindCopy(btnId, sourceId, okMsg) {
+    var btn = $(btnId);
+    if (!btn) return;
+    btn.onclick = function () {
+      var src = $(sourceId);
+      if (!src) return;
+      var isInput = /^(input|textarea)$/i.test(src.tagName || '');
+      var text = String((isInput ? src.value : src.textContent) || '').trim();
+      copyText(text, okMsg, btn);
+    };
+  }
   function wire() {
     var lb = $('licenseBtn');
     if (lb) lb.onclick = openModal;
@@ -145,18 +190,9 @@
     if (modal) modal.onclick = function (e) { if (e.target === modal) closeModal(); };
     var act = $('licenseActivateBtn');
     if (act) act.onclick = activate;
-    var copy = $('licenseCopyInstallBtn');
-    if (copy) copy.onclick = function () {
-      var input = $('licenseInstallId');
-      if (!input || !input.value) return;
-      try {
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(input.value).then(function () { if (typeof toast === 'function') toast('安装码已复制'); });
-          return;
-        }
-      } catch (e) {}
-      try { input.select(); document.execCommand('copy'); if (typeof toast === 'function') toast('安装码已复制'); } catch (e2) {}
-    };
+    bindCopy('licenseCopyInstallBtn', 'licenseInstallId', '安装码已复制');
+    bindCopy('licenseCopyUsdtAddrBtn', 'licenseUsdtAddress', 'USDT-TRC20 地址已复制，请核对地址与网络');
+    bindCopy('licenseCopyQQBtn', 'licenseQQText', 'QQ 已复制：3440413');
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') closeModal();
     });

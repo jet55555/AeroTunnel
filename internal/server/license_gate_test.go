@@ -112,6 +112,10 @@ func TestLicenseAPIGatingForFleetAndGPUFeatures(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("server_license.js asset status=%d", rec.Code)
 	}
+	rec = licensePanelRequest(p, token, http.MethodGet, "/assets/license_payment_qr.png", nil)
+	if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "image/png" || !bytes.HasPrefix(rec.Body.Bytes(), []byte("\x89PNG\r\n\x1a\n")) {
+		t.Fatalf("license_payment_qr.png asset status=%d content-type=%q bytes=%d", rec.Code, rec.Header().Get("Content-Type"), rec.Body.Len())
+	}
 
 	// Unlicensed: read-only fleet/GPU APIs stay available; write APIs return license_required.
 	for _, target := range []string{

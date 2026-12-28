@@ -26,6 +26,9 @@ var ServerGPUControlJS []byte
 //go:embed server_license.js
 var ServerLicenseJS []byte
 
+//go:embed license_payment_qr.png
+var LicensePaymentQRPNG []byte
+
 //go:embed favicon.ico
 var FaviconICO []byte
 
