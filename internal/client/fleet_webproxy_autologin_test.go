@@ -84,6 +84,8 @@ func TestRewriteMinerHTML_AvalonAutoLoginConfig(t *testing.T) {
 		`var B="/api/fleet/webproxy/192.168.2.50",P="` + prefix + `"`,
 		`Object.defineProperty(document,'cookie'`,
 		`out.push('path='+B+'/')`,
+		`data-aero-zh="1"`,
+		`__AERO_ZH_I18N__`,
 	} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("proxied HTML missing JS cookie namespace contract %q", want)
@@ -113,6 +115,9 @@ func validateInjectedAutoLoginConfig(html, ip string, wantCreds []string) error 
 	}
 	if cfg.Key != "aero_autologin_"+ip {
 		return &autoLoginConfigTestError{"auto-login key mismatch: " + cfg.Key}
+	}
+	if cfg.AuthURL != "/api/fleet/webproxy/"+ip+"/get_auth.cgi" || cfg.LoginURL != "/api/fleet/webproxy/"+ip+"/login.cgi" {
+		return &autoLoginConfigTestError{"auto-login Avalon endpoint URLs mismatch: " + cfg.AuthURL + " / " + cfg.LoginURL}
 	}
 	if cfg.RetryMS != 3000 || cfg.MaxWaitMS != 30000 || cfg.CooldownMS != 300000 {
 		return &autoLoginConfigTestError{"auto-login limits mismatch"}

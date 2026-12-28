@@ -79,6 +79,14 @@ class FakeElement {
     this.children.push(child);
     return child;
   }
+  removeChild(child) {
+    const idx = this.children.indexOf(child);
+    if (idx >= 0) {
+      this.children.splice(idx, 1);
+      child.parentNode = null;
+    }
+    return child;
+  }
   closest(selector) {
     if (String(selector).toLowerCase() !== 'form') return null;
     return this.form;
@@ -276,8 +284,17 @@ function boot(doc, storage, config, setupCode = '') {
   };
 }
 
-function config(creds, key = 'aero_autologin_192.168.2.50') {
-  return { key, creds, retry_ms: 35, max_wait_ms: 2500, cooldown_ms: 60000 };
+function config(creds, key = 'aero_autologin_192.168.2.50', extra = {}) {
+  return {
+    key,
+    creds,
+    retry_ms: 35,
+    max_wait_ms: 2500,
+    cooldown_ms: 60000,
+    auth_url: '/api/fleet/webproxy/192.168.8.214/get_auth.cgi',
+    login_url: '/api/fleet/webproxy/192.168.8.214/login.cgi',
+    ...extra,
+  };
 }
 
 function eventTypes(doc, node) {
@@ -398,14 +415,32 @@ async function testRequestSubmitFallback() {
   }
 }
 
-async function testAvalonHashChallengeWaitsAndSkipsEmptyPassword() {
+async function testAvalonHashLoginFetchesChallengeAndSubmitsDirectly() {
   const doc = new FakeDocument();
   const storage = new FakeStorage();
   const submissions = [];
-  const errors = [];
-  const ui = addLoginForm(doc, () => {});
-  // Mimic Avalon K230 login.html: hidden #passwd plus top-level `let globalAuth`
-  // populated asynchronously by get_auth.cgi; checkLogin rejects empty input.
+  const xhrRequests = [];
+  let cookieValue = '';
+  Object.defineProperty(doc, 'cookie', {
+    configurable: true,
+    get() { return cookieValue; },
+    set(v) { cookieValue = String(v); },
+  });
+  const ui = addLoginForm(doc, () => {}, {
+    onSubmit: ({ user, form }) => {
+      const hidden = form.querySelectorAll('input').filter((i) => i.name === 'passwd' && i.type === 'hidden')[0];
+      submissions.push({
+        user: user.value,
+        token: hidden ? hidden.value : '',
+        action: form.getAttribute('action'),
+        passwordAttached: form.children.indexOf(ui.pass) >= 0,
+        clickCount: ui.btn.clickCount,
+      });
+    },
+  });
+  // Mimic official Avalon K230 login.html: visible password input plus separate
+  // hidden input named/id passwd. The page script is intentionally NOT used: the
+  // auto-login script must fetch get_auth.cgi and submit the hash token itself.
   const hidden = el(doc, 'input', { type: 'hidden', id: 'passwd', name: 'passwd' });
   ui.form.setAttribute('action', 'login.cgi');
   ui.form.appendChild(hidden);
@@ -413,24 +448,25 @@ async function testAvalonHashChallengeWaitsAndSkipsEmptyPassword() {
   ui.pass.setAttribute('id', 'password');
   ui.btn.setAttribute('type', 'submit');
   ui.btn.textContent = 'Login';
-  const setup = [
-    'let globalAuth = "";',
-    'function sha(password) {',
-    '  var c = CFG_CRYPTO.createHash("sha256").update(password).digest("hex").substring(0,24);',
-    '  return c;',
-    '}',
-    'function checkLogin() {',
-    '  var f = document.querySelector("form");',
-    '  var pass = f.querySelectorAll("input").filter(function(i){return i.id==="password";})[0];',
-    '  if (!pass || pass.value === "") { ALERTS.push("Password is null!"); return false; }',
-    '  var token = globalAuth + sha(pass.value);',
-    '  SUBMISSIONS.push({ user: f.querySelectorAll("input").filter(function(i){return i.id==="username";})[0].value, pass: pass.value, token: token, challenge: globalAuth });',
-    '  pass.hidden = true;',
-    '  return false;',
-    '}',
-  ].join('\n');
-  // Sandbox globals needed by the mock page script are injected via closure
-  // properties on the document's defaultView object.
+
+  class FakeXHR {
+    constructor() { this.readyState = 0; this.status = 0; this.responseText = ''; }
+    open(method, url) {
+      this.method = method;
+      this.url = String(url);
+      this.readyState = 1;
+      xhrRequests.push({ method, url: this.url });
+    }
+    send() {
+      setTimeout(() => {
+        this.status = 200;
+        this.readyState = 4;
+        this.responseText = 'getAuthCallback ({ "auth":"CHALLENGE-42", "code":"smoke", });';
+        if (typeof this.onreadystatechange === 'function') this.onreadystatechange();
+      }, 15);
+    }
+  }
+
   const run = (() => {
     const intervals = new Set();
     const sandbox = {
@@ -439,18 +475,16 @@ async function testAvalonHashChallengeWaitsAndSkipsEmptyPassword() {
       Event: FakeEvent,
       HTMLInputElement: FakeInput,
       HTMLTextAreaElement: FakeTextArea,
+      XMLHttpRequest: FakeXHR,
       getComputedStyle(node) { return { display: node.hidden ? 'none' : 'block', visibility: node.hidden ? 'hidden' : 'visible', opacity: '1' }; },
       setInterval(fn, ms) { const id = setInterval(fn, ms); intervals.add(id); return id; },
       clearInterval(id) { intervals.delete(id); clearInterval(id); },
       setTimeout, clearTimeout, console,
-      CFG_CRYPTO: crypto, SUBMISSIONS: submissions, ALERTS: errors,
     };
     sandbox.window = sandbox;
     sandbox.self = sandbox;
     doc.defaultView = sandbox;
     const context = vm.createContext(sandbox);
-    ui.btn.onclick = () => vm.runInContext('checkLogin()', context);
-    new vm.Script(setup, { filename: 'mock-avalon-page.js' }).runInContext(context);
     new vm.Script(template.replace(MARKER, JSON.stringify(config([
       { u: 'root', p: 'root' },
       { u: 'root', p: '' },
@@ -461,21 +495,20 @@ async function testAvalonHashChallengeWaitsAndSkipsEmptyPassword() {
     };
   })();
   try {
-    // Let several polling ticks pass while the miner's get_auth.cgi is still
-    // pending. The old script clicked immediately and submitted a bad hash.
-    await sleep(320);
-    assert.strictEqual(submissions.length, 0, 'must not submit before globalAuth challenge is ready');
-    assert.strictEqual(errors.length, 0, 'must not click while challenge pending');
-    vm.runInContext('globalAuth="CHALLENGE-42";', run.context);
-    await waitFor(() => submissions.length === 1, 'Avalon hash-login submission after challenge ready');
+    await waitFor(() => submissions.length === 1, 'Avalon direct hash-login submission');
     const expectedHash = crypto.createHash('sha256').update('root').digest('hex').substring(0, 24);
+    const expectedToken = 'CHALLENGE-42' + expectedHash;
+    assert.strictEqual(xhrRequests.length, 1);
+    assert.ok(xhrRequests[0].url.indexOf('/api/fleet/webproxy/192.168.8.214/get_auth.cgi?num=') === 0, xhrRequests[0].url);
     assert.strictEqual(submissions[0].user, 'root');
-    assert.strictEqual(submissions[0].pass, 'root');
-    assert.strictEqual(submissions[0].token, 'CHALLENGE-42' + expectedHash);
-    assert.strictEqual(submissions[0].challenge, 'CHALLENGE-42');
+    assert.strictEqual(submissions[0].token, expectedToken);
+    assert.strictEqual(submissions[0].action, '/api/fleet/webproxy/192.168.8.214/login.cgi');
+    assert.strictEqual(submissions[0].passwordAttached, false, 'plaintext password input must be removed before submit');
+    assert.strictEqual(submissions[0].clickCount, 0, 'K230 login must not depend on page click handler');
+    assert.ok(cookieValue.indexOf('auth=' + expectedToken) === 0, cookieValue);
     await sleep(180);
-    assert.strictEqual(submissions.length, 1, 'Avalon hash login should not retry after success');
-    assert.strictEqual(errors.length, 0, 'empty root/empty fallback must be skipped on K230 login page');
+    assert.strictEqual(submissions.length, 1, 'Avalon hash login should not retry after submit');
+    assert.strictEqual(xhrRequests.length, 1, 'empty fallback credential must be skipped on K230 login page');
   } finally {
     run.stop();
   }
@@ -509,7 +542,7 @@ async function testLegacyAvalonPasswordIdIsNotMistakenForHashLogin() {
   await testLimitedFallbackAttempts();
   await testAttemptIndexSurvivesReload();
   await testRequestSubmitFallback();
-  await testAvalonHashChallengeWaitsAndSkipsEmptyPassword();
+  await testAvalonHashLoginFetchesChallengeAndSubmitsDirectly();
   await testLegacyAvalonPasswordIdIsNotMistakenForHashLogin();
   console.log('autologin harness: 7 scenarios passed');
 })().catch((err) => {

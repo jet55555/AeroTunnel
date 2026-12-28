@@ -32,6 +32,9 @@ var (
 //go:embed fleet_autologin.js
 var fleetAutoLoginScript string
 
+//go:embed fleet_zh.js
+var fleetZhScript string
+
 const fleetAutoLoginConfigMarker = "/*__AERO_AUTOLOGIN_CONFIG__*/null"
 
 type fleetAutoLoginCredential struct {
@@ -41,6 +44,8 @@ type fleetAutoLoginCredential struct {
 
 type fleetAutoLoginConfig struct {
 	Key         string                     `json:"key"`
+	AuthURL     string                     `json:"auth_url,omitempty"`
+	LoginURL    string                     `json:"login_url,omitempty"`
 	Credentials []fleetAutoLoginCredential `json:"creds"`
 	RetryMS     int                        `json:"retry_ms"`
 	MaxWaitMS   int                        `json:"max_wait_ms"`
@@ -126,7 +131,7 @@ func (wc *WebConsole) handleFleetWebProxy(w http.ResponseWriter, r *http.Request
 		if err != nil {
 			return nil, nil, err
 		}
-		for _, h := range []string{"Accept", "Accept-Language", "Content-Type", "X-Requested-With", "Cookie"} {
+		for _, h := range []string{"Accept", "Content-Type", "X-Requested-With", "Cookie"} {
 			if v := r.Header.Get(h); v != "" {
 				// Do not leak AeroTunnel's own admin session cookie to LAN miners.
 				if h == "Cookie" {
@@ -138,6 +143,10 @@ func (wc *WebConsole) handleFleetWebProxy(w http.ResponseWriter, r *http.Request
 				upReq.Header.Set(h, v)
 			}
 		}
+		// The proxied miner admin must default to Chinese for every brand: ask
+		// upstream for Chinese first (LuCI / brand UIs with language negotiation)
+		// and keep the DOM translation layer as the fallback for English-only firmware.
+		upReq.Header.Set("Accept-Language", "zh-CN,zh;q=0.9")
 		upReq.Header.Set("User-Agent", "AeroTunnel-FleetProxy/1.1")
 		if authHeader != "" {
 			upReq.Header.Set("Authorization", authHeader)
@@ -225,9 +234,14 @@ func (wc *WebConsole) handleFleetWebProxy(w http.ResponseWriter, r *http.Request
 	// proxied login page or CGI response from disk cache after an upgrade.
 	w.Header().Set("Cache-Control", "no-store")
 
-	// Allow embedded page scripts and rewrite root-relative paths + inject one-shot form autofill.
-	ct := strings.ToLower(resp.Header.Get("Content-Type"))
-	if strings.Contains(ct, "text/html") && len(body) > 0 {
+	// Allow embedded page scripts and rewrite root-relative paths + inject Chinese UI
+	// translation and form auto-login. Some miner firmwares omit or mislabel
+	// Content-Type on HTML responses, so sniff the body as a fallback before
+	// deciding whether to inject.
+	if len(body) > 0 && isHTMLResponse(resp.Header.Get("Content-Type"), body) {
+		if !strings.Contains(strings.ToLower(resp.Header.Get("Content-Type")), "text/html") {
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		}
 		autoCreds := fleetAutoLoginCandidates(snap.Brand, creds)
 		body = rewriteMinerHTML(body, ipStr, proxyBase, autoCreds)
 	}
@@ -454,6 +468,25 @@ func fleetAutoLoginCandidates(brand string, matched []miner.Credential) []miner.
 	return []miner.Credential{primary}
 }
 
+func isHTMLResponse(contentType string, body []byte) bool {
+	ct := strings.ToLower(strings.TrimSpace(contentType))
+	if strings.Contains(ct, "text/html") || strings.Contains(ct, "application/xhtml") {
+		return true
+	}
+	if strings.Contains(ct, "javascript") || strings.Contains(ct, "json") || strings.Contains(ct, "css") ||
+		strings.Contains(ct, "image/") || strings.Contains(ct, "font/") || strings.Contains(ct, "audio/") ||
+		strings.Contains(ct, "video/") {
+		return false
+	}
+	limit := len(body)
+	if limit > 2048 {
+		limit = 2048
+	}
+	sample := strings.ToLower(string(body[:limit]))
+	return strings.Contains(sample, "<!doctype html") || strings.Contains(sample, "<html") ||
+		strings.Contains(sample, "<head") || strings.Contains(sample, "<body") || strings.Contains(sample, "<form")
+}
+
 func rewriteMinerHTML(raw []byte, ipStr, proxyBase string, creds []miner.Credential) []byte {
 	html := string(raw)
 	// Rewrite root-relative static links, including <base href="/"> so relative
@@ -477,10 +510,11 @@ func rewriteMinerHTML(raw []byte, ipStr, proxyBase string, creds []miner.Credent
 	cookiePrefixJSON, _ := json.Marshal(webProxyCookiePrefix(ipStr))
 	patchScript := fmt.Sprintf(`<meta name="referrer" content="same-origin"><script>(function(){var B=%s,P=%s;function rw(u){if(typeof u==='string'&&u.charAt(0)==='/'&&u.charAt(1)!=='/'&&u.indexOf(B+'/')!==0)return B+u;return u;}if(window.fetch){var f=window.fetch;window.fetch=function(i,o){if(typeof i==='string')i=rw(i);return f.call(this,i,o);};}if(window.XMLHttpRequest){var xo=XMLHttpRequest.prototype.open;XMLHttpRequest.prototype.open=function(m,u){arguments[1]=rw(u);return xo.apply(this,arguments);};}var desc=null;try{for(var o=document;o&&!desc;o=Object.getPrototypeOf(o)){var d=Object.getOwnPropertyDescriptor(o,'cookie');if(d&&d.get&&d.set)desc=d;}}catch(e){}if(desc){var ng=desc.get,ns=desc.set;try{Object.defineProperty(document,'cookie',{configurable:true,get:function(){var raw=ng.call(this)||'';if(!raw)return raw;return raw.split('; ').map(function(p){return p.indexOf(P)===0?p.slice(P.length):p;}).join('; ');},set:function(v){v=String(v);var parts=v.split(';');var eq=parts[0].indexOf('=');if(eq<=0){ns.call(this,v);return;}var n=parts[0].slice(0,eq).trim();var out=[(n.indexOf(P)===0?n:P+n)+parts[0].slice(eq)];for(var i=1;i<parts.length;i++){var a=parts[i].trim();if(!a)continue;var l=a.toLowerCase();if(l.indexOf('path=')===0||l.indexOf('domain=')===0||l==='secure')continue;out.push(a);}out.push('path='+B+'/');ns.call(this,out.join('; '));}});}catch(e){}}})();</script>`, string(baseJSON), string(cookiePrefixJSON))
 
+	zhScript := `<script data-aero-zh="1">` + fleetZhScript + `</script>`
 	if loc := reHeadOpen.FindStringIndex(html); loc != nil {
-		html = html[:loc[1]] + patchScript + html[loc[1]:]
+		html = html[:loc[1]] + patchScript + zhScript + html[loc[1]:]
 	} else {
-		html = patchScript + html
+		html = patchScript + zhScript + html
 	}
 
 	// Inject the finite auto-login helper for form-based miner login pages
@@ -489,6 +523,8 @@ func rewriteMinerHTML(raw []byte, ipStr, proxyBase string, creds []miner.Credent
 	if len(creds) > 0 {
 		autoCfg := fleetAutoLoginConfig{
 			Key:        "aero_autologin_" + ipStr,
+			AuthURL:    proxyBase + "/get_auth.cgi",
+			LoginURL:   proxyBase + "/login.cgi",
 			RetryMS:    3000,
 			MaxWaitMS:  30000,
 			CooldownMS: 300000,

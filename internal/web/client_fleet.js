@@ -702,6 +702,8 @@
       #fleetView .fl-model-cell { display:inline-flex; align-items:center; white-space:nowrap; max-width:100%; }
       #fleetView .fl-model-cell .fl-brand-pill { flex:0 0 auto; margin-right:5px; }
       #fleetView .fl-model-cell .fl-model-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:550; }
+      #fleetView .fl-model-link { display:inline-flex; align-items:center; max-width:100%; color:inherit; text-decoration:none; cursor:pointer; }
+      #fleetView .fl-model-link:hover .fl-model-name { color:var(--fl-accent); text-decoration:underline; text-underline-offset:2px; }
       @media (max-width:1200px) {
         #flBrandSeg > button:nth-child(n+4) { display:none; }
         #fleetView .fl-more-select { display:inline-block; }
@@ -3301,6 +3303,7 @@
       const useProxy = !fleetConfig || fleetConfig.auto_login_proxy !== false;
       const webHref = useProxy ? C.apiURL('/api/fleet/webproxy/' + encodeURIComponent(m.ip) + '/?aero_proxy=1') : ('http://' + m.ip + '/');
       const webTip = useProxy ? '本机代理免密打开矿机后台（点击行右侧详情可切换原始直连）' : '直连打开矿机原厂后台';
+      const directBackendHref = 'http://' + m.ip + '/';
       const pwrHTML = m.power_watts > 0
         ? (m.power_estimated
             ? `<span title="原厂固件未上报实测功率，按型号标称能效估算">~${m.power_watts} W</span><span class="fl-tag-pill" style="margin-left:3px;padding:0 4px;font-size:10px">估</span>`
@@ -3314,7 +3317,7 @@
         <td data-fl-col="ip">
           <a href="${C.esc(webHref)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" class="fl-num" style="color:var(--fl-accent);font-weight:650;text-decoration:none" title="${C.esc(webTip)}">${safeIP}</a>${netBadge}${suffixBadge}${blinkDot}${m.tag ? `<span class="fl-tag-pill">${C.esc(m.tag)}</span>` : ''}
         </td>
-        <td data-fl-col="model"><span class="fl-model-cell">${brandBadgeHTML(m.brand)}<span class="fl-model-name">${C.esc(m.model || '-')}</span></span></td>
+        <td data-fl-col="model"><a href="${C.esc(directBackendHref)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" class="fl-model-link" title="${C.esc('直连矿机原厂后台 ' + directBackendHref)}"><span class="fl-model-cell">${brandBadgeHTML(m.brand)}<span class="fl-model-name">${C.esc(m.model || '-')}</span></span></a></td>
         <td data-fl-col="status"><div class="fl-status-cell">${statusCell}</div></td>
         <td class="fl-r" data-fl-col="hash">${hashCellHTML(m, hashOpts)}</td>
         <td class="fl-r fl-num" data-fl-col="avg_hash" style="color:var(--fl-text-2)">${Number(m.hashrate_avg || 0).toFixed(2)} ${C.esc(m.hash_unit || 'TH/s')}</td>

@@ -111,6 +111,86 @@ func TestFleetWebProxy_DigestAutoAuthAndSSRFGuard(t *testing.T) {
 	}
 }
 
+func TestFleetWebProxy_ForcesChineseLanguageInjectsTranslationAndSniffsHTML(t *testing.T) {
+	const ipStr = "192.168.8.53"
+	var gotLang string
+	var gotPath string
+	mockMiner := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotLang = r.Header.Get("Accept-Language")
+		gotPath = r.URL.Path
+		// Some miner firmwares omit or mislabel Content-Type on HTML pages.
+		w.Header().Set("Content-Type", "application/octet-stream")
+		_, _ = w.Write([]byte(`<html><head><title>Avalon Device</title></head><body><form action="/login.cgi"><input type="password" name="password"><button>Login</button></form><div>Overview</div></body></html>`))
+	}))
+	defer mockMiner.Close()
+
+	prevHook := webProxyUpstreamHook
+	webProxyUpstreamHook = func(ip string) string {
+		if ip == ipStr {
+			return mockMiner.URL
+		}
+		return ""
+	}
+	defer func() { webProxyUpstreamHook = prevHook }()
+
+	wc := newFleetNetworkTestConsole(t, `{"miners":[{"ip":"192.168.8.53","brand":"avalon","model":"AvalonMiner 15xHY","status":"online","updated_at_ts":1700000000000}]}`)
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/api/fleet/webproxy/"+ipStr+"/", nil)
+	req.Header.Set("Accept-Language", "en-US,en;q=0.9")
+	wc.route(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("proxy status=%d body=%s", rec.Code, rec.Body.String())
+	}
+	if gotPath != "/" {
+		t.Fatalf("upstream path=%q, want /", gotPath)
+	}
+	if gotLang != "zh-CN,zh;q=0.9" {
+		t.Fatalf("upstream Accept-Language=%q, want forced zh-CN", gotLang)
+	}
+	if ct := rec.Header().Get("Content-Type"); !strings.Contains(strings.ToLower(ct), "text/html") {
+		t.Fatalf("sniffed HTML response Content-Type=%q, want text/html", ct)
+	}
+	body := rec.Body.String()
+	for _, want := range []string{
+		`data-aero-zh="1"`,
+		`__AERO_ZH_I18N__`,
+		`'Overview': '概览'`,
+		`'Avalon Device': '阿瓦隆矿机'`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("proxied HTML missing %q", want)
+		}
+	}
+	if strings.Count(body, `data-aero-zh="1"`) != 1 {
+		t.Fatalf("translation script injected %d times, want 1", strings.Count(body, `data-aero-zh="1"`))
+	}
+}
+
+func TestIsHTMLResponse(t *testing.T) {
+	cases := []struct {
+		name string
+		ct   string
+		body string
+		want bool
+	}{
+		{"html content type", "text/html; charset=utf-8", "<html></html>", true},
+		{"xhtml content type", "application/xhtml+xml", "<html></html>", true},
+		{"octet stream html body", "application/octet-stream", "<!DOCTYPE html><html><body>x</body></html>", true},
+		{"missing content type html body", "", "\n<html><head></head></html>", true},
+		{"json", "application/json", `{"html":"<html>"}`, false},
+		{"javascript", "application/javascript", "var x='<html>';", false},
+		{"plain text", "text/plain", "not html", false},
+		{"octet stream binary", "application/octet-stream", "\x00\x01\x02<not html>", false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := isHTMLResponse(tc.ct, []byte(tc.body)); got != tc.want {
+				t.Fatalf("isHTMLResponse(%q, %q)=%v, want %v", tc.ct, tc.body, got, tc.want)
+			}
+		})
+	}
+}
+
 func TestFleetWebProxy_WhatsMinerRootPathsCookiesAndEscapedRequests(t *testing.T) {
 	const ipStr = "192.168.8.52"
 	const statusPath = "/cgi-bin/luci/admin/status/overview"

@@ -16,7 +16,7 @@ func TestAnodizedAluminiumShellAndFleetContract(t *testing.T) {
 		`const savedTheme =`,
 		`applyTheme(savedTheme === 'light' ? 'light' : 'dark');`,
 		`aeroThemeToggle.onclick =`,
-		`client_fleet.js?v=1.6.10`,
+		`client_fleet.js?v=1.6.11`,
 		`id="aeroSidebar"`,
 		`id="aeroPageTitle"`,
 		`id="aeroPageSub"`,

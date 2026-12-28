@@ -3,6 +3,13 @@
 All notable changes to AeroTunnel are documented here.
 The project uses a unified product version for server and client releases.
 
+## v1.6.26
+
+- **免密后台强制中文**：矿机 Web 代理向上游统一请求 `Accept-Language: zh-CN,zh;q=0.9`，并在所有代理返回的矿机 HTML 页面注入中文翻译层（覆盖阿瓦隆 K230 全站静态/JS 文案与蚂蚁/神马等常见英文界面词，MutationObserver 继续翻译动态 DOM、placeholder、title 与按钮值，跳过脚本/样式/日志区与隐藏字段）。HTML 响应 Content-Type 缺失或异常时按内容嗅探仍注入脚本。
+- **阿瓦隆免密登录自包含修复**：K230 隐藏 `#passwd` 哈希登录页不再依赖原页面 `globalAuth` 变量或 `sha256.min.js`——注入脚本自行请求 `get_auth.cgi` 获取挑战、内嵌 SHA-256 计算 `challenge + sha256(password)[:24]`、写入命名空间 `auth` Cookie 并直接提交登录表单；旧版可见 `#passwd` 登录页仍走通用自动填充，空密码候选在 K230 页面自动跳过且失败不循环重试。
+- **矿机列表品牌/型号改为直连**：客户端矿机列表「品牌 / 型号」单元格改为新窗口直连 `http://矿机IP/`，不触发打开详情；IP 链接仍走本机免密代理，其他操作入口不变。同步提升 `client_fleet.js?v=1.6.11`。
+- **回归**：新增强制中文/HTML 嗅探/翻译注入与代理单测、K230 直连哈希登录 harness 场景（含自包含 SHA-256 校验），并用官方 15xHY K230 固件真实登录页/概览页做无头 Chrome 回归；`node scripts/verify.js` 全绿。
+
 ## v1.6.25
 
 - **客户端矿机列表故障描述改为悬停查看**：列表「状态 / 故障描述」列更名为「状态」，只保留状态胶囊，移除行内故障描述文本以释放列宽；存在故障分析时，悬停状态胶囊（如「零算力」/「高温」/告警）或零算力行实时算力数值会弹出悬浮分析卡片，展示标题、置信度/分类、摘要、可能原因（最多 4 项）、建议排查（最多 4 项）、其他线索数量与历史状态提示；按需请求 `/api/fleet/faults?ip=` 并做 15 秒内存缓存，弹层位于表格外固定定位、不随轮询重绘消失，离开/滚动/按 Esc/打开详情时隐藏；点击行仍打开完整详情抽屉。
