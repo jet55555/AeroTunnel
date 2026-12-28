@@ -35,8 +35,20 @@ func TestFleetFaultHintAndDrawerCardContract(t *testing.T) {
 		`${C.esc(shown)}`,
 		`${C.esc(String(primary.title || ''))}`,
 		`const ev = faultEvidenceHTML(primary.evidence || []);`,
-		`<td data-fl-col="status"><div class="fl-status-cell">${statusChipHTML(m)}${faultBriefHintHTML(m)}</div></td>`,
-		`状态 / 故障描述`,
+		`<td data-fl-col="status"><div class="fl-status-cell">${statusCell}</div></td>`,
+		`{ key: 'status', label: '状态', hint: '运行状态与告警标签；存在故障分析时，悬停状态标签或 0 算力查看', default: true }`,
+		`data-fl-sort="status">状态</th>`,
+		`id="flFaultPopover"`,
+		`function renderFaultPreviewHTML(report, fallbackBrief)`,
+		`function showFaultPopover(ip, anchor)`,
+		`function hideFaultPopover()`,
+		`function positionFaultPopover(rect)`,
+		`'/api/fleet/faults?ip='`,
+		`class="fl-fault-trigger" data-fault-ip="${safeIP}"`,
+		`class="fl-hash-cell${triggerIP ? ' fl-fault-trigger' : ''}"`,
+		`_testRenderFaultPreviewHTML`,
+		`fl-fault-popover`,
+		`正在读取完整故障分析…`,
 		`.fl-status-cell { display:flex; align-items:center;`,
 		`.fl-fault-hint-title { display:block; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;`,
 		`class="fl-fault-more">+${faultCount - 1}</span>`,
@@ -45,7 +57,11 @@ func TestFleetFaultHintAndDrawerCardContract(t *testing.T) {
 			t.Fatalf("client_fleet.js missing fault hint/detail contract: %s", want)
 		}
 	}
+	if strings.Contains(js, `${statusChipHTML(m)}${faultBriefHintHTML(m)}`) {
+		t.Fatal("client_fleet.js must not render inline fault description in the status column anymore")
+	}
 	for _, forbidden := range []string{
+		`状态 / 故障描述`,
 		`switch (primary.code)`,
 		`switch (f.code)`,
 		`vendor_code_unknown` + `(`,

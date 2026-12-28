@@ -109,4 +109,41 @@ assert.ok(staleHint.includes('上次：矿机离线'));
 assert.ok(staleHint.includes('var(--fl-muted)'));
 assert.strictEqual(F._testFaultBriefHintHTML({}), '');
 
-console.log('client_fleet_fault_test: OK (escaping, confidence, evidence, stale and pending-config hints)');
+assert.strictEqual(typeof F._testRenderFaultPreviewHTML, 'function');
+const preview = F._testRenderFaultPreviewHTML(report);
+for (const raw of ['<img src=x', '<script>', '<b>温差', '<b>散热', '<source>', '<x>']) {
+  assert.ok(!preview.includes(raw), 'preview leaked unescaped API string: ' + raw + '\n' + preview);
+}
+for (const want of ['故障分析', '高度疑似', '散热/水冷', '可能原因', '建议排查', '检查阀门',
+  '另有 1 条其他故障线索', '点击该行查看完整分析', '原始码 541']) {
+  assert.ok(preview.includes(want), 'preview missing rendered text: ' + want + '\n' + preview);
+}
+assert.ok(preview.includes('&lt;img src=x onerror=alert(1)&gt;'));
+const many = F._testRenderFaultPreviewHTML({
+  catalog_version: 'x',
+  findings: [{ ...report.findings[0], possible_causes: ['a', 'b', 'c', 'd', 'e', 'f'], checks: ['x1', 'x2', 'x3', 'x4', 'x5'] }]
+});
+assert.ok(many.includes('…另有 2 项，点击该行查看完整内容'), many);
+assert.ok(many.includes('x4') && !many.includes('<li>x5</li>'), many);
+const stalePreview = F._testRenderFaultPreviewHTML({
+  catalog_version: 'x', observed_at_ts: 123, stale: true,
+  findings: [{ ...report.findings[0], stale: true }]
+});
+assert.ok(stalePreview.includes('当前为历史状态'), stalePreview);
+assert.ok(stalePreview.includes('STAMP:123'), stalePreview);
+const fallbackPreview = F._testRenderFaultPreviewHTML(null, {
+  title: '待配置矿池 ' + evil, severity: 'info', category: 'config', confidence: 'reported'
+});
+assert.ok(fallbackPreview.includes('待配置矿池'), fallbackPreview);
+assert.ok(fallbackPreview.includes('配置/待配置'), fallbackPreview);
+assert.ok(fallbackPreview.includes('&lt;img src=x onerror=alert(1)&gt;'), fallbackPreview);
+assert.ok(!fallbackPreview.includes('<img'), fallbackPreview);
+const healthyPreview = F._testRenderFaultPreviewHTML({
+  catalog_version: 'x', findings: [], note: '休眠模式 ' + evil, facts: []
+});
+assert.ok(healthyPreview.includes('无异常线索'), healthyPreview);
+assert.ok(healthyPreview.includes('休眠模式'), healthyPreview);
+assert.ok(!healthyPreview.includes('<img'), healthyPreview);
+assert.ok(F._testRenderFaultPreviewHTML(null, null).includes('暂无可用的故障分析结果'));
+
+console.log('client_fleet_fault_test: OK (escaping, confidence, evidence, stale, pending-config hints and hover preview)');

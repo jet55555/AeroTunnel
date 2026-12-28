@@ -52,7 +52,7 @@
   const FLEET_COLUMN_DEFS = [
     { key: 'ip', label: 'IP / 机位', hint: 'IP、机位标签、网络与后缀提示', default: true, locked: true },
     { key: 'model', label: '品牌 / 型号', hint: '品牌胶囊与设备型号', default: true },
-    { key: 'status', label: '状态 / 故障描述', hint: '运行状态、告警标签与故障描述（单行显示）', default: true },
+    { key: 'status', label: '状态', hint: '运行状态与告警标签；存在故障分析时，悬停状态标签或 0 算力查看', default: true },
     { key: 'hash', label: '实时算力', hint: '实时算力与额定进度条', default: true },
     { key: 'avg_hash', label: '平均算力', hint: '设备上报的平均算力', default: true },
     { key: 'rated', label: '额定算力 / 达成率', hint: '标称算力与实时达成比例' },
@@ -101,6 +101,13 @@
   let netTargetIP = '';
   let netTargetCaps = null;
   let visibleColumnKeys = loadVisibleColumnKeys();
+  const FAULT_POPOVER_CACHE_TTL_MS = 15000;
+  const FAULT_PREVIEW_LIST_LIMIT = 4;
+  const faultPreviewCache = new Map();
+  let faultPopoverIP = '';
+  let faultPopoverAnchorRect = null;
+  let faultPopoverHideTimer = null;
+  let faultPopoverRequestSeq = 0;
 
   function loadVisibleColumnKeys() {
     let saved = null;
@@ -379,6 +386,18 @@
       .fl-fault-hint-dot { width:6px; height:6px; flex:none; margin-top:0; border-radius:50%; display:inline-block; }
       .fl-fault-hint-title { display:block; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; overflow-wrap:normal; }
       .fl-fault-more { flex:none; font-size:9.5px; font-weight:700; color:var(--fl-warn); background:var(--fl-warn-soft); border-radius:999px; padding:0 4px; line-height:16px; }
+      .fl-fault-trigger { cursor: help; }
+      .fl-fault-trigger .fl-status-pill { text-decoration: underline dotted; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+      .fl-hash-cell.fl-fault-trigger > .fl-num:first-child { text-decoration: underline dotted; text-underline-offset: 3px; text-decoration-thickness: 1px; text-decoration-color: var(--fl-warn); }
+      .fl-fault-popover { position: fixed; z-index: 45; width: 400px; max-width: calc(100vw - 20px); max-height: min(520px, 74vh); overflow-y: auto; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--fl-border-strong); background: var(--fl-surface); color: var(--fl-text); box-shadow: 0 16px 44px rgba(0,0,0,.32); font-size: 12px; line-height: 1.55; }
+      .fl-fault-popover .fl-fault-title { margin-top: 4px; font-size: 13px; line-height: 1.45; }
+      .fl-fault-popover .fl-fault-summary { margin-top: 4px; font-size: 11.5px; line-height: 1.6; }
+      .fl-fault-popover .fl-fault-section-title { margin-top: 8px; font-size: 11px; }
+      .fl-fault-popover .fl-fault-list { margin-top: 3px; font-size: 11.5px; line-height: 1.55; }
+      .fl-fault-popover .fl-fault-stale { margin-top: 6px; font-size: 11px; }
+      .fl-fault-popover-note { margin-top: 7px; font-size: 11px; line-height: 1.5; color: var(--fl-text-2); }
+      .fl-fault-popover-foot { margin-top: 8px; padding-top: 7px; border-top: 1px dashed var(--fl-border-strong); font-size: 10.5px; color: var(--fl-muted); }
+      .fl-fault-popover-loading { color: var(--fl-text-2); font-size: 11.5px; line-height: 1.6; }
       .fl-fault-card { border: 1px solid var(--fl-border); border-left: 3px solid var(--fl-accent); border-radius: var(--fl-r-btn); background: var(--fl-accent-soft); padding: 12px; min-width: 0; }
       .fl-fault-card.is-error { border-left-color: var(--fl-err); background: var(--fl-err-soft); }
       .fl-fault-card.is-warn { border-left-color: var(--fl-warn); background: var(--fl-warn-soft); }
@@ -786,6 +805,160 @@
     return `<span class="fl-fault-hint" title="${C.esc(tip)}"><i class="fl-fault-hint-dot" style="background:${faultHintColor(f.severity, stale)}"></i><span class="fl-fault-hint-title">${C.esc(shown)}</span>${extra}</span>`;
   }
 
+  function minerHasFaultInfo(m) {
+    return !!(m && ((m.primary_fault && m.primary_fault.title) || Number(m.fault_count || 0) > 0));
+  }
+
+  function faultPreviewListHTML(items, ordered, limit) {
+    const list = (items || []).map(x => String(x || '')).filter(Boolean);
+    if (!list.length) return '';
+    const shown = list.slice(0, limit);
+    const more = list.length - shown.length;
+    const tag = ordered ? 'ol' : 'ul';
+    const moreLi = more > 0 ? `<li>…另有 ${more} 项，点击该行查看完整内容</li>` : '';
+    return `<${tag} class="fl-fault-list">${shown.map(x => `<li>${C.esc(x)}</li>`).join('')}${moreLi}</${tag}>`;
+  }
+
+  function renderFaultPreviewHTML(report, fallbackBrief) {
+    const findings = Array.isArray(report && report.findings) ? report.findings : [];
+    const brief = (report && report.primary_fault) || fallbackBrief || null;
+    if (!findings.length) {
+      if (brief && brief.title) {
+        const stale = !!(brief.stale || (report && report.stale));
+        const conf = FAULT_CONFIDENCE_LABELS[brief.confidence] || brief.confidence || '可能';
+        const cat = FAULT_CATEGORY_LABELS[brief.category] || brief.category || '未知';
+        const staleHTML = stale ? `<div class="fl-fault-stale">当前为历史状态，最后一次采集结果可能已过期；请以最新遥测为准。</div>` : '';
+        const note = (report && report.note) ? `<div class="fl-fault-summary">${C.esc(String(report.note))}</div>` : '';
+        const facts = faultFactsHTML(report);
+        return `<div class="fl-fault-head"><span class="fl-fault-kicker">故障分析</span><span class="fl-fault-badge">${C.esc(conf)} · ${C.esc(cat)}</span></div>
+          <div class="fl-fault-title">${C.esc(String(brief.title || ''))}</div>
+          ${note}${staleHTML}${facts}
+          <div class="fl-fault-popover-foot">点击该行查看完整故障分析、证据与规则来源</div>`;
+      }
+      if (report) {
+        const note = report.note ? String(report.note) : '未发现符合当前规则的异常证据。';
+        return `<div class="fl-fault-head"><span class="fl-fault-kicker">故障分析</span><span class="fl-fault-badge">无异常线索</span></div>
+          <div class="fl-fault-summary">${C.esc(note)}</div>
+          ${faultFactsHTML(report)}
+          <div class="fl-fault-popover-foot">仅作只读排查参考，不会自动重启、改池、调频或修改网络</div>`;
+      }
+      return '<div class="fl-fault-popover-loading">暂无可用的故障分析结果。</div>';
+    }
+    const primary = findings[0];
+    const stale = !!(primary.stale || report.stale);
+    const conf = FAULT_CONFIDENCE_LABELS[primary.confidence] || primary.confidence || '可能';
+    const cat = FAULT_CATEGORY_LABELS[primary.category] || primary.category || '未知';
+    const staleHTML = stale
+      ? `<div class="fl-fault-stale">当前为历史状态，最后一次成功采集：${C.esc(report.observed_at_ts ? C.fmtStamp(report.observed_at_ts) : '-')}；旧数据仅作参考。</div>` : '';
+    const summary = primary.summary ? `<div class="fl-fault-summary">${C.esc(String(primary.summary))}</div>` : '';
+    const causes = (primary.possible_causes || []).length
+      ? `<div class="fl-fault-section-title">可能原因</div>${faultPreviewListHTML(primary.possible_causes, true, FAULT_PREVIEW_LIST_LIMIT)}` : '';
+    const checks = (primary.checks || []).length
+      ? `<div class="fl-fault-section-title">建议排查</div>${faultPreviewListHTML(primary.checks, true, FAULT_PREVIEW_LIST_LIMIT)}` : '';
+    const otherCount = findings.length - 1;
+    const others = otherCount > 0
+      ? `<div class="fl-fault-popover-note">另有 ${otherCount} 条其他故障线索，点击该行查看完整分析。</div>` : '';
+    const rawCode = primary.raw_code ? ` <span class="fl-num" style="font-size:11px;font-weight:500">原始码 ${C.esc(String(primary.raw_code))}</span>` : '';
+    return `<div class="fl-fault-head"><span class="fl-fault-kicker">故障分析</span><span class="fl-fault-badge">${C.esc(conf)} · ${C.esc(cat)}</span></div>
+      <div class="fl-fault-title">${C.esc(String(primary.title || ''))}${rawCode}</div>
+      ${summary}${staleHTML}${causes}${checks}${others}
+      <div class="fl-fault-popover-foot">点击该行查看完整分析、原始证据与处理原因记录；仅作只读排查参考</div>`;
+  }
+
+  function faultPopoverFallbackHTML(m, loading) {
+    const hasBrief = m && m.primary_fault && m.primary_fault.title;
+    const briefHTML = hasBrief ? renderFaultPreviewHTML(null, m.primary_fault) : '<div class="fl-fault-popover-loading">正在读取故障分析…</div>';
+    return briefHTML + (loading ? '<div class="fl-fault-popover-note">正在读取完整故障分析…</div>' : '');
+  }
+
+  function positionFaultPopover(rect) {
+    const pop = document.getElementById('flFaultPopover');
+    if (!pop || !rect) return;
+    const vw = Number(window.innerWidth || 1280);
+    const vh = Number(window.innerHeight || 800);
+    const pw = pop.offsetWidth || 400;
+    const ph = pop.offsetHeight || 220;
+    let left = Number(rect.left || 0);
+    if (left + pw > vw - 10) left = vw - pw - 10;
+    if (left < 10) left = 10;
+    let top = Number(rect.bottom || 0) + 8;
+    if (top + ph > vh - 10) {
+      const above = Number(rect.top || 0) - 8 - ph;
+      top = above >= 10 ? above : Math.max(10, vh - ph - 10);
+    }
+    pop.style.left = left + 'px';
+    pop.style.top = top + 'px';
+  }
+
+  function hideFaultPopover() {
+    if (faultPopoverHideTimer) { clearTimeout(faultPopoverHideTimer); faultPopoverHideTimer = null; }
+    faultPopoverIP = '';
+    faultPopoverAnchorRect = null;
+    faultPopoverRequestSeq += 1;
+    const pop = document.getElementById('flFaultPopover');
+    if (pop) {
+      pop.classList.add('hidden');
+      pop.setAttribute('aria-hidden', 'true');
+      pop.dataset.ip = '';
+      pop.innerHTML = '';
+    }
+  }
+
+  function scheduleHideFaultPopover() {
+    if (faultPopoverHideTimer) clearTimeout(faultPopoverHideTimer);
+    faultPopoverHideTimer = setTimeout(() => { faultPopoverHideTimer = null; hideFaultPopover(); }, 160);
+  }
+
+  function cancelHideFaultPopover() {
+    if (faultPopoverHideTimer) { clearTimeout(faultPopoverHideTimer); faultPopoverHideTimer = null; }
+  }
+
+  function showFaultPopover(ip, anchor) {
+    const m = (fleetState && fleetState.miners || []).find(x => x.ip === ip);
+    const pop = document.getElementById('flFaultPopover');
+    if (!m || !pop || !minerHasFaultInfo(m)) { hideFaultPopover(); return; }
+    cancelHideFaultPopover();
+    if (anchor && anchor.getBoundingClientRect) faultPopoverAnchorRect = anchor.getBoundingClientRect();
+    const isNewIP = faultPopoverIP !== ip;
+    faultPopoverIP = ip;
+    pop.classList.remove('hidden');
+    pop.setAttribute('aria-hidden', 'false');
+    pop.dataset.ip = ip;
+    if (!isNewIP && pop.innerHTML) {
+      positionFaultPopover(faultPopoverAnchorRect);
+      return;
+    }
+    pop.innerHTML = faultPopoverFallbackHTML(m, true);
+    positionFaultPopover(faultPopoverAnchorRect);
+    const seq = ++faultPopoverRequestSeq;
+    const cached = faultPreviewCache.get(ip);
+    let request;
+    if (cached && (Date.now() - cached.ts) < FAULT_POPOVER_CACHE_TTL_MS) {
+      request = Promise.resolve(cached.report);
+    } else {
+      request = C.api('/api/fleet/faults?ip=' + encodeURIComponent(ip)).then(d => {
+        if (!d || !d.ok || !d.fault) throw new Error((d && d.error) || '暂无故障分析结果');
+        faultPreviewCache.set(ip, { ts: Date.now(), report: d.fault });
+        return d.fault;
+      });
+    }
+    request.then(report => {
+      if (seq !== faultPopoverRequestSeq || faultPopoverIP !== ip) return;
+      pop.innerHTML = renderFaultPreviewHTML(report, m.primary_fault);
+      positionFaultPopover(faultPopoverAnchorRect);
+    }).catch(err => {
+      if (seq !== faultPopoverRequestSeq || faultPopoverIP !== ip) return;
+      const msg = String((err && err.message) || err || '读取失败');
+      if (m.primary_fault && m.primary_fault.title) {
+        pop.innerHTML = renderFaultPreviewHTML(null, m.primary_fault) +
+          `<div class="fl-fault-popover-note">完整故障分析读取失败：${C.esc(msg)}</div>`;
+      } else {
+        pop.innerHTML = `<div class="fl-fault-popover-loading">读取故障分析失败：${C.esc(msg)}</div>`;
+      }
+      positionFaultPopover(faultPopoverAnchorRect);
+    });
+  }
+
   function faultListHTML(items, ordered) {
     const list = (items || []).map(x => String(x || '')).filter(Boolean);
     if (!list.length) return '';
@@ -960,7 +1133,8 @@
     return `<span class="fl-chains"><span class="fl-chain-dots">${dots}</span><span class="fl-num" style="color:var(--fl-text-2)">${alive}/${total}</span></span>`;
   }
 
-  function hashCellHTML(m) {
+  function hashCellHTML(m, opts) {
+    const triggerIP = (opts && opts.faultTriggerIP) ? String(opts.faultTriggerIP) : '';
     const rt = Number(m.hashrate_rt || 0);
     const unit = m.hash_unit || 'TH/s';
     let pct = 0;
@@ -974,7 +1148,7 @@
       }
     }
     const barCol = pct >= 90 ? 'var(--fl-ok)' : (pct >= 60 ? 'var(--fl-warn)' : 'var(--fl-err)');
-    return `<div class="fl-hash-cell">
+    return `<div class="fl-hash-cell${triggerIP ? ' fl-fault-trigger' : ''}"${triggerIP ? ` data-fault-ip="${C.esc(triggerIP)}"` : ''}>
       <span class="fl-num" style="font-weight:650">${rt.toFixed(2)} <span style="font-weight:400;color:var(--fl-muted)">${C.esc(unit)}</span></span>
       <span class="fl-hash-bar"><i style="width:${pct}%;background:${barCol}"></i></span>
     </div>`;
@@ -1269,7 +1443,7 @@
                 <th style="width:32px;padding-left:14px"><input type="checkbox" id="flCheckAll" style="width:auto;cursor:pointer" /></th>
                 <th class="th-sort" data-fl-col="ip" data-fl-sort="ip" title="默认排序：0 算力 → 高温 → 正常，同组内按 IP">IP / 机位</th>
                 <th class="th-sort" data-fl-col="model" data-fl-sort="model">品牌 / 型号</th>
-                <th class="th-sort" data-fl-col="status" data-fl-sort="status">状态 / 故障描述</th>
+                <th class="th-sort" data-fl-col="status" data-fl-sort="status">状态</th>
                 <th class="th-sort fl-r" data-fl-col="hash" data-fl-sort="hash">实时算力</th>
                 <th class="fl-r" data-fl-col="avg_hash">平均算力</th>
                 <th class="fl-r fl-col-off" data-fl-col="rated">额定算力 / 达成率</th>
@@ -1640,6 +1814,8 @@
           </div>
         </div>
       </div>
+      <!-- FAULT ANALYSIS HOVER POPOVER -->
+      <div id="flFaultPopover" class="fl-fault-popover hidden" role="tooltip" aria-hidden="true"></div>
     `;
 
     applyDensity();
@@ -1912,6 +2088,35 @@
     };
     document.getElementById('flJobCloseBtn').onclick = () => document.getElementById('flJobCard').classList.add('hidden');
 
+    const faultPop = document.getElementById('flFaultPopover');
+    if (faultPop) {
+      faultPop.onmouseenter = cancelHideFaultPopover;
+      faultPop.onmouseleave = scheduleHideFaultPopover;
+    }
+    if (document.addEventListener) {
+      document.addEventListener('mousemove', e => {
+        if (!faultPopoverIP) return;
+        const t = e && e.target;
+        if (t && t.closest) {
+          if (t.closest('#flFaultPopover')) { cancelHideFaultPopover(); return; }
+          const trig = t.closest('.fl-fault-trigger');
+          if (trig && String(trig.dataset.faultIp || '') === faultPopoverIP) { cancelHideFaultPopover(); return; }
+        }
+        scheduleHideFaultPopover();
+      });
+      document.addEventListener('scroll', e => {
+        const t = e && e.target;
+        if (t && t.closest && t.closest('#flFaultPopover')) return;
+        if (faultPopoverIP) hideFaultPopover();
+      }, true);
+      document.addEventListener('keydown', e => {
+        if (e.key === 'Escape' && faultPopoverIP) hideFaultPopover();
+      });
+    }
+    if (window.addEventListener) {
+      window.addEventListener('resize', () => { if (faultPopoverIP) hideFaultPopover(); });
+    }
+
     // Job progress / result modal controls
     document.getElementById('flJobModalCancelBtn').onclick = cancelActiveJob;
     document.getElementById('flJobModalBgBtn').onclick = minimizeJobModal;
@@ -1967,6 +2172,7 @@
   }
 
   function openDrawer(ip) {
+    hideFaultPopover();
     const m = (fleetState && fleetState.miners || []).find(x => x.ip === ip);
     if (!m) return;
     drawerIP = ip;
@@ -3034,6 +3240,7 @@
     for (const ip of Array.from(selectedIPs)) {
       if (!existingSet.has(ip)) selectedIPs.delete(ip);
     }
+    if (faultPopoverIP && !existingSet.has(faultPopoverIP)) hideFaultPopover();
 
     document.getElementById('flSelCount').textContent = String(selectedIPs.size);
     document.getElementById('flBatchDock').classList.toggle('hidden', selectedIPs.size === 0);
@@ -3069,6 +3276,10 @@
       const rowCls = [isSel ? 'fl-sel' : '', rank === 0 ? 'fl-row-zero' : (rank === 1 ? 'fl-row-hot' : '')].filter(Boolean).join(' ');
       const pool0 = (m.pools && m.pools[0]) || {};
       const safeIP = C.esc(m.ip);
+      const hasFault = minerHasFaultInfo(m);
+      const statusHTML = statusChipHTML(m);
+      const statusCell = hasFault ? `<span class="fl-fault-trigger" data-fault-ip="${safeIP}">${statusHTML}</span>` : statusHTML;
+      const hashOpts = { faultTriggerIP: (hasFault && rank === 0) ? m.ip : '' };
       const pwrMode = C.esc(POWER_LABELS[m.power_mode] || m.power_mode || '-');
       const blinkDot = m.blink_on ? ' <span class="fl-brand-pill" style="margin:0 0 0 4px;background:var(--fl-warn-soft);color:var(--fl-warn)">灯</span>' : '';
       const net = m.network || {};
@@ -3104,8 +3315,8 @@
           <a href="${C.esc(webHref)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" class="fl-num" style="color:var(--fl-accent);font-weight:650;text-decoration:none" title="${C.esc(webTip)}">${safeIP}</a>${netBadge}${suffixBadge}${blinkDot}${m.tag ? `<span class="fl-tag-pill">${C.esc(m.tag)}</span>` : ''}
         </td>
         <td data-fl-col="model"><span class="fl-model-cell">${brandBadgeHTML(m.brand)}<span class="fl-model-name">${C.esc(m.model || '-')}</span></span></td>
-        <td data-fl-col="status"><div class="fl-status-cell">${statusChipHTML(m)}${faultBriefHintHTML(m)}</div></td>
-        <td class="fl-r" data-fl-col="hash">${hashCellHTML(m)}</td>
+        <td data-fl-col="status"><div class="fl-status-cell">${statusCell}</div></td>
+        <td class="fl-r" data-fl-col="hash">${hashCellHTML(m, hashOpts)}</td>
         <td class="fl-r fl-num" data-fl-col="avg_hash" style="color:var(--fl-text-2)">${Number(m.hashrate_avg || 0).toFixed(2)} ${C.esc(m.hash_unit || 'TH/s')}</td>
         <td class="fl-r fl-col-off" data-fl-col="rated">${ratedCellHTML(m)}</td>
         <td data-fl-col="chains">${chainDotsHTML(m)}</td>
@@ -3151,6 +3362,10 @@
         renderTable();
       };
     });
+    tb.querySelectorAll('.fl-fault-trigger').forEach(el => {
+      el.onmouseenter = () => showFaultPopover(el.dataset.faultIp, el);
+      el.onmouseleave = scheduleHideFaultPopover;
+    });
     tb.querySelectorAll('.fl-act-pool').forEach(btn => { btn.onclick = () => openPoolModal([btn.dataset.ip]); });
     tb.querySelectorAll('.fl-act-net').forEach(btn => { btn.onclick = () => openNetworkModal(btn.dataset.ip); });
     tb.querySelectorAll('.fl-act-blink').forEach(btn => {
@@ -3194,6 +3409,7 @@
     window.AeroFleet._testCompareMinersByIP = compareMinersByIP;
     window.AeroFleet._testMinerIPSortRank = minerIPSortRank;
     window.AeroFleet._testRenderFaultReportHTML = renderFaultReportHTML;
+    window.AeroFleet._testRenderFaultPreviewHTML = renderFaultPreviewHTML;
     window.AeroFleet._testFaultBriefHintHTML = faultBriefHintHTML;
   }
 

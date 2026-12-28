@@ -33,7 +33,7 @@ func TestClientFleetJobProgressAndResultModalContract(t *testing.T) {
 			t.Errorf("client_fleet.js missing job progress/result modal contract %q", want)
 		}
 	}
-	if !strings.Contains(string(ClientHTML), `client_fleet.js?v=1.6.9`) {
+	if !strings.Contains(string(ClientHTML), `client_fleet.js?v=1.6.10`) {
 		t.Error("client.html must bump client_fleet.js asset version for the modal update")
 	}
 }
