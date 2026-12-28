@@ -1,4 +1,4 @@
-param(
+﻿param(
     [string]$Version = "",
     [string]$Repo = "https://github.com/jet55555/AeroTunnel",
     [string]$GoBin = "",

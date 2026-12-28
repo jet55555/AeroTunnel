@@ -23,8 +23,9 @@ jobs:
           $tag = "${{ github.ref_name }}".TrimStart('v')
           $client = (Select-String -Path cmd/tunnel-client/main.go -Pattern 'var AppVersion = "([^"]+)"').Matches[0].Groups[1].Value
           $server = (Select-String -Path cmd/tunnel-server/main.go -Pattern 'var AppVersion = "([^"]+)"').Matches[0].Groups[1].Value
-          if ($client -ne $tag -or $server -ne $tag) {
-            throw "Tag $tag does not match source AppVersion client=$client server=$server"
+          $agent = (Select-String -Path cmd/tunnel-gpu-agent/main.go -Pattern 'var AppVersion = "([^"]+)"').Matches[0].Groups[1].Value
+          if ($client -ne $tag -or $server -ne $tag -or $agent -ne $tag) {
+            throw "Tag $tag does not match source AppVersion client=$client server=$server gpu-agent=$agent"
           }
       - name: Build and package release
         shell: pwsh
