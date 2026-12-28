@@ -88,6 +88,10 @@
   let sortField = 'ip';
   let sortDir = 'asc';
   let jobDetailOpen = false;
+  let jobModalJobID = '';
+  let jobModalMinimized = false;
+  let jobModalObservedRunning = false;
+  let jobModalFinishedNotified = false;
   let compactMode = localStorage.getItem('aero_fleet_density') !== 'comfortable';
   let mounted = false;
   let pollTimer = null;
@@ -1183,6 +1187,7 @@
             <span class="fl-num" style="font-size:12px;color:var(--fl-text-2)" id="flJobProgressText">0 / 0</span>
           </div>
           <div style="display:flex;align-items:center;gap:6px">
+            <button type="button" class="fl-btn fl-btn-xs" id="flJobViewBtn">查看进度</button>
             <button type="button" class="fl-btn fl-btn-xs" id="flJobToggleDetail">展开明细</button>
             <button type="button" class="fl-btn fl-btn-danger fl-btn-xs hidden" id="flJobCancelBtn">取消任务</button>
             <button type="button" class="fl-btn fl-btn-xs" id="flJobCloseBtn">收起</button>
@@ -1595,6 +1600,46 @@
           </div>
         </div>
       </div>
+
+      <!-- BATCH JOB PROGRESS / RESULT MODAL -->
+      <div id="flJobModal" class="modal-mask hidden" role="dialog" aria-modal="true" aria-labelledby="flJobModalTitle">
+        <div class="sheet" style="max-width:820px;max-height:92vh;display:flex;flex-direction:column;gap:12px;padding:0;overflow:hidden">
+          <div style="padding:16px 18px 12px;border-bottom:1px solid var(--fl-border);display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap">
+            <div style="min-width:0">
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                <span class="fl-status-pill" id="flJobModalBadge" style="background:var(--fl-accent-soft);color:var(--fl-accent)">执行中</span>
+                <span id="flJobModalTitle" style="font-weight:700;font-size:15px;color:var(--fl-text)">批量任务</span>
+              </div>
+              <div id="flJobModalSub" class="stat-label" style="margin-top:4px;line-height:1.5"></div>
+            </div>
+            <button type="button" class="fl-btn fl-btn-xs" id="flJobModalCloseX" aria-label="关闭">✕</button>
+          </div>
+          <div style="padding:0 18px;display:flex;flex-direction:column;gap:9px">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;color:var(--fl-text-2)">
+              <span class="fl-num" id="flJobModalCounts">0/0 · 成功 0 · 失败 0</span>
+              <span class="fl-num" id="flJobModalPct">0%</span>
+            </div>
+            <div style="height:8px;border-radius:999px;background:var(--fl-surface-2);overflow:hidden">
+              <div id="flJobModalBar" style="height:100%;width:0%;background:var(--fl-accent-solid);transition:width .25s"></div>
+            </div>
+            <div id="flJobModalResult" class="hidden" style="padding:9px 11px;border-radius:10px;font-size:12.5px;font-weight:600;line-height:1.55"></div>
+          </div>
+          <div style="padding:0 18px;overflow-y:auto;overflow-x:auto;flex:1;min-height:90px">
+            <table class="fl-table">
+              <thead><tr><th>IP</th><th>型号</th><th>结果</th><th>说明</th><th>时间</th></tr></thead>
+              <tbody id="flJobModalItems"></tbody>
+            </table>
+          </div>
+          <div style="padding:12px 18px 16px;border-top:1px solid var(--fl-border);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+            <span class="stat-label" id="flJobModalHint" style="line-height:1.5">关闭弹窗不会中断任务，任务继续在后台执行；结束后会再次弹窗提示结果。</span>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button type="button" class="fl-btn fl-btn-danger hidden" id="flJobModalCancelBtn">取消任务</button>
+              <button type="button" class="fl-btn hidden" id="flJobModalBgBtn">后台运行</button>
+              <button type="button" class="fl-btn fl-btn-primary hidden" id="flJobModalOkBtn">关闭</button>
+            </div>
+          </div>
+        </div>
+      </div>
     `;
 
     applyDensity();
@@ -1858,11 +1903,27 @@
       document.getElementById('flJobDetailWrap').classList.toggle('hidden', !jobDetailOpen);
       document.getElementById('flJobToggleDetail').textContent = jobDetailOpen ? '收起明细' : '展开明细';
     };
-    document.getElementById('flJobCancelBtn').onclick = async () => {
-      try { await C.api('/api/fleet/job/cancel', 'POST', {}); C.toast('已发送取消指令'); }
-      catch (e) { C.toast(e.message || '取消失败', true); }
+    document.getElementById('flJobCancelBtn').onclick = cancelActiveJob;
+    document.getElementById('flJobViewBtn').onclick = () => {
+      const job = fleetState && fleetState.active_job;
+      if (!job) return C.toast('当前没有批量任务', true);
+      openJobModal();
+      renderJobModal(job);
     };
     document.getElementById('flJobCloseBtn').onclick = () => document.getElementById('flJobCard').classList.add('hidden');
+
+    // Job progress / result modal controls
+    document.getElementById('flJobModalCancelBtn').onclick = cancelActiveJob;
+    document.getElementById('flJobModalBgBtn').onclick = minimizeJobModal;
+    document.getElementById('flJobModalOkBtn').onclick = closeJobResultModal;
+    document.getElementById('flJobModalCloseX').onclick = dismissJobModal;
+    document.getElementById('flJobModal').onclick = e => { if (e.target.id === 'flJobModal') dismissJobModal(); };
+    document.addEventListener('keydown', e => {
+      if (e.key !== 'Escape') return;
+      const modal = document.getElementById('flJobModal');
+      if (!modal || modal.classList.contains('hidden')) return;
+      dismissJobModal();
+    });
 
     // Drawer controls
     document.getElementById('flDrawerCloseBtn').onclick = closeDrawer;
@@ -2362,6 +2423,7 @@
       closeBatchNetworkModal();
       document.getElementById('flJobCard').classList.remove('hidden');
       C.toast('批量改网络任务已启动（串行执行）');
+      trackStartedJob(d);
       fetchState();
     } catch (e) {
       C.toast(e.message || '批量网络配置下发失败', true);
@@ -2442,6 +2504,7 @@
       document.getElementById('flPoolModal').classList.add('hidden');
       document.getElementById('flJobCard').classList.remove('hidden');
       C.toast('批量改矿池任务已启动');
+      trackStartedJob(d);
       fetchState();
     } catch (e) { C.toast(e.message || '下发失败', true); }
   }
@@ -2459,6 +2522,7 @@
       if (!d.ok) return C.toast(d.error || '执行失败', true);
       document.getElementById('flJobCard').classList.remove('hidden');
       C.toast(`批量${lbl}任务已启动`);
+      trackStartedJob(d);
       fetchState();
     } catch (e) { C.toast(e.message || '执行失败', true); }
   }
@@ -2664,6 +2728,183 @@
     return out;
   }
 
+  function cancelActiveJob() {
+    C.api('/api/fleet/job/cancel', 'POST', {}).then(() => {
+      C.toast('已发送取消指令，等待当前目标结束…');
+    }).catch(e => C.toast(e.message || '取消失败', true));
+  }
+
+  function jobResultSummary(job) {
+    const total = Number(job.total || 0);
+    const done = Number(job.done || 0);
+    const ok = Number(job.succeeded || 0);
+    const failed = Number(job.failed || 0);
+    if (job.cancelled) {
+      return `任务已取消：成功 ${ok} 台 · 失败 ${failed} 台 · 未完成 ${Math.max(0, total - done)} 台`;
+    }
+    if (failed > 0 && ok > 0) return `部分成功：成功 ${ok} 台 · 失败 ${failed} 台（共 ${total} 台）`;
+    if (failed > 0 && ok === 0) return `执行失败：共 ${failed} 台失败（目标 ${total} 台）`;
+    if (done < total) return `任务已结束：完成 ${done}/${total} 台 · 成功 ${ok} 台 · 失败 ${failed} 台`;
+    return total > 0 ? `全部成功：${ok}/${total} 台执行成功` : '任务已完成';
+  }
+
+  function openJobModal() {
+    const modal = document.getElementById('flJobModal');
+    if (!modal) return;
+    jobModalMinimized = false;
+    modal.classList.remove('hidden');
+  }
+  function minimizeJobModal() {
+    jobModalMinimized = true;
+    const modal = document.getElementById('flJobModal');
+    if (modal) modal.classList.add('hidden');
+  }
+  function closeJobResultModal() {
+    jobModalMinimized = true;
+    jobModalFinishedNotified = true;
+    const modal = document.getElementById('flJobModal');
+    if (modal) modal.classList.add('hidden');
+  }
+  function dismissJobModal() {
+    const job = fleetState && fleetState.active_job;
+    if (job && job.running) minimizeJobModal();
+    else closeJobResultModal();
+  }
+
+  function trackStartedJob(resp) {
+    const job = resp && resp.job;
+    if (!job || !job.id) return;
+    syncJobModal(job, true);
+  }
+
+  function syncJobModal(job, fromStart) {
+    const modal = document.getElementById('flJobModal');
+    if (!modal || !job) return;
+    if (jobModalJobID !== job.id) {
+      jobModalJobID = job.id;
+      jobModalMinimized = false;
+      jobModalObservedRunning = !!(job.running || fromStart);
+      jobModalFinishedNotified = false;
+      if (job.running || fromStart) openJobModal();
+    }
+    if (job.running) {
+      jobModalObservedRunning = true;
+    } else if (jobModalObservedRunning && !jobModalFinishedNotified) {
+      jobModalFinishedNotified = true;
+      openJobModal();
+      C.toast(`${job.summary || '批量任务'}：${jobResultSummary(job)}`);
+    }
+    renderJobModal(job);
+  }
+
+  function renderJobModal(job) {
+    const modal = document.getElementById('flJobModal');
+    if (!modal || !job) return;
+    const total = Number(job.total || 0);
+    const done = Number(job.done || 0);
+    const ok = Number(job.succeeded || 0);
+    const failed = Number(job.failed || 0);
+    const pct = total > 0 ? Math.min(100, Math.round(done * 100 / total)) : (job.running ? 0 : 100);
+    const badge = document.getElementById('flJobModalBadge');
+    let stateLabel = '执行中';
+    let badgeBg = 'var(--fl-accent-soft)';
+    let badgeColor = 'var(--fl-accent)';
+    if (job.running) {
+      if (job.cancelled) {
+        stateLabel = '正在取消…';
+        badgeBg = 'var(--fl-warn-soft)';
+        badgeColor = 'var(--fl-warn)';
+      }
+    } else if (job.cancelled) {
+      stateLabel = '已取消';
+      badgeBg = 'var(--fl-warn-soft)';
+      badgeColor = 'var(--fl-warn)';
+    } else if (failed === 0) {
+      stateLabel = '全部成功';
+      badgeBg = 'var(--fl-ok-soft)';
+      badgeColor = 'var(--fl-ok)';
+    } else if (ok > 0) {
+      stateLabel = '部分成功';
+      badgeBg = 'var(--fl-warn-soft)';
+      badgeColor = 'var(--fl-warn)';
+    } else {
+      stateLabel = '执行失败';
+      badgeBg = 'var(--fl-err-soft)';
+      badgeColor = 'var(--fl-err)';
+    }
+    badge.textContent = stateLabel;
+    badge.style.background = badgeBg;
+    badge.style.color = badgeColor;
+
+    document.getElementById('flJobModalTitle').textContent = job.summary || '批量任务';
+    const metaParts = [`任务 ${job.id || '-'}`, `开始 ${C.fmtClock(job.started_at_ts)}`];
+    if (job.ended_at_ts) metaParts.push(`结束 ${C.fmtClock(job.ended_at_ts)}`);
+    document.getElementById('flJobModalSub').textContent = metaParts.join(' · ');
+    document.getElementById('flJobModalCounts').textContent = `${done}/${total} · 成功 ${ok} · 失败 ${failed}`;
+    const shownPct = job.running ? pct : (job.cancelled ? pct : 100);
+    document.getElementById('flJobModalPct').textContent = `${shownPct}%`;
+    const bar = document.getElementById('flJobModalBar');
+    bar.style.width = shownPct + '%';
+    bar.style.background = job.running ? 'var(--fl-accent-solid)' : (failed > 0 ? 'var(--fl-err)' : 'var(--fl-ok)');
+
+    const resultEl = document.getElementById('flJobModalResult');
+    if (job.running) {
+      if (job.cancelled) {
+        resultEl.classList.remove('hidden');
+        resultEl.textContent = '正在取消任务，等待当前目标结束…';
+        resultEl.style.background = 'var(--fl-warn-soft)';
+        resultEl.style.color = 'var(--fl-warn)';
+      } else {
+        resultEl.classList.add('hidden');
+        resultEl.textContent = '';
+      }
+    } else {
+      resultEl.classList.remove('hidden');
+      resultEl.textContent = jobResultSummary(job);
+      if (job.cancelled) {
+        resultEl.style.background = 'var(--fl-warn-soft)';
+        resultEl.style.color = 'var(--fl-warn)';
+      } else if (failed > 0 && ok > 0) {
+        resultEl.style.background = 'var(--fl-warn-soft)';
+        resultEl.style.color = 'var(--fl-warn)';
+      } else if (failed > 0) {
+        resultEl.style.background = 'var(--fl-err-soft)';
+        resultEl.style.color = 'var(--fl-err)';
+      } else {
+        resultEl.style.background = 'var(--fl-ok-soft)';
+        resultEl.style.color = 'var(--fl-ok)';
+      }
+    }
+
+    const tbody = document.getElementById('flJobModalItems');
+    const items = Array.isArray(job.items) ? job.items : [];
+    if (!items.length) {
+      tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--fl-muted);padding:18px">暂无目标明细</td></tr>';
+    } else {
+      tbody.innerHTML = items.map(it => {
+        const st = it.status || 'pending';
+        const col = st === 'ok' ? 'var(--fl-ok)' : (st === 'failed' ? 'var(--fl-err)' : (st === 'running' ? 'var(--fl-accent)' : 'var(--fl-muted)'));
+        const bg = st === 'ok' ? 'var(--fl-ok-soft)' : (st === 'failed' ? 'var(--fl-err-soft)' : (st === 'running' ? 'var(--fl-accent-soft)' : 'var(--fl-surface-2)'));
+        const lbl = st === 'ok' ? '成功' : (st === 'failed' ? '失败' : (st === 'running' ? '执行中' : (st === 'skipped' ? '跳过' : '等待')));
+        return `<tr>
+          <td class="fl-num">${C.esc(it.ip)}</td>
+          <td>${C.esc(it.model || '-')}</td>
+          <td><span class="fl-status-pill" style="background:${bg};color:${col}">${C.esc(lbl)}</span></td>
+          <td>${C.esc(it.message || '-')}</td>
+          <td class="fl-num">${C.fmtClock(it.finished_ts)}</td>
+        </tr>`;
+      }).join('');
+    }
+
+    const canCancel = !!job.running && !job.cancelled;
+    document.getElementById('flJobModalCancelBtn').classList.toggle('hidden', !canCancel);
+    document.getElementById('flJobModalBgBtn').classList.toggle('hidden', !job.running);
+    document.getElementById('flJobModalOkBtn').classList.toggle('hidden', !!job.running);
+    document.getElementById('flJobModalHint').textContent = job.running
+      ? '关闭弹窗不会中断任务，任务继续在后台执行；结束后会再次弹窗提示结果。'
+      : '任务已结束，逐台结果以站点实际上报为准；关闭弹窗后可在页面上方状态卡片重新查看。';
+  }
+
   function renderAll() {
     if (!fleetState) return;
     const sum = fleetState.summary || {};
@@ -2755,15 +2996,22 @@
       document.getElementById('flJobProgressText').textContent = `${job.done}/${job.total} · 成功 ${job.succeeded} · 失败 ${job.failed}`;
       document.getElementById('flJobBar').style.width = pct + '%';
       const stBadge = document.getElementById('flJobStatusBadge');
-      stBadge.textContent = job.running ? '执行中' : (job.failed > 0 ? '已完成(含失败)' : '已完成');
-      stBadge.style.background = job.running ? 'var(--fl-accent-soft)' : (job.failed > 0 ? 'var(--fl-warn-soft)' : 'var(--fl-ok-soft)');
-      stBadge.style.color = job.running ? 'var(--fl-accent)' : (job.failed > 0 ? 'var(--fl-warn)' : 'var(--fl-ok)');
-      document.getElementById('flJobCancelBtn').classList.toggle('hidden', !job.running);
+      if (job.running && job.cancelled) {
+        stBadge.textContent = '正在取消…';
+        stBadge.style.background = 'var(--fl-warn-soft)';
+        stBadge.style.color = 'var(--fl-warn)';
+      } else {
+        stBadge.textContent = job.running ? '执行中' : (job.cancelled ? '已取消' : (job.failed > 0 ? '已完成(含失败)' : '已完成'));
+        stBadge.style.background = job.running ? 'var(--fl-accent-soft)' : (job.failed > 0 || job.cancelled ? 'var(--fl-warn-soft)' : 'var(--fl-ok-soft)');
+        stBadge.style.color = job.running ? 'var(--fl-accent)' : (job.failed > 0 || job.cancelled ? 'var(--fl-warn)' : 'var(--fl-ok)');
+      }
+      document.getElementById('flJobViewBtn').textContent = job.running ? '查看进度' : '查看结果';
+      document.getElementById('flJobCancelBtn').classList.toggle('hidden', !job.running || !!job.cancelled);
 
       document.getElementById('flJobItemsTbody').innerHTML = (job.items || []).map(it => {
         const col = it.status === 'ok' ? 'var(--fl-ok)' : (it.status === 'failed' ? 'var(--fl-err)' : 'var(--fl-accent)');
         const bg = it.status === 'ok' ? 'var(--fl-ok-soft)' : (it.status === 'failed' ? 'var(--fl-err-soft)' : 'var(--fl-accent-soft)');
-        const lbl = it.status === 'ok' ? '成功' : (it.status === 'failed' ? '失败' : (it.status === 'running' ? '执行中' : it.status));
+        const lbl = it.status === 'ok' ? '成功' : (it.status === 'failed' ? '失败' : (it.status === 'running' ? '执行中' : (it.status === 'skipped' ? '跳过' : '等待')));
         return `<tr>
           <td class="fl-num">${C.esc(it.ip)}</td>
           <td>${C.esc(it.model || '-')}</td>
@@ -2772,6 +3020,7 @@
           <td class="fl-num">${C.fmtClock(it.finished_ts)}</td>
         </tr>`;
       }).join('');
+      syncJobModal(job, false);
     }
 
     renderTable();

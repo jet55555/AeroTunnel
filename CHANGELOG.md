@@ -3,6 +3,11 @@
 All notable changes to AeroTunnel are documented here.
 The project uses a unified product version for server and client releases.
 
+## v1.6.24
+
+- **客户端本地群控批量任务进度与结果弹窗**：批量重启、修改矿池、修改网络/IP、点灯、功耗等任务启动后弹出居中进度弹窗，显示任务摘要/开始时间、实时进度条、成功/失败计数与逐台状态（IP/型号/结果/说明/时间）；任务结束后自动切换为结果摘要（全部成功 / 部分成功 / 执行失败 / 已取消）并保留逐台明细与说明；执行中可点「后台运行」收起，结束时会再次弹窗提示结果，也可随时从页面状态卡片「查看进度 / 查看结果」重新打开；支持弹窗内取消进行中任务、遮罩/关闭按钮/Esc 关闭，底部简版状态卡片保留为最小化入口。同步提升 `client_fleet.js?v=1.6.9` 以避免旧缓存。
+- **回归**：新增 `TestClientFleetJobProgressAndResultModalContract` 静态契约测试并更新既有 UI 契约测试；`node scripts/verify.js` 全绿。
+
 ## v1.6.23
 
 - **更新检查/一键更新多级回退**：默认并发尝试 GitHub 直连与公共镜像前缀（`gh-proxy.com`、`gh-proxy.org`、`ghproxy.net`、`ghfast.top`），全部失败后按顺序回退到自有 VPS 镜像（`https://45.197.150.11/aerotunnel/latest.json` 与 `http://45.197.150.11/aerotunnel/latest-http.json`）；下载安装包失败或 SHA-256 不匹配时自动切换下一个源，所有安装包最终均按清单 SHA-256 校验。可用 `AEROTUNNEL_MIRRORS` / `AEROTUNNEL_VPS_MANIFEST` 覆盖或 `off` 关闭。
