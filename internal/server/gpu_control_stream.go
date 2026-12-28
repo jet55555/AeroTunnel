@@ -81,6 +81,10 @@ func (h *GPUControlHub) HandleStreamWithReader(conn net.Conn, br *bufio.Reader, 
 		_ = writeGPUControlReply(conn, h.makeReplyLocked(env.Type, env.RequestID, false, gpucontrol.ErrCodeUnsupportedProtocol, "不支持的 GPU 控制协议版本", nil))
 		return
 	}
+	if ok, code, msg := checkLicenseFeature(h.licenseManager(), featureFleetGPU); !ok {
+		_ = writeGPUControlReply(conn, h.makeReplyLocked(env.Type, env.RequestID, false, code, msg, nil))
+		return
+	}
 	switch env.Type {
 	case gpucontrol.TypeEnroll:
 		_ = writeGPUControlReply(conn, h.handleEnroll(env))

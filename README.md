@@ -214,6 +214,7 @@ journalctl -u aerotunnel-server -n 80 --no-pager
 - 升级与回滚（升级保留 `data/`，矿机短暂重连）：[docs/UPGRADE.md](docs/UPGRADE.md)
 - 更新日志：[CHANGELOG.md](CHANGELOG.md)
 - 服务端矿场群控 Stage A/B/C（纳管、签名、受控写动作、矿池/网络安全边界）：[docs/FLEET-CONTROL.md](docs/FLEET-CONTROL.md)
+- 2.0 矿场管理授权（功能 License、离线签发工具、试用/到期/宽限、托管说明）：[docs/LICENSE.md](docs/LICENSE.md)
 - 安全策略与漏洞上报：[SECURITY.md](SECURITY.md)
 - 参与贡献：[CONTRIBUTING.md](CONTRIBUTING.md)
 

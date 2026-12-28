@@ -19,6 +19,7 @@ import (
 
 	"aerotunnel/internal/config"
 	atcrypto "aerotunnel/internal/crypto"
+	"aerotunnel/internal/license"
 	"aerotunnel/internal/proxy"
 	"aerotunnel/internal/token"
 	"aerotunnel/internal/updater"
@@ -35,6 +36,8 @@ type PanelServer struct {
 	gpuControl        *GPUControlHub
 	faultAlertMu      sync.Mutex
 	faultAlerts       faultAlertState
+	licenseMu         sync.RWMutex
+	licenseMgr        *license.Manager
 	logger            *proxy.LogBuffer
 	certHolder        *atcrypto.CertHolder
 	loginLimiter      *atcrypto.LoginLimiter
@@ -229,6 +232,12 @@ func (p *PanelServer) route(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write(web.ServerGPUControlJS)
 		return
 	}
+	if path == "/assets/server_license.js" {
+		w.Header().Set("Content-Type", "application/javascript; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-store")
+		_, _ = w.Write(web.ServerLicenseJS)
+		return
+	}
 
 	if !strings.HasPrefix(path, "/api/") {
 		w.WriteHeader(http.StatusNotFound)
@@ -271,6 +280,10 @@ func (p *PanelServer) route(w http.ResponseWriter, r *http.Request) {
 	}
 
 	switch {
+	case path == "/api/license/status":
+		p.handleLicenseStatus(w, r)
+	case path == "/api/license/activate":
+		p.handleLicenseActivate(w, r)
 	case path == "/api/overview" && r.Method == http.MethodGet:
 		p.handleOverview(w, r)
 	case path == "/api/faults" && r.Method == http.MethodGet:

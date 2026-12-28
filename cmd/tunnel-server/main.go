@@ -18,6 +18,7 @@ import (
 
 	"aerotunnel/internal/config"
 	atcrypto "aerotunnel/internal/crypto"
+	"aerotunnel/internal/license"
 	"aerotunnel/internal/proxy"
 	"aerotunnel/internal/server"
 	"aerotunnel/internal/updater"
@@ -148,7 +149,12 @@ func main() {
 
 	ts := server.NewTunnelServer(cfg, mgr, logger, tlsCert)
 	ts.SetCertHolder(certHolder)
+	licenseMgr, licErr := license.NewManager(certDir, license.DefaultPublicKey())
+	if licErr != nil {
+		log.Fatalf("初始化授权模块失败: %v", licErr)
+	}
 	if hub := ts.FleetControlHub(); hub != nil {
+		hub.SetLicenseManager(licenseMgr)
 		if err := hub.SetStoreDir(filepath.Join(certDir, "fleet-control")); err != nil {
 			log.Fatalf("初始化服务端矿场群控控制面失败: %v", err)
 		}
@@ -165,6 +171,7 @@ func main() {
 		}
 	}
 	if gpuHub := ts.GPUControlHub(); gpuHub != nil {
+		gpuHub.SetLicenseManager(licenseMgr)
 		if err := gpuHub.SetStoreDir(filepath.Join(certDir, "gpu-control")); err != nil {
 			log.Fatalf("初始化服务端 GPU 控制面失败: %v", err)
 		}
@@ -190,6 +197,7 @@ func main() {
 	var httpSrv *http.Server
 	if cfg.Web.Enabled {
 		panel := server.NewPanelServer(cfg, mgr, ts, logger, tlsCert, AppVersion)
+		panel.SetLicenseManager(licenseMgr)
 		panel.SetCertHolder(certHolder, certDir)
 		if err := panel.SetFaultStore(filepath.Join(certDir, "fault-hub.json")); err != nil {
 			logger.Warn("fault", "加载/启用服务端故障汇聚持久化失败，将仅使用内存: %v", err)

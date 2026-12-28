@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"aerotunnel/internal/gpucontrol"
+	"aerotunnel/internal/license"
 )
 
 const (
@@ -131,6 +132,8 @@ type gpuJournalEntry struct {
 // directory and ASIC-independent data model.
 type GPUControlHub struct {
 	mu          sync.Mutex
+	licenseMu   sync.RWMutex
+	licenseMgr  *license.Manager
 	storeDir    string
 	stateFile   string
 	invFile     string

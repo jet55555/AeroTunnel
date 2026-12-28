@@ -127,6 +127,9 @@ func (p *PanelServer) handleFleetControlRoute(w http.ResponseWriter, r *http.Req
 			wrongMethod()
 			return true
 		}
+		if !p.requireFeatureLicense(w, featureFleetASIC) {
+			return true
+		}
 		var req struct {
 			SiteName string `json:"site_name"`
 			TTLSec   int    `json:"ttl_sec,omitempty"`
@@ -210,6 +213,9 @@ func (p *PanelServer) handleFleetControlRoute(w http.ResponseWriter, r *http.Req
 			wrongMethod()
 			return true
 		}
+		if !p.requireFeatureLicense(w, featureFleetASIC) {
+			return true
+		}
 		var req struct {
 			AgentID string          `json:"agent_id"`
 			Action  string          `json:"action"`
@@ -272,6 +278,9 @@ func (p *PanelServer) handleFleetControlRoute(w http.ResponseWriter, r *http.Req
 			wrongMethod()
 			return true
 		}
+		if !p.requireFeatureLicense(w, featureFleetASIC) {
+			return true
+		}
 		var req struct {
 			AgentID            string          `json:"agent_id"`
 			Action             string          `json:"action"`
@@ -309,6 +318,9 @@ func (p *PanelServer) handleFleetControlRoute(w http.ResponseWriter, r *http.Req
 	case strings.HasPrefix(rest, "operations/") && strings.HasSuffix(rest, "/confirm"):
 		if r.Method != http.MethodPost {
 			wrongMethod()
+			return true
+		}
+		if !p.requireFeatureLicense(w, featureFleetASIC) {
 			return true
 		}
 		id := fleetPathOperationID(path, "/confirm")
@@ -413,6 +425,9 @@ func (p *PanelServer) handleFleetControlRoute(w http.ResponseWriter, r *http.Req
 		}
 		if r.Method != http.MethodPost {
 			wrongMethod()
+			return true
+		}
+		if !p.requireFeatureLicense(w, featureFleetASIC) {
 			return true
 		}
 		var req struct {

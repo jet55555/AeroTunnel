@@ -4,6 +4,8 @@ v2.0.0 把「站点纳管 → 脱敏库存 → 受控任务 → 逐台结果与�
 
 ## 1. 开放范围
 
+> 2.0 服务端矿场管理按功能授权：ASIC 群控需要 `fleet_asic`，Windows GPU 主机群控需要 `fleet_gpu`；不限制站点/矿机/GPU 主机数量。未授权/过期时仅保留只读查看，客户端免费可作为站点/GPU 网关接入。详见 `docs/LICENSE.md`。
+
 - Stage A：一次性站点接入码、Ed25519 身份签名、心跳与只读库存、只读刷新（`refresh`）预检/创建/派发/取消未派发任务/逐台结果、审计、持久化与重启恢复。
 - Stage B：点灯（`blink_on/blink_off`）、功耗模式（`power_normal/power_low/power_sleep`）、重启（`reboot`）。按风险分级；不再要求输入确认短语（界面保留按钮确认），维护窗口仍约束中高风险动作；旧版 `waiting_confirmation` 任务仍保留取消/过期兼容。
 - Stage C：机位标签（`tag`，仅站点本地台账元数据）、矿池（`set_pools`：优先站点本地模板，也支持自定义参数）、网络/IP（`set_network`，双端独立默认关闭开关 + `acknowledge_risk=true`）、网段扫描（`scan`，无矿机目标）、站点本机诊断包（`diag`，单目标）、服务端库存 CSV 导出、可选维护窗口约束。

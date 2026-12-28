@@ -111,6 +111,10 @@ func (h *FleetControlHub) HandleStreamWithReader(conn net.Conn, br *bufio.Reader
 		writeFleetReply(conn, h.errorReply(env.RequestID, "unsupported_protocol", "不支持的群控协议版本"))
 		return
 	}
+	if ok, code, msg := checkLicenseFeature(h.licenseManager(), featureFleetASIC); !ok {
+		writeFleetReply(conn, h.errorReply(env.RequestID, code, msg))
+		return
+	}
 	switch env.Type {
 	case fleetcontrol.TypeChallenge:
 		h.handleChallengeFlow(conn, br, env)

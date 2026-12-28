@@ -859,6 +859,7 @@ details.fc-miners-note summary{cursor:pointer;font-size:11px;color:var(--muted);
         <button type="button" data-skin-set="apple"><i class="skin-dot" style="background:#0071e3"></i>霜白</button>
         <button type="button" data-skin-set="titanium"><i class="skin-dot" style="background:#14b8a6"></i>钛金</button>
       </div>
+      <button class="btn-sm" id="licenseBtn" type="button" title="矿场管理授权状态">授权</button>
       <button class="btn-sm" id="aboutBtn">关于</button>
       <button class="btn-sm" id="logoutBtn">退出</button>
     </div>
@@ -868,6 +869,10 @@ details.fc-miners-note summary{cursor:pointer;font-size:11px;color:var(--muted);
   </header>
 
   <main class="container">
+    <div id="licenseBanner" class="hidden" style="margin-bottom:14px;padding:11px 14px;border-radius:12px;border:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:13px;line-height:1.55;background:var(--surface-solid)">
+      <span id="licenseBannerText" style="min-width:0;overflow-wrap:anywhere"></span>
+      <button type="button" class="btn-sm" id="licenseBannerBtn">查看/激活授权</button>
+    </div>
     <!-- OVERVIEW -->
     <section id="tab-overview">
       <div class="grid grid-4" style="margin-bottom:16px">
@@ -2381,6 +2386,35 @@ details.fc-miners-note summary{cursor:pointer;font-size:11px;color:var(--muted);
   </div>
 </div>
 
+<div id="licenseModal" class="modal-mask hidden" role="dialog" aria-modal="true" aria-labelledby="licenseModalTitle">
+  <div class="sheet" style="max-width:660px;max-height:90vh;overflow-y:auto">
+    <div class="card-head">
+      <div>
+        <div class="card-title" id="licenseModalTitle">矿场管理授权</div>
+        <div class="stat-label" style="margin-top:3px;line-height:1.55">2.0 矿场管理与 Windows GPU 主机群控按功能授权，不限站点、矿机与 GPU 主机数量。</div>
+      </div>
+      <button type="button" class="btn-icon" id="licenseModalClose" aria-label="关闭">✕</button>
+    </div>
+    <div id="licenseStatusBox" class="card" style="padding:12px 14px;margin:10px 0;line-height:1.6;font-size:13px"></div>
+    <div class="field" style="margin-top:10px">
+      <label for="licenseInstallId">服务器安装码（发给供应商生成授权码）</label>
+      <div class="row" style="gap:8px;flex-wrap:nowrap">
+        <input id="licenseInstallId" readonly style="flex:1 1 auto;font-family:ui-monospace,Consolas,monospace" />
+        <button type="button" class="btn-sm" id="licenseCopyInstallBtn" style="flex:0 0 auto">复制</button>
+      </div>
+    </div>
+    <div class="field" style="margin-top:10px">
+      <label for="licenseCodeInput">授权码（AT2. 开头，可粘贴整段）</label>
+      <textarea id="licenseCodeInput" rows="4" placeholder="粘贴供应商提供的授权码..." style="width:100%;font-family:ui-monospace,Consolas,monospace;font-size:12px"></textarea>
+    </div>
+    <div id="licenseActivateMsg" class="stat-label" style="min-height:20px;line-height:1.5"></div>
+    <div class="row" style="justify-content:space-between;margin-top:10px;flex-wrap:wrap">
+      <span class="stat-label" style="line-height:1.5">到期后保留只读查看与 7 天续费宽限期；激活新授权码即可续期。</span>
+      <button type="button" class="btn-primary" id="licenseActivateBtn">激活 / 续期</button>
+    </div>
+  </div>
+</div>
+
 <div id="toast" class="toast hidden"></div>
 
 <script>
@@ -2530,6 +2564,7 @@ function showApp() {
   document.getElementById('appView').classList.remove('hidden');
   loadFeePresets();
   refreshCurrent();
+  if (window.AeroLicense) window.AeroLicense.refresh();
   checkServerUpdate(false);
 }
 
@@ -4436,5 +4471,6 @@ setInterval(() => {
 </script>
 <script src="assets/server_fleet_control.js?v=2.0.0-fleet5"></script>
 <script src="assets/server_gpu_control.js?v=2.0.0-gpu1"></script>
+<script src="assets/server_license.js?v=2.0.0-license1"></script>
 </body>
 </html>

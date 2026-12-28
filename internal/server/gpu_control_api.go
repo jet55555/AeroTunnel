@@ -93,6 +93,9 @@ func (p *PanelServer) handleGPUControlRoute(w http.ResponseWriter, r *http.Reque
 			wrongMethod()
 			return true
 		}
+		if !p.requireFeatureLicense(w, featureFleetGPU) {
+			return true
+		}
 		var req struct {
 			TTLSec int `json:"ttl_sec,omitempty"`
 		}
@@ -155,6 +158,9 @@ func (p *PanelServer) handleGPUControlRoute(w http.ResponseWriter, r *http.Reque
 			wrongMethod()
 			return true
 		}
+		if !p.requireFeatureLicense(w, featureFleetGPU) {
+			return true
+		}
 		var req struct {
 			AgentID         string                     `json:"agent_id"`
 			Action          string                     `json:"action"`
@@ -211,6 +217,9 @@ func (p *PanelServer) handleGPUControlRoute(w http.ResponseWriter, r *http.Reque
 		}
 		if r.Method != http.MethodPost {
 			wrongMethod()
+			return true
+		}
+		if !p.requireFeatureLicense(w, featureFleetGPU) {
 			return true
 		}
 		var req struct {
@@ -310,6 +319,9 @@ func (p *PanelServer) handleGPUControlRoute(w http.ResponseWriter, r *http.Reque
 		}
 		if r.Method != http.MethodPost {
 			wrongMethod()
+			return true
+		}
+		if !p.requireFeatureLicense(w, featureFleetGPU) {
 			return true
 		}
 		var req struct {

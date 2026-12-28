@@ -1,6 +1,8 @@
 # Windows GPU 主机群控（GPU Control v1）
 
 > 适用于 v2.0.0。范围：SRBMiner-MULTI / XMRig、只读库存与遥测、矿工进程启停重启、站点本地模板切换、Windows 主机重启（高风险门禁）、GPU 调参抽象（功耗/风扇/超频，先做安全抽象与模拟测试）。HiveOS 不接入。
+>
+> 服务端矿场管理按功能授权：GPU 群控需要 `fleet_gpu`（可与 `fleet_asic` 组合），不限制 GPU 主机数量；客户端免费可作为 GPU 网关。详见 `docs/LICENSE.md`。
 
 ## 1. 架构
 

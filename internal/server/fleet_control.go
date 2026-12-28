@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"aerotunnel/internal/fleetcontrol"
+	"aerotunnel/internal/license"
 )
 
 const (
@@ -110,12 +111,14 @@ type fleetJournalEntry struct {
 // audit records. It never talks to miners directly and never stores agent
 // private keys or enrollment token plaintext.
 type FleetControlHub struct {
-	mu        sync.Mutex
-	nowFn     func() time.Time
-	storeDir  string
-	serverID  string
-	serverPub ed25519.PublicKey
-	serverPrv ed25519.PrivateKey
+	mu         sync.Mutex
+	licenseMu  sync.RWMutex
+	licenseMgr *license.Manager
+	nowFn      func() time.Time
+	storeDir   string
+	serverID   string
+	serverPub  ed25519.PublicKey
+	serverPrv  ed25519.PrivateKey
 
 	sites                    map[string]*fleetSite
 	agents                   map[string]*fleetAgent
