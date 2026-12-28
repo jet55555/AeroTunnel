@@ -56,6 +56,10 @@ $WinCliStage = Join-Path $ReleaseDir "AeroTunnel-Client-Windows-x64-v$CliVerNum"
 New-Item -ItemType Directory -Path $WinCliStage | Out-Null
 Copy-Item (Join-Path $Dist "aerotunnel-client-windows-amd64.exe") (Join-Path $WinCliStage "aerotunnel-client.exe")
 Copy-Item (Join-Path $PSScriptRoot "install-client-windows.ps1") (Join-Path $WinCliStage "install-client-windows.ps1")
+$gpuAgentExe = Join-Path $Dist "aerotunnel-gpu-agent-windows-amd64.exe"
+if (Test-Path $gpuAgentExe) { Copy-Item $gpuAgentExe (Join-Path $WinCliStage "aerotunnel-gpu-agent.exe") }
+$gpuAgentInstall = Join-Path $PSScriptRoot "install-gpu-agent-windows.ps1"
+if (Test-Path $gpuAgentInstall) { Copy-Item $gpuAgentInstall (Join-Path $WinCliStage "install-gpu-agent-windows.ps1") }
 
 # Client upgrade helpers (stop / replace / rollback). Canonical copies live in
 # scripts\client-tools so the repository builds without the private workspace.

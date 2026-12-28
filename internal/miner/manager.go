@@ -563,112 +563,16 @@ func (m *Manager) mergeMinerLocked(snap MinerSnapshot) {
 
 // RefreshIPs synchronously or concurrently refreshes all known miners (if ips is empty) or selected IPs.
 func (m *Manager) RefreshIPs(ips []string) (int, int) {
-	return m.refreshKnownMiners(ips)
-}
-
-func (m *Manager) refreshKnownMiners(ips []string) (okCount int, failCount int) {
-	m.mu.RLock()
-	targets := make([]MinerSnapshot, 0, len(m.miners))
-	if len(ips) == 0 {
-		for _, snap := range m.miners {
-			targets = append(targets, snap)
-		}
-	} else {
-		for _, ip := range ips {
-			if snap, ok := m.miners[strings.TrimSpace(ip)]; ok {
-				targets = append(targets, snap)
-			}
+	results := m.RefreshIPsDetailed(ips)
+	okCount, failCount := 0, 0
+	for _, r := range results {
+		if r.OK {
+			okCount++
+		} else if !r.Skipped {
+			failCount++
 		}
 	}
-	concurrency := m.cfg.Concurrency
-	timeout := time.Duration(m.cfg.TimeoutMS) * time.Millisecond
-	creds := append([]Credential(nil), m.cfg.Credentials...)
-	driverMap := make(map[string]Driver, len(m.driverMap))
-	for k, v := range m.driverMap {
-		driverMap[k] = v
-	}
-	drivers := append([]Driver(nil), m.drivers...)
-	maxTemp := m.cfg.MaxTempC
-	m.mu.RUnlock()
-
-	if len(targets) == 0 {
-		return 0, 0
-	}
-	if concurrency > len(targets) {
-		concurrency = len(targets)
-	}
-
-	ch := make(chan MinerSnapshot, len(targets))
-	for _, t := range targets {
-		ch <- t
-	}
-	close(ch)
-
-	var okCnt, failCnt atomic.Int64
-	var wg sync.WaitGroup
-	for w := 0; w < concurrency; w++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			defer func() { _ = recover() }()
-			for prev := range ch {
-				ctx, cancel := context.WithTimeout(context.Background(), timeout*2)
-				var fresh *MinerSnapshot
-				var err error
-				if drv, ok := driverMap[prev.Brand]; ok {
-					fresh, err = drv.FetchStats(ctx, prev.IP, creds)
-				} else {
-					err = errors.New("未找到对应驱动")
-				}
-				// Re-detect if known driver fails (e.g. miner replaced at same IP).
-				if err != nil {
-					for _, drv := range drivers {
-						if matched, s, e := drv.Detect(ctx, prev.IP, creds); matched && e == nil && s != nil {
-							fresh = s
-							err = nil
-							break
-						}
-					}
-				}
-				cancel()
-
-				if err == nil && fresh != nil {
-					EvaluateHealth(fresh, maxTemp)
-					m.mergeMinerLocked(*fresh)
-					okCnt.Add(1)
-				} else {
-					m.mu.Lock()
-					if cur, exists := m.miners[prev.IP]; exists {
-						cur.ConsecFailures++
-						cur.UpdatedAtTs = time.Now().UnixMilli()
-						if err != nil {
-							cur.LastError = err.Error()
-						}
-						if cur.ConsecFailures >= 2 {
-							cur.Status = StatusOffline
-							cur.HashrateRT = 0
-							cur.HashrateGHS = 0
-							EvaluateHealth(&cur, maxTemp)
-							m.analyzeFaultsLocked(&cur)
-						} else {
-							m.markFaultsStaleLocked(cur.IP)
-							if cur.PrimaryFault != nil {
-								b := *cur.PrimaryFault
-								b.Stale = true
-								cur.PrimaryFault = &b
-							}
-						}
-						m.miners[prev.IP] = cur
-					}
-					m.mu.Unlock()
-					failCnt.Add(1)
-				}
-			}
-		}()
-	}
-	wg.Wait()
-	m.saveState()
-	return int(okCnt.Load()), int(failCnt.Load())
+	return okCount, failCount
 }
 
 // StartBatchPools launches an asynchronous batch pool update across target IPs using worker templates.

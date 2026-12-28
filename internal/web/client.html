@@ -615,6 +615,71 @@ html[data-skin="aluminum"][data-theme="dark"] .aero-sidebar .aero-view-switch bu
 html[data-skin="aluminum"][data-theme="dark"] .aero-sidebar .aero-view-switch button.active .aero-ic{color:#7dc8ef}
 html[data-skin="aluminum"][data-theme="dark"] .aero-sidebar .aero-view-switch button.active .aero-nav-count{color:#8cebd4;background:rgba(99,223,193,.14)}
 html[data-skin="aluminum"][data-theme="dark"] .seg-pill button.active{background:linear-gradient(180deg,#315a6c,#254757);color:#e6fbf5}
+/* GPU 网关本地面板（v1.8） */
+.gpu-gw-switches{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;font-size:13px;margin:8px 0}
+.gpu-gw-switches label{display:inline-flex;align-items:center;gap:4px}
+.gpu-gw-switches input[type=checkbox]{width:auto;height:auto;padding:0;flex:0 0 auto;margin:0;accent-color:var(--accent)}
+.gpu-gw-status p{line-height:1.6;overflow-wrap:anywhere}
+.gpu-gw-table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:6px 0 12px}
+.gpu-gw-table-wrap table{min-width:560px}
+.gpu-gw-form{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}
+.gpu-gw-form input,.gpu-gw-form select{min-width:110px}
+.gpu-gw-error{color:#c0392b;font-size:12px;margin-bottom:6px}
+.aero-side-links{display:contents}
+.aero-mobile-more-btn,.aero-mobile-more-mask{display:none}
+@media (max-width:640px){ .gpu-gw-form input,.gpu-gw-form select{flex:1 1 100%;width:100%} }
+/* Mobile optimization: top navigation bar + card-style GPU tables */
+@media (max-width:720px){
+  body{flex-direction:column;align-items:stretch}
+  html[data-sidebar] .topbar.aero-sidebar{position:sticky!important;top:0!important;width:100%!important;flex:0 0 auto!important;height:auto!important;max-height:none!important;padding:8px 12px!important;gap:8px!important;border-right:0!important;border-bottom:1px solid var(--line);overflow:visible!important}
+  html[data-sidebar] .aero-brand-row{justify-content:flex-start!important;padding:0!important;margin:0!important}
+  .aero-sidebar .aero-brand-text{display:block!important}
+  .aero-site-card,.aero-skin-panel,.aero-side-tunnel,.aero-side-user,.aero-side-spacer,.aero-nav-label{display:none!important}
+  .aero-nav{width:100%;display:flex;flex-direction:row;align-items:center;gap:6px;min-width:0}
+  .aero-view-switch{display:flex!important;flex-direction:row!important;gap:3px;flex:1 1 auto;min-width:0;width:auto!important;overflow:visible;padding:3px;border-radius:12px;background:var(--panel-3)!important}
+  .aero-sidebar .aero-view-switch button{width:auto!important;flex:1 1 0;min-width:0;height:34px;justify-content:center;padding:0 4px;gap:3px;white-space:nowrap;font-size:11.5px}
+  .aero-sidebar .aero-view-switch button span{display:inline!important}
+  .aero-sidebar .aero-view-switch button.active::before{display:none}
+  .aero-sidebar .aero-view-switch .aero-ic{width:14px;height:14px;flex:0 0 auto}
+  .aero-sidebar .aero-nav-count{display:inline-flex!important;margin-left:2px;padding:0 5px;font-size:10px}
+  .aero-side-links{display:none!important}
+  .aero-mobile-more-btn{display:inline-flex!important;align-items:center;justify-content:center;flex:0 0 auto;height:40px;padding:0 10px;border:1px solid var(--line);border-radius:11px;background:var(--panel);color:var(--text-2);font-size:11.5px;font-weight:650;white-space:nowrap}
+  .aero-mobile-more-mask:not(.hidden){display:flex!important;position:fixed;inset:0;z-index:95;background:rgba(0,0,0,.55);align-items:flex-end;justify-content:center}
+  .aero-mobile-more-sheet{width:min(440px,100%);background:var(--sheet);border:1px solid var(--line-strong);border-bottom:0;border-radius:20px 20px 0 0;padding:12px 14px calc(16px + env(safe-area-inset-bottom));max-height:82vh;overflow:auto;box-shadow:0 -16px 50px rgba(0,0,0,.45)}
+  .aero-mobile-more-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+  .aero-mobile-more-head b{font-size:16px}
+  .aero-mobile-more-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .aero-mobile-more-grid button{height:42px;border-radius:11px;border:1px solid var(--line);background:var(--surface-solid);color:var(--text);font-size:12.5px;font-weight:600}
+  .aero-mobile-more-grid button.primary{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:700}
+  .container{padding:14px 12px 24px}
+  .aero-page-head{margin-bottom:14px;gap:10px;align-items:flex-start}
+  .aero-title-row h1{font-size:22px}
+  .aero-page-sub{font-size:11px;line-height:1.5}
+  .aero-theme-corner{width:34px;height:34px;border-radius:10px}
+  .card{padding:13px}
+  .card-head{gap:8px}
+  .row-2,.row-3{grid-template-columns:1fr}
+  .grid-4{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .gpu-gw-switches{flex-direction:column;align-items:stretch;gap:8px}
+  .gpu-gw-switches label{display:flex;align-items:center;justify-content:flex-start;gap:8px;width:100%;min-height:36px;padding:7px 10px;border:1px solid var(--line);border-radius:9px;background:var(--panel-2);font-size:12.5px;line-height:1.4}
+  .gpu-gw-switches label>span{min-width:0}
+  .gpu-gw-switches label input[type=number]{width:64px;min-width:0;flex:0 0 auto;text-align:center;padding:5px 6px}
+  .gpu-gw-switches .btn-sm{width:100%;min-height:34px}
+  .gpu-gw-table-wrap{overflow:visible;margin:6px 0 12px}
+  .gpu-gw-table-wrap table{min-width:0!important;width:100%;display:block}
+  .gpu-gw-table-wrap thead{display:none}
+  .gpu-gw-table-wrap tbody{display:block}
+  .gpu-gw-table-wrap tr{display:block;border:1px solid var(--line);border-radius:11px;padding:8px 10px;margin-bottom:8px;background:var(--panel-2)}
+  .gpu-gw-table-wrap td{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;width:100%;padding:4px 0;border:0;white-space:normal;text-align:right;font-size:12px;line-height:1.45;vertical-align:top}
+  .gpu-gw-table-wrap td::before{content:attr(data-label);flex:0 0 82px;text-align:left;color:var(--muted);font-size:11px;font-weight:600;padding-top:1px}
+  .gpu-gw-table-wrap td>.gpu-gw-val{min-width:0;flex:1 1 auto;text-align:right;overflow-wrap:anywhere}
+  .gpu-gw-table-wrap td[data-label="操作"]{flex-direction:column;align-items:stretch;text-align:left;gap:4px}
+  .gpu-gw-table-wrap td[data-label="操作"]::before{flex-basis:auto}
+  .gpu-gw-table-wrap td[colspan]{justify-content:center;text-align:center;padding:10px 4px}
+  .gpu-gw-table-wrap td[colspan]::before{display:none}
+  .gpu-gw-form{gap:8px;margin:8px 0}
+  .gpu-gw-form input,.gpu-gw-form select,.gpu-gw-form button{flex:1 1 100%;width:100%;min-width:0;min-height:34px}
+}
 </style>
 </head>
 <body>
@@ -635,7 +700,10 @@ html[data-skin="aluminum"][data-theme="dark"] .seg-pill button.active{background
     <div class="seg-pill aero-view-switch" id="cliViewSwitch">
       <button type="button" data-view-set="tunnel" class="active"><svg class="aero-ic" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="5" rx="2.5"/><rect x="3.5" y="14" width="17" height="5" rx="2.5"/><circle cx="7" cy="7.5" r=".75" fill="currentColor" stroke="none"/><circle cx="7" cy="16.5" r=".75" fill="currentColor" stroke="none"/></svg><span>加密隧道</span></button>
       <button type="button" data-view-set="fleet"><svg class="aero-ic" viewBox="0 0 24 24"><path d="M4.5 10.5a6.5 6.5 0 0 1 15 0v3.8a2.2 2.2 0 0 1-2.2 2.2H6.7a2.2 2.2 0 0 1-2.2-2.2v-3.8Z"/><path d="M4.5 14h15"/><circle cx="12" cy="16.2" r=".75" fill="currentColor" stroke="none"/></svg><span>矿机群控</span><em class="aero-nav-count" id="fleetNavCount">0</em></button>
+      <button type="button" data-view-set="gpu"><svg class="aero-ic" viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="2.5"/><rect x="8.5" y="10" width="7" height="4" rx="1"/><path d="M8 6V4M16 6V4M8 20v-2M16 20v-2"/></svg><span>GPU 管理</span></button>
     </div>
+    <button type="button" class="aero-mobile-more-btn" id="cliMobileMoreBtn" aria-label="更多系统功能" aria-controls="cliMobileMoreSheet">更多</button>
+    <div class="aero-side-links">
     <div class="aero-nav-label">系统</div>
     <button type="button" class="aero-side-link" id="openSecBtn"><svg class="aero-ic" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg><span>安全设置</span></button>
     <button type="button" class="aero-side-link" id="openStartupBtn" title="开机自启动设置"><svg class="aero-ic" viewBox="0 0 24 24"><path d="M12 3v9"/><path d="M6.3 6.7a8 8 0 1 0 11.4 0"/></svg><span>开机自启</span></button>
@@ -643,6 +711,7 @@ html[data-skin="aluminum"][data-theme="dark"] .seg-pill button.active{background
     <button type="button" class="aero-side-link aero-side-link-primary" id="openImportBtn"><svg class="aero-ic" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 20h14"/></svg><span>导入接入码</span></button>
     <button type="button" class="aero-side-link" id="checkUpdateBtn"><svg class="aero-ic" viewBox="0 0 24 24"><path d="M20 7v5h-5"/><path d="M4.6 9.2A8 8 0 0 1 20 12M4 17v-5h5M19.4 14.8A8 8 0 0 1 4 12"/></svg><span>检查更新</span></button>
     <button type="button" class="aero-side-link hidden" id="updateBtn">发现新版本</button>
+    </div>
   </nav>
   <div class="aero-side-spacer"></div>
   <div class="aero-side-tunnel">
@@ -656,6 +725,20 @@ html[data-skin="aluminum"][data-theme="dark"] .seg-pill button.active{background
     <span id="verTag" class="badge b-blue aero-ver">v1.1.0</span>
   </div>
 </aside>
+
+<div class="aero-mobile-more-mask hidden" id="cliMobileMoreSheet">
+  <div class="aero-mobile-more-sheet" role="dialog" aria-modal="true" aria-label="更多系统功能">
+    <div class="aero-mobile-more-head"><b>更多功能</b><button type="button" class="btn-sm" id="cliMobileMoreClose">关闭</button></div>
+    <div class="aero-mobile-more-grid">
+      <button type="button" data-cli-more-for="openSecBtn">安全设置</button>
+      <button type="button" data-cli-more-for="openStartupBtn">开机自启</button>
+      <button type="button" data-cli-more-for="testTunnelBtn">测试隧道延迟</button>
+      <button type="button" data-cli-more-for="openImportBtn" class="primary">导入接入码</button>
+      <button type="button" data-cli-more-for="checkUpdateBtn">检查更新</button>
+      <button type="button" data-cli-more-for="updateBtn" id="cliMobileMoreUpdateBtn" class="primary hidden">发现新版本</button>
+    </div>
+  </div>
+</div>
 
 <!-- OPTIONAL CLIENT LOGIN GATE -->
 <div id="cliLoginView" class="modal-mask hidden">
@@ -791,6 +874,8 @@ html[data-skin="aluminum"][data-theme="dark"] .seg-pill button.active{background
   </div><!-- /#tunnelView -->
 
   <div id="fleetView" class="hidden"></div>
+  <div id="controlAgentMount" class="hidden"></div>
+  <div id="gpuGatewayMount" class="hidden"><div class="card"><div class="card-head"><div><div class="card-title">局域网 GPU 网关</div><div class="stat-label" style="margin-top:3px">经既有加密 Mux target 0 纳管服务端 GPU 控制面；模板钱包/矿池密码与主机令牌只保存在本机。</div></div></div><div id="gpuGatewayPanel"></div></div></div>
 
   <div class="aero-footnote stat-label" style="text-align:center;margin-top:18px;padding-bottom:6px">
     AeroTunnel Mining · 本地矿池加密中转 & 全品牌矿机群控客户端 · 技术支持 / 商用授权联系 QQ：<b class="mono">3440413</b>
@@ -1396,6 +1481,8 @@ document.getElementById('cliLoginForm').onsubmit = async (e) => {
   toast('验证成功');
   refresh(true);
   checkUpdate(false);
+  if (activeCliView === 'fleet' && window.AeroControlPanel) window.AeroControlPanel.onShow();
+  if (activeCliView === 'gpu' && window.AeroGPUGateway) window.AeroGPUGateway.refresh();
 };
 
 document.getElementById('openSecBtn').onclick = () => document.getElementById('secModal').classList.remove('hidden');
@@ -1885,30 +1972,40 @@ document.getElementById('cliCopyRemoteBtn').onclick = () => copyText(document.ge
 document.getElementById('cliCopyRollbackBtn').onclick = () => copyText(document.getElementById('cliUpdRollbackCmd').textContent.trim());
 
 let activeCliView = localStorage.getItem('aero_client_view') || 'tunnel';
+const CLI_VIEWS = { tunnel: true, fleet: true, gpu: true };
 function updateAeroViewHeader() {
-  const fleet = activeCliView === 'fleet';
+  const info = activeCliView === 'fleet'
+    ? { en: 'FLEET OVERVIEW', cn: '实时总览', title: '矿机群控', sub: '统一观测全网矿机，优先处理异常与高温设备。' }
+    : activeCliView === 'gpu'
+      ? { en: 'GPU MANAGEMENT', cn: 'GPU 网关', title: 'GPU 群控', sub: '经加密隧道管理 Windows GPU 主机、矿工进程与本地模板。' }
+      : { en: 'TUNNEL OVERVIEW', cn: '加密链路', title: '加密隧道', sub: '本地矿池加密中转、多路复用收敛与实时链路健康。' };
   const en = document.getElementById('aeroEyebrowEn');
   const cn = document.getElementById('aeroEyebrowCn');
   const title = document.getElementById('aeroPageTitle');
   const sub = document.getElementById('aeroPageSub');
-  if (en) en.textContent = fleet ? 'FLEET OVERVIEW' : 'TUNNEL OVERVIEW';
-  if (cn) cn.textContent = fleet ? '实时总览' : '加密链路';
-  if (title) title.textContent = fleet ? '矿机群控' : '加密隧道';
-  if (sub) sub.textContent = fleet
-    ? '统一观测全网矿机，优先处理异常与高温设备。'
-    : '本地矿池加密中转、多路复用收敛与实时链路健康。';
+  if (en) en.textContent = info.en;
+  if (cn) cn.textContent = info.cn;
+  if (title) title.textContent = info.title;
+  if (sub) sub.textContent = info.sub;
 }
 function setCliView(v) {
-  activeCliView = v === 'fleet' ? 'fleet' : 'tunnel';
+  activeCliView = CLI_VIEWS[v] ? v : 'tunnel';
   localStorage.setItem('aero_client_view', activeCliView);
   document.body.classList.toggle('view-fleet', activeCliView === 'fleet');
+  document.body.classList.toggle('view-gpu', activeCliView === 'gpu');
   document.getElementById('tunnelView').classList.toggle('hidden', activeCliView !== 'tunnel');
   document.getElementById('fleetView').classList.toggle('hidden', activeCliView !== 'fleet');
+  const controlMount = document.getElementById('controlAgentMount');
+  if (controlMount) controlMount.classList.toggle('hidden', activeCliView !== 'fleet');
+  const gpuMount = document.getElementById('gpuGatewayMount');
+  if (gpuMount) gpuMount.classList.toggle('hidden', activeCliView !== 'gpu');
+  if (activeCliView === 'gpu' && window.AeroGPUGateway) window.AeroGPUGateway.refresh();
   document.querySelectorAll('[data-view-set]').forEach(b => b.classList.toggle('active', b.dataset.viewSet === activeCliView));
   updateAeroViewHeader();
   if (activeCliView === 'fleet' && window.AeroFleet && typeof window.AeroFleet.onShow === 'function') {
     window.AeroFleet.onShow();
   }
+  if (activeCliView === 'fleet' && window.AeroControlPanel) window.AeroControlPanel.onShow();
 }
 document.querySelectorAll('[data-view-set]').forEach(b => b.onclick = () => setCliView(b.dataset.viewSet));
 window.AeroClient = { api, apiURL, toast, esc, fmtClock, fmtStamp, fmtDur, parseIPv4Num, getToken: () => cliToken, getActiveView: () => activeCliView };
@@ -1941,6 +2038,32 @@ setInterval(() => {
     refresh(false).catch(() => {});
   }
 }, 2500);
+(function initCliMobileMore() {
+  const btn = document.getElementById('cliMobileMoreBtn');
+  const sheet = document.getElementById('cliMobileMoreSheet');
+  if (!btn || !sheet) return;
+  const close = () => sheet.classList.add('hidden');
+  const open = () => {
+    const ub = document.getElementById('updateBtn');
+    const mirror = document.getElementById('cliMobileMoreUpdateBtn');
+    if (ub && mirror) mirror.classList.toggle('hidden', ub.classList.contains('hidden'));
+    sheet.classList.remove('hidden');
+  };
+  btn.addEventListener('click', open);
+  const closeBtn = document.getElementById('cliMobileMoreClose');
+  if (closeBtn) closeBtn.addEventListener('click', close);
+  sheet.addEventListener('click', (e) => { if (e.target === sheet) close(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+  sheet.querySelectorAll('[data-cli-more-for]').forEach((b) => {
+    b.addEventListener('click', () => {
+      const target = document.getElementById(b.dataset.cliMoreFor);
+      close();
+      if (target && !target.classList.contains('hidden')) target.click();
+    });
+  });
+})();
 </script>
+<script src="assets/client_control.js?v=2.0.0"></script>
+<script src="assets/client_gpu_gateway.js?v=2.0.0-gpu1"></script>
 </body>
 </html>

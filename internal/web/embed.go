@@ -11,6 +11,18 @@ var ClientHTML []byte
 //go:embed client_fleet.js
 var ClientFleetJS []byte
 
+//go:embed server_fleet_control.js
+var ServerFleetControlJS []byte
+
+//go:embed client_control.js
+var ClientControlJS []byte
+
+//go:embed client_gpu_gateway.js
+var ClientGPUGatewayJS []byte
+
+//go:embed server_gpu_control.js
+var ServerGPUControlJS []byte
+
 //go:embed favicon.ico
 var FaviconICO []byte
 

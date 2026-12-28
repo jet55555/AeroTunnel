@@ -8,8 +8,8 @@ import (
 func TestServerFaultHubReadOnlyViewContractAndEscaping(t *testing.T) {
 	html := string(ServerHTML)
 	for _, want := range []string{
-		`data-tab="faults">矿场故障</button>`,
-		`id="tab-faults"`,
+		`data-tab="fleet-management">矿场管理</button>`,
+		`id="tab-fleet-management"`, `data-fc-panel="faults"`, `data-fc-sub="faults"`,
 		`id="fhAgents"`, `id="fhFaultMiners"`, `id="fhStaleMiners"`, `id="fhOutcomeCount"`,
 		`id="faultsTbody"`, `id="faultsDetailCard"`, `id="faultsDetailBody"`, `id="faultsOutcomes"`,
 		`id="alertFaultNotify"`, `d.alert.fault_notify`, `fault_notify: document.getElementById('alertFaultNotify').checked`,
@@ -18,8 +18,7 @@ func TestServerFaultHubReadOnlyViewContractAndEscaping(t *testing.T) {
 		`function renderFaultsOverview()`,
 		`function renderServerFaultFinding(f)`,
 		`async function loadFaultDetail(m)`,
-		`else if (activeTab === 'faults') loadFaults(true);`,
-		`else if (activeTab === 'faults') loadFaults(false);`,
+		`else if (activeTab === 'fleet-management') { if (window.AeroFleetControl) window.AeroFleetControl.onShow(); }`,
 	} {
 		if !strings.Contains(html, want) {
 			t.Fatalf("server.html missing central fault view contract: %s", want)

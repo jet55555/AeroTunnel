@@ -24,7 +24,7 @@ import (
 )
 
 // AppVersion can be overridden at build time with -ldflags "-X main.AppVersion=x.y.z".
-var AppVersion = "1.6.26"
+var AppVersion = "2.0.0"
 
 func main() {
 	cfgPath := flag.String("config", "data/server-config.json", "服务端配置文件路径")
@@ -148,6 +148,38 @@ func main() {
 
 	ts := server.NewTunnelServer(cfg, mgr, logger, tlsCert)
 	ts.SetCertHolder(certHolder)
+	if hub := ts.FleetControlHub(); hub != nil {
+		if err := hub.SetStoreDir(filepath.Join(certDir, "fleet-control")); err != nil {
+			log.Fatalf("初始化服务端矿场群控控制面失败: %v", err)
+		}
+		cfg.RLock()
+		networkEnabled := cfg.FleetNetworkEnabled
+		maintEnabled := cfg.FleetMaintenanceWindowEnabled
+		maintStart := cfg.FleetMaintenanceWindowStart
+		maintEnd := cfg.FleetMaintenanceWindowEnd
+		cfg.RUnlock()
+		hub.SetNetworkControlEnabled(networkEnabled)
+		if err := hub.SetMaintenanceWindow(maintEnabled, maintStart, maintEnd); err != nil {
+			log.Printf("服务端维护窗口配置无效，已按关闭处理: %v", err)
+			_ = hub.SetMaintenanceWindow(false, "", "")
+		}
+	}
+	if gpuHub := ts.GPUControlHub(); gpuHub != nil {
+		if err := gpuHub.SetStoreDir(filepath.Join(certDir, "gpu-control")); err != nil {
+			log.Fatalf("初始化服务端 GPU 控制面失败: %v", err)
+		}
+		cfg.RLock()
+		gpuEnabled := cfg.GPUControlEnabled
+		gpuTuning := cfg.GPUTuningEnabled
+		gpuReboot := cfg.GPUHostRebootEnabled
+		cfg.RUnlock()
+		gpuHub.SetSwitches(gpuEnabled, gpuTuning, gpuReboot)
+		if fleetHub := ts.FleetControlHub(); fleetHub != nil {
+			gpuHub.SetMaintenanceCheck(func(nowSec int64) bool {
+				return fleetHub.MaintenanceWindowActive(nowSec * 1000)
+			})
+		}
+	}
 	if err := ts.Restart(); err != nil {
 		logger.Error("main", "隧道监听初始化失败: %v", err)
 	}

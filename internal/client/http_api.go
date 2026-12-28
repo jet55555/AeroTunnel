@@ -35,6 +35,8 @@ type WebConsole struct {
 	updateRun    func(context.Context, updater.Options) (*updater.Result, error)
 	autoStart    autoStartManager
 	installDir   string
+	controlAgent *ControlAgent
+	gpuGateway   *GPUGateway
 }
 
 func NewWebConsole(cfg *config.ClientConfig, engine *Engine, logger *proxy.LogBuffer, version string) *WebConsole {
@@ -128,6 +130,18 @@ func (wc *WebConsole) route(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write(web.ClientFleetJS)
 		return
 	}
+	if path == "/assets/client_control.js" {
+		w.Header().Set("Content-Type", "application/javascript; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-store")
+		_, _ = w.Write(web.ClientControlJS)
+		return
+	}
+	if path == "/assets/client_gpu_gateway.js" {
+		w.Header().Set("Content-Type", "application/javascript; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-store")
+		_, _ = w.Write(web.ClientGPUGatewayJS)
+		return
+	}
 
 	if path == "/api/auth/check" && r.Method == http.MethodGet {
 		if !authEnabled || wc.verifyAuth(r) {
@@ -154,6 +168,12 @@ func (wc *WebConsole) route(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if wc.routeControlAgent(w, r, path) {
+		return
+	}
+	if wc.routeGPUGateway(w, r, path) {
+		return
+	}
 	if wc.routeFleet(w, r, path) {
 		return
 	}
@@ -383,6 +403,10 @@ func (wc *WebConsole) handleSaveConfig(w http.ResponseWriter, r *http.Request) {
 	if req.MuxConns >= 1 && req.MuxConns <= 32 {
 		wc.cfg.MuxConns = req.MuxConns
 	}
+	// Remote fleet/GPU control is bound to the encrypted Mux tunnel. Turning
+	// Mux off must immediately revoke all persisted remote-control gates rather
+	// than leaving them armed for a later Mux re-enable.
+	boundCleared := wc.cfg.EnforceMuxBoundControls()
 	logAddr, logTrans, logCipher, logMux := wc.cfg.ServerAddr, wc.cfg.Transport, wc.cfg.Cipher, wc.cfg.MuxEnabled
 	wc.cfg.Unlock()
 
@@ -391,6 +415,15 @@ func (wc *WebConsole) handleSaveConfig(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	wc.engine.ResetMuxPool()
+	if boundCleared {
+		wc.logger.Info("client", "Mux 已关闭：已自动停用远程群控、远程网络、GPU 网关及 GPU 高风险本地开关")
+		if wc.controlAgent != nil {
+			wc.controlAgent.wake()
+		}
+		if wc.gpuGateway != nil {
+			wc.gpuGateway.wake()
+		}
+	}
 	wc.logger.Info("client", "已更新远端加密隧道参数 (%s, %s/%s, mux=%v)", logAddr, logTrans, logCipher, logMux)
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }

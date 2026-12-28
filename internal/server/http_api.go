@@ -31,6 +31,8 @@ type PanelServer struct {
 	manager           *proxy.Manager
 	tunnel            *TunnelServer
 	faultHub          *FaultHub
+	fleetControl      *FleetControlHub
+	gpuControl        *GPUControlHub
 	faultAlertMu      sync.Mutex
 	faultAlerts       faultAlertState
 	logger            *proxy.LogBuffer
@@ -53,11 +55,21 @@ func NewPanelServer(cfg *config.ServerConfig, manager *proxy.Manager, tunnel *Tu
 	if hub == nil {
 		hub = NewFaultHub()
 	}
+	fleetHub := tunnel.FleetControlHub()
+	if fleetHub == nil {
+		fleetHub = NewFleetControlHub()
+	}
+	gpuHub := tunnel.GPUControlHub()
+	if gpuHub == nil {
+		gpuHub = NewGPUControlHub()
+	}
 	return &PanelServer{
 		cfg:          cfg,
 		manager:      manager,
 		tunnel:       tunnel,
 		faultHub:     hub,
+		fleetControl: fleetHub,
+		gpuControl:   gpuHub,
 		logger:       logger,
 		certHolder:   atcrypto.NewCertHolder(tlsCert),
 		loginLimiter: atcrypto.NewLoginLimiter(5, 10*time.Minute, 15*time.Minute),
@@ -205,6 +217,18 @@ func (p *PanelServer) route(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write(web.FaviconICO)
 		return
 	}
+	if path == "/assets/server_fleet_control.js" {
+		w.Header().Set("Content-Type", "application/javascript; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-store")
+		_, _ = w.Write(web.ServerFleetControlJS)
+		return
+	}
+	if path == "/assets/server_gpu_control.js" {
+		w.Header().Set("Content-Type", "application/javascript; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-store")
+		_, _ = w.Write(web.ServerGPUControlJS)
+		return
+	}
 
 	if !strings.HasPrefix(path, "/api/") {
 		w.WriteHeader(http.StatusNotFound)
@@ -237,6 +261,12 @@ func (p *PanelServer) route(w http.ResponseWriter, r *http.Request) {
 	// All remaining API routes require valid session token
 	if _, ok := p.verifyAuth(r); !ok {
 		writeJSON(w, http.StatusUnauthorized, map[string]any{"ok": false, "error": "请先登录管理后台"})
+		return
+	}
+	if p.handleFleetControlRoute(w, r, path) {
+		return
+	}
+	if p.handleGPUControlRoute(w, r, path) {
 		return
 	}
 

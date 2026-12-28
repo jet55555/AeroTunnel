@@ -220,6 +220,19 @@ type ServerConfig struct {
 
 	UpdateCheckDisabled bool   `json:"update_check_disabled,omitempty"`
 	UpdateManifestURL   string `json:"update_manifest_url,omitempty"`
+
+	// FleetNetworkEnabled is an independent, default-off high-risk switch for
+	// remote miner network/IP changes through the v1.7 control plane.
+	FleetNetworkEnabled           bool   `json:"fleet_network_enabled,omitempty"`
+	FleetMaintenanceWindowEnabled bool   `json:"fleet_maintenance_window_enabled,omitempty"`
+	FleetMaintenanceWindowStart   string `json:"fleet_maintenance_window_start,omitempty"`
+	FleetMaintenanceWindowEnd     string `json:"fleet_maintenance_window_end,omitempty"`
+
+	// Independent, default-off switches for Windows GPU control. Tuning and
+	// host reboot are separate high-risk gates on top of the master switch.
+	GPUControlEnabled    bool `json:"gpu_control_enabled,omitempty"`
+	GPUTuningEnabled     bool `json:"gpu_tuning_enabled,omitempty"`
+	GPUHostRebootEnabled bool `json:"gpu_host_reboot_enabled,omitempty"`
 }
 
 // DefaultServerConfig creates a secure initial server config and returns the initial plaintext password.
@@ -428,6 +441,20 @@ type ClientConfig struct {
 	SiteID                 string `json:"site_id,omitempty"`
 	DisableFaultReport     bool   `json:"disable_fault_report,omitempty"`
 	FaultReportIntervalSec int    `json:"fault_report_interval_sec,omitempty"`
+	// RemoteControlEnabled is a site-local opt-in for the v1.7 ControlAgent.
+	// Enrollment cannot enable it by itself; a local operator must opt in.
+	RemoteControlEnabled   bool `json:"remote_control_enabled,omitempty"`
+	ControlPollIntervalSec int  `json:"control_poll_interval_sec,omitempty"`
+	// AllowRemoteNetwork is a second, default-off local switch for high-risk
+	// network/IP changes. Enabling remote control alone never enables it.
+	AllowRemoteNetwork bool `json:"allow_remote_network,omitempty"`
+	// GPUGatewayEnabled is a site-local opt-in for the LAN GPU gateway.
+	// GPUAllowTuning and GPUAllowHostReboot are independent default-off local
+	// gates on top of the server and Agent gates.
+	GPUGatewayEnabled  bool `json:"gpu_gateway_enabled,omitempty"`
+	GPUPollIntervalSec int  `json:"gpu_poll_interval_sec,omitempty"`
+	GPUAllowTuning     bool `json:"gpu_allow_tuning,omitempty"`
+	GPUAllowHostReboot bool `json:"gpu_allow_host_reboot,omitempty"`
 }
 
 // LoadOrCreateClientConfig reads client-config.json or initializes defaults.
@@ -436,21 +463,23 @@ func LoadOrCreateClientConfig(path string) (*ClientConfig, error) {
 	if err != nil {
 		if os.IsNotExist(err) {
 			cfg := &ClientConfig{
-				path:           path,
-				Title:          "AeroTunnel Mining 本地矿池加密客户端",
-				WebBind:        "127.0.0.1",
-				WebPort:        43000,
-				WebBasePath:    "/",
-				JWTSecret:      atcrypto.GenerateRandomHex(32),
-				Cipher:         "aes-256-gcm",
-				Transport:      "tcp",
-				ObfsPadding:    true,
-				Compress:       true,
-				CompressLevel:  6,
-				MuxEnabled:     true,
-				MuxConns:       4,
-				DialTimeoutSec: 12,
-				Mappings:       []ClientMapping{},
+				path:                   path,
+				Title:                  "AeroTunnel Mining 本地矿池加密客户端",
+				WebBind:                "127.0.0.1",
+				WebPort:                43000,
+				WebBasePath:            "/",
+				JWTSecret:              atcrypto.GenerateRandomHex(32),
+				Cipher:                 "aes-256-gcm",
+				Transport:              "tcp",
+				ObfsPadding:            true,
+				Compress:               true,
+				CompressLevel:          6,
+				MuxEnabled:             true,
+				MuxConns:               4,
+				DialTimeoutSec:         12,
+				ControlPollIntervalSec: 10,
+				GPUPollIntervalSec:     10,
+				Mappings:               []ClientMapping{},
 			}
 			applyClientEnvOverrides(cfg)
 			if saveErr := cfg.Save(); saveErr != nil {
@@ -498,12 +527,64 @@ func LoadOrCreateClientConfig(path string) (*ClientConfig, error) {
 	} else if cfg.FaultReportIntervalSec > 3600 {
 		cfg.FaultReportIntervalSec = 3600
 	}
+	if cfg.ControlPollIntervalSec <= 0 {
+		cfg.ControlPollIntervalSec = 10
+	} else if cfg.ControlPollIntervalSec < 5 {
+		cfg.ControlPollIntervalSec = 5
+	} else if cfg.ControlPollIntervalSec > 60 {
+		cfg.ControlPollIntervalSec = 60
+	}
+	if cfg.GPUPollIntervalSec <= 0 {
+		cfg.GPUPollIntervalSec = 10
+	} else if cfg.GPUPollIntervalSec < 5 {
+		cfg.GPUPollIntervalSec = 5
+	} else if cfg.GPUPollIntervalSec > 60 {
+		cfg.GPUPollIntervalSec = 60
+	}
 	cfg.SiteID = strings.TrimSpace(cfg.SiteID)
 	if r := []rune(cfg.SiteID); len(r) > 64 {
 		cfg.SiteID = string(r[:64])
 	}
 	applyClientEnvOverrides(&cfg)
+	if cfg.EnforceMuxBoundControls() {
+		if err := cfg.Save(); err != nil {
+			return nil, err
+		}
+	}
 	return &cfg, nil
+}
+
+// EnforceMuxBoundControls revokes every site-local remote-control opt-in when
+// the encrypted Mux tunnel is disabled. Fleet/GPU control is only available
+// through Mux targetPort 0, so stale persisted flags must never silently
+// re-activate after Mux is re-enabled. The caller is responsible for holding
+// the config lock when calling it on a shared config.
+func (c *ClientConfig) EnforceMuxBoundControls() bool {
+	if c == nil || c.MuxEnabled {
+		return false
+	}
+	changed := false
+	if c.RemoteControlEnabled {
+		c.RemoteControlEnabled = false
+		changed = true
+	}
+	if c.AllowRemoteNetwork {
+		c.AllowRemoteNetwork = false
+		changed = true
+	}
+	if c.GPUGatewayEnabled {
+		c.GPUGatewayEnabled = false
+		changed = true
+	}
+	if c.GPUAllowTuning {
+		c.GPUAllowTuning = false
+		changed = true
+	}
+	if c.GPUAllowHostReboot {
+		c.GPUAllowHostReboot = false
+		changed = true
+	}
+	return changed
 }
 
 func applyClientEnvOverrides(cfg *ClientConfig) {

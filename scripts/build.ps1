@@ -61,6 +61,12 @@ try {
         }
         Write-Host "Building $cliOut ..."
         & $GoBin build -trimpath -ldflags="$cliLdFlags" -o $cliOut ./cmd/tunnel-client
+
+        if ($t.OS -eq "windows") {
+            $gpuOut = Join-Path $Dist "aerotunnel-gpu-agent-$suffix$($t.Ext)"
+            Write-Host "Building $gpuOut ..."
+            & $GoBin build -trimpath -ldflags="$LdFlags" -o $gpuOut ./cmd/tunnel-gpu-agent
+        }
     }
     Write-Host "`nAll binaries built in: $Dist"
     Get-ChildItem $Dist | Format-Table Name, @{N="Size(MB)";E={[math]::Round($_.Length/1MB,2)}}, LastWriteTime

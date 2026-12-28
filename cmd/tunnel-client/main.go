@@ -28,7 +28,7 @@ import (
 )
 
 // AppVersion can be overridden at build time with -ldflags "-X main.AppVersion=x.y.z".
-var AppVersion = "1.6.26"
+var AppVersion = "2.0.0"
 
 func main() {
 	if isCLIOnlyArgs(os.Args[1:]) {
@@ -221,6 +221,10 @@ func main() {
 
 	console := client.NewWebConsole(cfg, engine, logger, AppVersion)
 	console.SetFleetManager(fleetMgr)
+	controlAgent := client.NewControlAgent(engine, fleetMgr, logger, AppVersion, dataDir)
+	console.SetControlAgent(controlAgent)
+	gpuGateway := client.NewGPUGateway(engine, logger, cfg, AppVersion, dataDir)
+	console.SetGPUGateway(gpuGateway)
 	httpSrv := console.BuildHTTPServer()
 
 	logger.Info("main", "AeroTunnel Client v%s 启动成功", AppVersion)
@@ -253,6 +257,8 @@ func main() {
 	// tunnel. This never touches miner control surfaces.
 	faultReporter := client.NewFaultReporter(engine, fleetMgr, logger, AppVersion)
 	go faultReporter.Run(stopCh)
+	go controlAgent.Run(stopCh)
+	go gpuGateway.Run(stopCh)
 
 	if !*noTray {
 		trayCtrl, err := startSystemTray(trayOptions{
@@ -279,6 +285,7 @@ func main() {
 	}
 
 	logger.Info("main", "收到退出信号，正在优雅关闭...")
+	requestStop()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	_ = httpSrv.Shutdown(ctx)
 	cancel()

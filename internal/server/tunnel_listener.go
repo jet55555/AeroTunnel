@@ -19,12 +19,14 @@ import (
 
 // TunnelServer accepts encrypted ATTP v1 connections from tunnel-client nodes.
 type TunnelServer struct {
-	cfg        *config.ServerConfig
-	manager    *proxy.Manager
-	logger     *proxy.LogBuffer
-	certHolder *atcrypto.CertHolder
-	replay     *atcrypto.ReplayCache
-	faultHub   *FaultHub
+	cfg          *config.ServerConfig
+	manager      *proxy.Manager
+	logger       *proxy.LogBuffer
+	certHolder   *atcrypto.CertHolder
+	replay       *atcrypto.ReplayCache
+	faultHub     *FaultHub
+	fleetControl *FleetControlHub
+	gpuControl   *GPUControlHub
 
 	mu        sync.Mutex
 	ln        net.Listener
@@ -40,12 +42,14 @@ type TunnelServer struct {
 
 func NewTunnelServer(cfg *config.ServerConfig, manager *proxy.Manager, logger *proxy.LogBuffer, tlsCert tls.Certificate) *TunnelServer {
 	ts := &TunnelServer{
-		cfg:        cfg,
-		manager:    manager,
-		logger:     logger,
-		certHolder: atcrypto.NewCertHolder(tlsCert),
-		replay:     atcrypto.NewReplayCache(5 * time.Minute),
-		faultHub:   NewFaultHub(),
+		cfg:          cfg,
+		manager:      manager,
+		logger:       logger,
+		certHolder:   atcrypto.NewCertHolder(tlsCert),
+		replay:       atcrypto.NewReplayCache(5 * time.Minute),
+		faultHub:     NewFaultHub(),
+		fleetControl: NewFleetControlHub(),
+		gpuControl:   NewGPUControlHub(),
 	}
 	ts.lastErr.Store("")
 	ts.listenStr.Store("")
@@ -65,6 +69,24 @@ func (ts *TunnelServer) FaultHub() *FaultHub {
 		return nil
 	}
 	return ts.faultHub
+}
+
+// FleetControlHub returns the server-side fleet-control authority fed only by
+// signature-verified control exchanges on the private Mux stream.
+func (ts *TunnelServer) FleetControlHub() *FleetControlHub {
+	if ts == nil {
+		return nil
+	}
+	return ts.fleetControl
+}
+
+// GPUControlHub returns the independent server-side Windows GPU control
+// authority fed only by signed GPU control exchanges on Mux target 0.
+func (ts *TunnelServer) GPUControlHub() *GPUControlHub {
+	if ts == nil {
+		return nil
+	}
+	return ts.gpuControl
 }
 
 // Restart reloads the tunnel listener from the latest ServerConfig.
@@ -172,11 +194,7 @@ func (ts *TunnelServer) handleIncoming(raw net.Conn) {
 		opened := time.Now()
 		ms := atcrypto.NewMuxSession(tconn, false, func(stream *atcrypto.MuxStream, targetPort uint16) {
 			if targetPort == fault.ControlStreamPort {
-				if ts.faultHub != nil {
-					ts.faultHub.HandleStream(stream)
-				} else {
-					_ = stream.Close()
-				}
+				ts.handleControlStream(stream)
 				return
 			}
 			if ts.manager == nil || !ts.manager.AllowTunnelPort(targetPort) {
