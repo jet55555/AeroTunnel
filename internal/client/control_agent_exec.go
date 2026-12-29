@@ -45,8 +45,10 @@ func (a *ControlAgent) buildInventorySnapshot() *fleetcontrol.InventorySnapshot 
 		coin := inventoryCoinForMiner(m)
 		snap.Miners = append(snap.Miners, fleetcontrol.InventoryMiner{
 			IP: m.IP, MAC: m.MAC, Brand: m.Brand, Model: m.Model, Firmware: m.Firmware,
-			Status: m.Status, HashrateGHS: m.HashrateGHS, RatedHashGHS: m.RatedHashGHS,
+			Status: m.Status, HashrateGHS: m.HashrateGHS, HashrateAvgGHS: m.HashrateAvgGHS, RatedHashGHS: m.RatedHashGHS,
+			ChainsTotal: m.ChainsTotal, ChainsAlive: m.ChainsAlive,
 			PowerWatts: m.PowerWatts, PowerMode: m.PowerMode, TempChipMax: m.TempChipMax,
+			TempChipAvg: m.TempChipAvg, TempBoardMax: m.TempBoardMax,
 			UptimeSec: m.UptimeSec, Tag: m.Tag, Coin: coin,
 			Pool: inventoryPoolForMiner(m, coin), Network: inventoryNetworkForMiner(m),
 			CanWrite: m.CanWrite, CanRefresh: true,

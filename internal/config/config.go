@@ -448,6 +448,10 @@ type ClientConfig struct {
 	// AllowRemoteNetwork is a second, default-off local switch for high-risk
 	// network/IP changes. Enabling remote control alone never enables it.
 	AllowRemoteNetwork bool `json:"allow_remote_network,omitempty"`
+	// GPUNodeEnabled embeds the Windows GPU Agent HTTP runtime in this client
+	// process. It is independent from the server tunnel and can be used alone
+	// (node-only host) or together with GPUGatewayEnabled (single-host site).
+	GPUNodeEnabled bool `json:"gpu_node_enabled,omitempty"`
 	// GPUGatewayEnabled is a site-local opt-in for the LAN GPU gateway.
 	// GPUAllowTuning and GPUAllowHostReboot are independent default-off local
 	// gates on top of the server and Agent gates.

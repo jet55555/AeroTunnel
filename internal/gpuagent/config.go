@@ -199,7 +199,12 @@ func NormalizeConfig(cfg *AgentConfig) error {
 		if m.ExePath == "" || !filepath.IsAbs(m.ExePath) {
 			return fmt.Errorf("miner %s 的 exe_path 必须是绝对路径", m.MinerID)
 		}
-		if m.WorkDir == "" || !filepath.IsAbs(m.WorkDir) {
+		if m.WorkDir == "" {
+			// Most single-instance setups keep configs/logs next to the exe.
+			// Explicit work_dir remains supported for multi-instance/data-dir
+			// isolation and still defines the config_path safety boundary.
+			m.WorkDir = filepath.Dir(filepath.Clean(m.ExePath))
+		} else if !filepath.IsAbs(m.WorkDir) {
 			return fmt.Errorf("miner %s 的 work_dir 必须是绝对路径", m.MinerID)
 		}
 		m.WorkDir = filepath.Clean(m.WorkDir)

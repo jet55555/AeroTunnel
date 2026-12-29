@@ -37,6 +37,7 @@ type WebConsole struct {
 	installDir   string
 	controlAgent *ControlAgent
 	gpuGateway   *GPUGateway
+	gpuNode      *GPUNode
 }
 
 func NewWebConsole(cfg *config.ClientConfig, engine *Engine, logger *proxy.LogBuffer, version string) *WebConsole {
@@ -169,6 +170,9 @@ func (wc *WebConsole) route(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if wc.routeControlAgent(w, r, path) {
+		return
+	}
+	if wc.routeGPUNode(w, r, path) {
 		return
 	}
 	if wc.routeGPUGateway(w, r, path) {

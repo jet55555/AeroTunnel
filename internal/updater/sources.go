@@ -28,6 +28,25 @@ var DefaultFallbackManifestURLs = []string{
 	"http://45.197.150.11/aerotunnel/latest-http.json",
 }
 
+// DefaultPublicMirrors is an optional build-time override for the public
+// GitHub mirror prefixes. Empty keeps the production DefaultMirrorPrefixes;
+// "off"/"none" disables public mirrors (used by isolated test channels);
+// otherwise it accepts comma-separated prefixes.
+//
+// It can be injected with:
+//
+//	-ldflags "-X aerotunnel/internal/updater.DefaultPublicMirrors=off"
+var DefaultPublicMirrors = ""
+
+// DefaultFallbackManifestURL is an optional build-time override for the
+// self-hosted fallback manifest chain (comma-separated URLs). Empty keeps the
+// production DefaultFallbackManifestURLs; "off"/"none" disables fallback.
+//
+// It can be injected with:
+//
+//	-ldflags "-X aerotunnel/internal/updater.DefaultFallbackManifestURL=https://..."
+var DefaultFallbackManifestURL = ""
+
 // Source describes one way to resolve latest.json (and optionally rewrite its
 // GitHub asset URLs through a mirror prefix).
 type Source struct {
@@ -41,14 +60,7 @@ type Source struct {
 // downloads. It is a variable so tests can shorten it when needed.
 var sourceAttemptTimeout = 4 * time.Second
 
-func mirrorPrefixes() []string {
-	raw := strings.TrimSpace(os.Getenv("AEROTUNNEL_MIRRORS"))
-	if raw == "" {
-		return append([]string(nil), DefaultMirrorPrefixes...)
-	}
-	if strings.EqualFold(raw, "off") || strings.EqualFold(raw, "none") {
-		return nil
-	}
+func splitSourceList(raw string) []string {
 	parts := strings.Split(raw, ",")
 	out := make([]string, 0, len(parts))
 	for _, part := range parts {
@@ -57,7 +69,27 @@ func mirrorPrefixes() []string {
 			out = append(out, part)
 		}
 	}
+	return out
+}
+
+func mirrorPrefixes() []string {
+	raw := strings.TrimSpace(os.Getenv("AEROTUNNEL_MIRRORS"))
+	fromBuild := false
+	if raw == "" {
+		raw = strings.TrimSpace(DefaultPublicMirrors)
+		fromBuild = raw != ""
+	}
+	if raw == "" {
+		return append([]string(nil), DefaultMirrorPrefixes...)
+	}
+	if strings.EqualFold(raw, "off") || strings.EqualFold(raw, "none") {
+		return nil
+	}
+	out := splitSourceList(raw)
 	if len(out) == 0 {
+		if fromBuild {
+			return nil
+		}
 		return append([]string(nil), DefaultMirrorPrefixes...)
 	}
 	return out
@@ -65,23 +97,16 @@ func mirrorPrefixes() []string {
 
 func fallbackManifestURLs() []string {
 	raw := strings.TrimSpace(os.Getenv("AEROTUNNEL_VPS_MANIFEST"))
-	if raw != "" {
-		if strings.EqualFold(raw, "off") || strings.EqualFold(raw, "none") {
-			return nil
-		}
-		parts := strings.Split(raw, ",")
-		out := make([]string, 0, len(parts))
-		for _, part := range parts {
-			part = strings.TrimSpace(part)
-			if part != "" {
-				out = append(out, part)
-			}
-		}
-		if len(out) > 0 {
-			return out
-		}
+	if raw == "" {
+		raw = strings.TrimSpace(DefaultFallbackManifestURL)
 	}
-	return append([]string(nil), DefaultFallbackManifestURLs...)
+	if raw == "" {
+		return append([]string(nil), DefaultFallbackManifestURLs...)
+	}
+	if strings.EqualFold(raw, "off") || strings.EqualFold(raw, "none") {
+		return nil
+	}
+	return splitSourceList(raw)
 }
 
 func mirrorHost(prefix string) string {

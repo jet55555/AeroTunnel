@@ -27,6 +27,7 @@ func (ExecRunner) Run(ctx context.Context, name string, args ...string) (string,
 		ctx = context.Background()
 	}
 	cmd := exec.CommandContext(ctx, name, args...)
+	hideCommandWindow(cmd)
 	var outBuf, errBuf limitedBuffer
 	outBuf.limit = maxCommandOutput
 	errBuf.limit = maxCommandOutput

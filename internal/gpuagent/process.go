@@ -75,6 +75,7 @@ func (m *execProcessManager) Start(cfg MinerConfig) error {
 	m.mu.Unlock()
 
 	cmd := exec.Command(cfg.ExePath, cfg.Args...)
+	hideCommandWindow(cmd)
 	cmd.Dir = cfg.WorkDir
 	// Miner stdout/stderr may contain pool credentials or wallet addresses, so
 	// it is intentionally discarded rather than logged.

@@ -57,6 +57,7 @@ type GPUGatewayHostView struct {
 	Online      bool   `json:"online"`
 	LastSeenTs  int64  `json:"last_seen_ts,omitempty"`
 	LastError   string `json:"last_error,omitempty"`
+	Local       bool   `json:"local,omitempty"`
 }
 
 type GPUGatewayStatus struct {
@@ -103,6 +104,12 @@ type GPUGateway struct {
 	lastSyncTs int64
 	lastErr    string
 
+	localNode    *GPUNode
+	localSyncMu  sync.Mutex
+	pairMu       sync.Mutex
+	pairSessions map[string]*gpuPairSession
+	pairClient   *http.Client
+
 	opMu       sync.Mutex
 	wakeCh     chan struct{}
 	now        func() time.Time
@@ -124,6 +131,7 @@ func NewGPUGateway(engine *Engine, logger *proxy.LogBuffer, cfg *config.ClientCo
 		templateFile: gpuGatewayDataPath(dataDir, gpuTemplateStoreFileName),
 		receipts:     make(map[string]*gpuGatewayReceipt),
 		health:       make(map[string]gpuHostHealth),
+		pairSessions: make(map[string]*gpuPairSession),
 		wakeCh:       make(chan struct{}, 1),
 		now:          time.Now,
 		httpClient: &http.Client{
@@ -262,7 +270,7 @@ func (g *GPUGateway) Status() GPUGatewayStatus {
 	for _, h := range g.hosts {
 		health := g.health[h.HostID]
 		st.Hosts = append(st.Hosts, GPUGatewayHostView{
-			HostID: h.HostID, Addr: h.Addr, DisplayName: h.DisplayName,
+			HostID: h.HostID, Addr: h.Addr, DisplayName: h.DisplayName, Local: h.Local,
 			Hostname: health.Hostname, Online: health.Online, LastSeenTs: health.LastSeenTs, LastError: health.LastError,
 		})
 	}
@@ -496,6 +504,7 @@ func (g *GPUGateway) RunOnce(ctx context.Context) error {
 	if cred == nil {
 		return errors.New("GPU 网关尚未纳管")
 	}
+	g.syncLocalHost(ctx)
 
 	snap := g.collectInventory(ctx)
 	updates, sentIDs := g.pendingUpdates()
@@ -892,6 +901,10 @@ func hostIPFromAddr(addr string) string {
 // AddHost pairs a LAN GPU Agent after verifying the token with GET /v1/hello.
 // The token is stored only in the local 0600 hosts file and never returned.
 func (g *GPUGateway) AddHost(ctx context.Context, addr, token, displayName string) (GPUGatewayHostView, error) {
+	return g.addHostWithLocal(ctx, addr, token, displayName, false)
+}
+
+func (g *GPUGateway) addHostWithLocal(ctx context.Context, addr, token, displayName string, local bool) (GPUGatewayHostView, error) {
 	var view GPUGatewayHostView
 	addr = strings.TrimSpace(addr)
 	token = strings.TrimSpace(token)
@@ -902,7 +915,7 @@ func (g *GPUGateway) AddHost(ctx context.Context, addr, token, displayName strin
 	if len(token) < 32 || len(token) > 256 || strings.ContainsAny(token, " \t\r\n") {
 		return view, errors.New("主机令牌长度必须为 32-256 位")
 	}
-	entry := gpuHostEntry{HostID: "", Addr: addr, Token: token, DisplayName: displayName}
+	entry := gpuHostEntry{HostID: "", Addr: addr, Token: token, DisplayName: displayName, Local: local}
 	resp, err := g.lanCall(ctx, entry, http.MethodGet, "/v1/hello", nil)
 	if err != nil {
 		return view, err
@@ -948,7 +961,7 @@ func (g *GPUGateway) AddHost(ctx context.Context, addr, token, displayName strin
 	g.hosts = next
 	g.health[entry.HostID] = gpuHostHealth{Online: true, LastSeenTs: g.now().Unix(), Hostname: gpucontrol.CleanText(resp.Hello.Hostname, 64)}
 	view = GPUGatewayHostView{
-		HostID: entry.HostID, Addr: entry.Addr, DisplayName: entry.DisplayName,
+		HostID: entry.HostID, Addr: entry.Addr, DisplayName: entry.DisplayName, Local: entry.Local,
 		Hostname: gpucontrol.CleanText(resp.Hello.Hostname, 64), Online: true, LastSeenTs: g.now().Unix(),
 	}
 	g.wake()
@@ -1010,7 +1023,7 @@ func (g *GPUGateway) TestHost(ctx context.Context, hostID string) (GPUGatewayHos
 	hostname := gpucontrol.CleanText(resp.Hello.Hostname, 64)
 	g.setHostHealth(host.HostID, true, hostname, "")
 	view = GPUGatewayHostView{
-		HostID: host.HostID, Addr: host.Addr, DisplayName: disp, Hostname: hostname, Online: true, LastSeenTs: g.now().Unix(),
+		HostID: host.HostID, Addr: host.Addr, DisplayName: disp, Local: host.Local, Hostname: hostname, Online: true, LastSeenTs: g.now().Unix(),
 	}
 	return view, nil
 }

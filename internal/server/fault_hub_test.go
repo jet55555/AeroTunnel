@@ -61,6 +61,41 @@ func sampleAgentSnapshot(agentID, site string, now int64) fault.AgentSnapshot {
 	}
 }
 
+func TestFaultHubIgnoresSyntheticMockMiners(t *testing.T) {
+	hub := NewFaultHub()
+	now := int64(1798520000000)
+	syn := sampleAgentSnapshot("ag_synthetic_mock", "", now)
+	syn.Miners = []fault.AgentMiner{{
+		IP: "127.0.0.1", Brand: "avalon", Model: "AvalonMiner Synthetic Mock", Status: "online",
+		LastSuccessTs: now, UpdatedAtTs: now, Report: syn.Miners[0].Report,
+	}}
+	ack, err := hub.Ingest(syn, now)
+	if err != nil || !ack.OK || ack.Miners != 0 {
+		t.Fatalf("synthetic snapshot must be acknowledged but not stored: ack=%+v err=%v", ack, err)
+	}
+	ov := hub.Overview(now)
+	if ov.Summary.Agents != 0 || ov.Summary.Miners != 0 || len(ov.Miners) != 0 {
+		t.Fatalf("synthetic mock leaked into fault hub: %+v", ov.Summary)
+	}
+
+	// Mixed real + synthetic snapshot keeps only real miners and drops
+	// outcomes/entries for the synthetic loopback fixture.
+	mixed := sampleAgentSnapshot("ag_mixed_real", "site_real", now)
+	mixed.Miners = append(mixed.Miners, syn.Miners[0])
+	if _, err := hub.Ingest(mixed, now); err != nil {
+		t.Fatalf("mixed ingest: %v", err)
+	}
+	ov = hub.Overview(now)
+	if ov.Summary.Agents != 1 || ov.Summary.Miners != 2 {
+		t.Fatalf("unexpected mixed summary: %+v", ov.Summary)
+	}
+	for _, m := range ov.Miners {
+		if m.IP == "127.0.0.1" || m.Model == "AvalonMiner Synthetic Mock" {
+			t.Fatalf("synthetic miner stored in mixed snapshot: %+v", m)
+		}
+	}
+}
+
 func TestFaultHubIngestAggregationPersistenceAndPrivacy(t *testing.T) {
 	dir := t.TempDir()
 	storePath := filepath.Join(dir, "fault-hub.json")

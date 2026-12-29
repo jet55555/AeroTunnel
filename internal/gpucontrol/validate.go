@@ -136,7 +136,7 @@ func NormalizeTargets(action string, targets []Target) ([]Target, error) {
 			if t.DeviceID != "" {
 				return nil, fmt.Errorf("动作 %s 的目标不能包含 device_id", action)
 			}
-		case ActionTunePower, ActionTuneFan, ActionTuneClocks:
+		case ActionTunePower, ActionTuneFan, ActionTuneClocks, ActionTuneProfile:
 			if !ValidDeviceID(t.DeviceID) {
 				return nil, fmt.Errorf("动作 %s 需要有效 device_id", action)
 			}
@@ -164,12 +164,58 @@ func NormalizeTargets(action string, targets []Target) ([]Target, error) {
 // ValidateParams performs the server-side coarse validation of operation
 // parameters. The GPU Agent remains the final authority based on its probed
 // hardware capabilities and configured guard rails.
+func hasTuneFields(p OperationParams) bool {
+	return p.Watts != nil || p.FanMode != "" || p.FanPercent != nil ||
+		p.CoreOffsetMHz != nil || p.MemOffsetMHz != nil ||
+		p.CoreClockLockMHz != nil || p.MemClockLockMHz != nil
+}
+
+func validateTuneFieldValues(p OperationParams) error {
+	if p.Watts != nil && (*p.Watts < 50 || *p.Watts > 1200) {
+		return errors.New("watts 必须在 50-1200 之间")
+	}
+	if p.FanMode != "" || p.FanPercent != nil {
+		switch p.FanMode {
+		case "":
+			if p.FanPercent != nil {
+				return errors.New("fan_percent 必须与 fan_mode 一起提供")
+			}
+		case "auto":
+			if p.FanPercent != nil {
+				return errors.New("auto 风扇模式不能同时指定 fan_percent")
+			}
+		case "manual":
+			if p.FanPercent == nil || *p.FanPercent < 20 || *p.FanPercent > 100 {
+				return errors.New("manual 风扇转速必须在 20-100 之间")
+			}
+		default:
+			return errors.New("fan_mode 必须是 auto 或 manual")
+		}
+	}
+	if p.CoreOffsetMHz != nil && (*p.CoreOffsetMHz < -500 || *p.CoreOffsetMHz > 300) {
+		return errors.New("core_offset_mhz 必须在 -500 到 300 之间")
+	}
+	if p.MemOffsetMHz != nil && (*p.MemOffsetMHz < -1000 || *p.MemOffsetMHz > 1500) {
+		return errors.New("mem_offset_mhz 必须在 -1000 到 1500 之间")
+	}
+	if p.CoreClockLockMHz != nil && (*p.CoreClockLockMHz < 300 || *p.CoreClockLockMHz > 3500) {
+		return errors.New("core_clock_lock_mhz 必须在 300 到 3500 之间")
+	}
+	if p.MemClockLockMHz != nil && (*p.MemClockLockMHz < 400 || *p.MemClockLockMHz > 16000) {
+		return errors.New("mem_clock_lock_mhz 必须在 400 到 16000 之间")
+	}
+	if !hasTuneFields(p) {
+		return errors.New("至少需要一项调参参数")
+	}
+	return nil
+}
+
 func ValidateParams(action string, p OperationParams) error {
 	if !IsAllowedAction(action) {
 		return fmt.Errorf("不支持的动作: %q", action)
 	}
-	baseOK := p.TemplateID == "" && p.DelaySec == 0 && p.Watts == nil && p.FanMode == "" &&
-		p.FanPercent == nil && p.CoreOffsetMHz == nil && p.MemOffsetMHz == nil
+	tuneFields := hasTuneFields(p)
+	baseOK := p.TemplateID == "" && p.DelaySec == 0 && !tuneFields && p.ProfileText == ""
 	switch action {
 	case ActionRefresh, ActionMinerStart, ActionMinerStop, ActionMinerRestart:
 		if !baseOK {
@@ -179,26 +225,25 @@ func ValidateParams(action string, p OperationParams) error {
 		if !ValidTemplateID(p.TemplateID) {
 			return errors.New("apply_template 需要有效 template_id")
 		}
-		if p.DelaySec != 0 || p.Watts != nil || p.FanMode != "" || p.FanPercent != nil || p.CoreOffsetMHz != nil || p.MemOffsetMHz != nil {
+		if p.DelaySec != 0 || tuneFields || p.ProfileText != "" {
 			return errors.New("apply_template 包含多余参数")
 		}
 	case ActionHostReboot:
 		if p.DelaySec < 0 || p.DelaySec > 60 {
 			return errors.New("host_reboot 的 delay_sec 必须在 0-60 秒之间")
 		}
-		if p.TemplateID != "" || p.Watts != nil || p.FanMode != "" || p.FanPercent != nil || p.CoreOffsetMHz != nil || p.MemOffsetMHz != nil {
+		if p.TemplateID != "" || tuneFields || p.ProfileText != "" {
 			return errors.New("host_reboot 包含多余参数")
 		}
 	case ActionTunePower:
 		if p.Watts == nil {
 			return errors.New("tune_power_limit 需要 watts")
 		}
-		if *p.Watts < 50 || *p.Watts > 1200 {
-			return errors.New("watts 必须在 50-1200 之间")
-		}
-		if p.TemplateID != "" || p.DelaySec != 0 || p.FanMode != "" || p.FanPercent != nil || p.CoreOffsetMHz != nil || p.MemOffsetMHz != nil {
+		if p.TemplateID != "" || p.DelaySec != 0 || p.ProfileText != "" || p.FanMode != "" || p.FanPercent != nil ||
+			p.CoreOffsetMHz != nil || p.MemOffsetMHz != nil || p.CoreClockLockMHz != nil || p.MemClockLockMHz != nil {
 			return errors.New("tune_power_limit 包含多余参数")
 		}
+		return validateTuneFieldValues(p)
 	case ActionTuneFan:
 		if p.FanMode != "auto" && p.FanMode != "manual" {
 			return errors.New("fan_mode 必须是 auto 或 manual")
@@ -210,22 +255,29 @@ func ValidateParams(action string, p OperationParams) error {
 		} else if p.FanPercent != nil {
 			return errors.New("auto 风扇模式不能同时指定 fan_percent")
 		}
-		if p.TemplateID != "" || p.DelaySec != 0 || p.Watts != nil || p.CoreOffsetMHz != nil || p.MemOffsetMHz != nil {
+		if p.TemplateID != "" || p.DelaySec != 0 || p.ProfileText != "" || p.Watts != nil ||
+			p.CoreOffsetMHz != nil || p.MemOffsetMHz != nil || p.CoreClockLockMHz != nil || p.MemClockLockMHz != nil {
 			return errors.New("tune_fan 包含多余参数")
 		}
+		return validateTuneFieldValues(p)
 	case ActionTuneClocks:
 		if p.CoreOffsetMHz == nil && p.MemOffsetMHz == nil {
 			return errors.New("tune_clocks 至少需要一个频率偏移")
 		}
-		if p.CoreOffsetMHz != nil && (*p.CoreOffsetMHz < -500 || *p.CoreOffsetMHz > 300) {
-			return errors.New("core_offset_mhz 必须在 -500 到 300 之间")
-		}
-		if p.MemOffsetMHz != nil && (*p.MemOffsetMHz < -1000 || *p.MemOffsetMHz > 1500) {
-			return errors.New("mem_offset_mhz 必须在 -1000 到 1500 之间")
-		}
-		if p.TemplateID != "" || p.DelaySec != 0 || p.Watts != nil || p.FanMode != "" || p.FanPercent != nil {
+		if p.TemplateID != "" || p.DelaySec != 0 || p.ProfileText != "" || p.Watts != nil || p.FanMode != "" || p.FanPercent != nil ||
+			p.CoreClockLockMHz != nil || p.MemClockLockMHz != nil {
 			return errors.New("tune_clocks 包含多余参数")
 		}
+		return validateTuneFieldValues(p)
+	case ActionTuneProfile:
+		if p.TemplateID != "" || p.DelaySec != 0 {
+			return errors.New("tune_profile 不接受 template_id 或 delay_sec")
+		}
+		resolved, err := ResolveOperationParams(ActionTuneProfile, p)
+		if err != nil {
+			return err
+		}
+		return validateTuneFieldValues(resolved)
 	case ActionTuneReset:
 		if !baseOK {
 			return errors.New("tune_reset 不接受参数")
@@ -374,6 +426,8 @@ func normalizeTuningCaps(c TuningCapabilities) TuningCapabilities {
 		Fan:             normalizeTuningRange(c.Fan, 0, 100),
 		CoreClockOffset: normalizeTuningRange(c.CoreClockOffset, -500, 300),
 		MemClockOffset:  normalizeTuningRange(c.MemClockOffset, -1000, 1500),
+		CoreClockLock:   normalizeTuningRange(c.CoreClockLock, 300, 3500),
+		MemClockLock:    normalizeTuningRange(c.MemClockLock, 400, 16000),
 		Reset:           c.Reset,
 	}
 	return out

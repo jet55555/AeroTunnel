@@ -18,6 +18,11 @@ DEFAULT_MANIFEST_URL="__DEFAULT_MANIFEST_URL__"
 if [ "$DEFAULT_MANIFEST_URL" = "__DEFAULT_MANIFEST_""URL__" ]; then
     DEFAULT_MANIFEST_URL="https://github.com/jet55555/AeroTunnel/releases/latest/download/latest.json"
 fi
+DEFAULT_PUBLIC_MANIFEST_URL="https://github.com/jet55555/AeroTunnel/releases/latest/download/latest.json"
+DEFAULT_FALLBACK_MANIFESTS="__DEFAULT_FALLBACK_MANIFESTS__"
+if [ "$DEFAULT_FALLBACK_MANIFESTS" = "__DEFAULT_FALLBACK_""MANIFESTS__" ]; then
+    DEFAULT_FALLBACK_MANIFESTS="https://45.197.150.11/aerotunnel/latest.json,http://45.197.150.11/aerotunnel/latest-http.json"
+fi
 
 ROLE=""
 INSTALL_DIR="${AEROTUNNEL_DIR:-}"
@@ -126,13 +131,19 @@ if [ -z "$BIN_PATH" ] || [ ! -f "$BIN_PATH" ]; then
 fi
 
 # 优先走新版二进制内置的 -update / -rollback（零外部依赖）
+[ -n "$MANIFEST_URL" ] || MANIFEST_URL="$DEFAULT_MANIFEST_URL"
 if "$BIN_PATH" -h 2>&1 | grep -q -- '-update'; then
     args=()
     if [ "$ROLLBACK" -eq 1 ]; then
         args+=("-rollback")
     else
         args+=("-update")
-        [ -n "$MANIFEST_URL" ] && args+=("-update-url" "$MANIFEST_URL")
+        # Non-public default channels (e.g. the VPS test channel) must pass the
+        # resolved manifest explicitly so older binaries do not fall back to
+        # their compiled GitHub default.
+        if [ -n "$MANIFEST_URL" ] && { [ "$MANIFEST_URL" != "$DEFAULT_PUBLIC_MANIFEST_URL" ] || [ -n "${AEROTUNNEL_MANIFEST:-}" ]; }; then
+            args+=("-update-url" "$MANIFEST_URL")
+        fi
         [ -n "$PROXY_PREFIX" ] && args+=("-update-proxy" "$PROXY_PREFIX")
         [ "$FORCE" -eq 1 ] && args+=("-update-force")
     fi
@@ -253,17 +264,21 @@ fi
 CANDIDATE_MANIFESTS+=("$MANIFEST_URL")
 CANDIDATE_PROXIES+=("")
 if [ -z "${AEROTUNNEL_MANIFEST:-}" ] && [ "$MANIFEST_URL" = "$DEFAULT_MANIFEST_URL" ] && [ -z "$PROXY_PREFIX" ]; then
-    MIRRORS="${AEROTUNNEL_MIRRORS:-https://gh-proxy.com/,https://gh-proxy.org/,https://ghproxy.net/,https://ghfast.top/}"
-    if [ "$MIRRORS" != "off" ] && [ "$MIRRORS" != "none" ]; then
-        IFS=',' read -ra _mirror_arr <<< "$MIRRORS"
-        for _m in "${_mirror_arr[@]}"; do
-            _m="${_m// /}"; _m="${_m%/}"
-            [ -n "$_m" ] || continue
-            CANDIDATE_MANIFESTS+=("${_m}/${DEFAULT_MANIFEST_URL}")
-            CANDIDATE_PROXIES+=("${_m}/")
-        done
+    # Public GitHub mirrors only belong to the production default channel;
+    # isolated custom/test channels must never mix in GitHub or production URLs.
+    if [ "$MANIFEST_URL" = "$DEFAULT_PUBLIC_MANIFEST_URL" ]; then
+        MIRRORS="${AEROTUNNEL_MIRRORS:-https://gh-proxy.com/,https://gh-proxy.org/,https://ghproxy.net/,https://ghfast.top/}"
+        if [ "$MIRRORS" != "off" ] && [ "$MIRRORS" != "none" ]; then
+            IFS=',' read -ra _mirror_arr <<< "$MIRRORS"
+            for _m in "${_mirror_arr[@]}"; do
+                _m="${_m// /}"; _m="${_m%/}"
+                [ -n "$_m" ] || continue
+                CANDIDATE_MANIFESTS+=("${_m}/${DEFAULT_MANIFEST_URL}")
+                CANDIDATE_PROXIES+=("${_m}/")
+            done
+        fi
     fi
-    FALLBACKS="${AEROTUNNEL_VPS_MANIFEST:-https://45.197.150.11/aerotunnel/latest.json,http://45.197.150.11/aerotunnel/latest-http.json}"
+    FALLBACKS="${AEROTUNNEL_VPS_MANIFEST:-$DEFAULT_FALLBACK_MANIFESTS}"
     if [ "$FALLBACKS" != "off" ] && [ "$FALLBACKS" != "none" ]; then
         IFS=',' read -ra _fb_arr <<< "$FALLBACKS"
         for _fb in "${_fb_arr[@]}"; do

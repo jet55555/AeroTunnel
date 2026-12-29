@@ -12,11 +12,15 @@ func TestAnodizedAluminiumShellAndFleetContract(t *testing.T) {
 		`<html lang="zh-CN" data-theme="dark" data-skin="aluminum">`,
 		`id="aeroThemeToggle"`,
 		`class="aero-theme-corner"`,
-		`id="aeroLogoRing"`,
+		`class="brand-mark brand-mark-client"`,
+		`<path d="M12 2L2 7l10 5 10-5-10-5z"/>`,
+		`data-view-set="control"`,
+		`<span>ASIC群控</span>`,
+		`id="controlAgentMount"`,
 		`const savedTheme =`,
 		`applyTheme(savedTheme === 'light' ? 'light' : 'dark');`,
 		`aeroThemeToggle.onclick =`,
-		`client_fleet.js?v=1.6.11`,
+		`client_fleet.js?v=2.0.2`,
 		`id="aeroSidebar"`,
 		`id="aeroPageTitle"`,
 		`id="aeroPageSub"`,
@@ -66,11 +70,16 @@ func TestAnodizedAluminiumShellAndFleetContract(t *testing.T) {
 		`@media (max-width:1200px)`,
 		`option[data-count-id]`,
 		`点击「扫描网段」自动探测本机局域网`,
-		`tr.fl-row-zero td:first-child { background:transparent;`,
+		`tr.fl-row-zero { background:linear-gradient(90deg, rgba(255,128,128,.11), rgba(255,128,128,.025) 60%, transparent); }`,
+		`tr.fl-row-zero td:first-child { box-shadow:inset 3px 0 0 var(--fl-err);`,
 		`class="fl-model-cell"`,
 		`id="flAttentionCount"`,
 		`id="flPanelCount"`,
-		`class="fl-panel-head"`,
+		`class="fl-panel-top"`,
+		`class="fl-toolbar"`,
+		`class="fl-panel-actions"`,
+		`fl-qa-row`,
+		`title="更多信息" aria-label="更多信息"`,
 		`class="fl-group-row`,
 		`fl-row-zero`,
 		`fl-row-hot`,
@@ -166,10 +175,13 @@ func TestUpdatePromptHighlightsAndFasterRefresh(t *testing.T) {
 		}
 	}
 	server := string(ServerHTML)
-	for _, want := range []string{`id="updHighlights"`, `d.highlights`, `visibilitychange`} {
+	for _, want := range []string{`id="updHighlights"`, `d.highlights`, `visibilitychange`, `syncServerVersion`, `id="verTag"`} {
 		if !strings.Contains(server, want) {
 			t.Fatalf("server update UI missing contract: %s", want)
 		}
+	}
+	if strings.Contains(server, `>v1.1.0<`) || strings.Contains(string(ClientHTML), `>v1.1.0<`) {
+		t.Fatal("version badges must not keep the stale v1.1.0 placeholder")
 	}
 }
 

@@ -28,6 +28,8 @@ type fakeNvidiaRunner struct {
 	ignoreApply    bool
 	calls          [][]string
 	plCalls        []int
+	lockCalls      []string
+	failNextLock   bool
 }
 
 func (f *fakeNvidiaRunner) Run(ctx context.Context, name string, args ...string) (string, string, error) {
@@ -72,6 +74,18 @@ func (f *fakeNvidiaRunner) Run(ctx context.Context, name string, args ...string)
 		}
 		return "Power limit changed", "", nil
 	}
+	if len(args) == 4 && args[0] == "-i" && args[1] == "0" && (args[2] == "-lgc" || args[2] == "-lmc") {
+		f.lockCalls = append(f.lockCalls, args[2]+" "+args[3])
+		if f.failNextLock {
+			f.failNextLock = false
+			return "", "", errors.New("clock lock command failed once")
+		}
+		return "Clock lock changed", "", nil
+	}
+	if len(args) == 3 && (args[0] == "-i" && args[1] == "0") && (args[2] == "-rgc" || args[2] == "-rmc") {
+		f.lockCalls = append(f.lockCalls, args[2])
+		return "Clock lock reset", "", nil
+	}
 	return "", "", errors.New("unexpected nvidia-smi args")
 }
 
@@ -79,6 +93,12 @@ func (f *fakeNvidiaRunner) PLCalls() []int {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return append([]int(nil), f.plCalls...)
+}
+
+func (f *fakeNvidiaRunner) LockCalls() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]string(nil), f.lockCalls...)
 }
 
 func newTuningEnv(t *testing.T, fake *fakeNvidiaRunner, mutate func(*AgentConfig)) *testAgentEnv {
@@ -123,6 +143,57 @@ func TestTuningDisabledGates(t *testing.T) {
 	res = doSignedRequest(t, env.server.URL, env.token, http.MethodPost, "/v1/tuning/reset", []byte(`{}`), testNow)
 	if res.status != 403 || res.resp.OK || res.resp.ErrorCode != "tuning_disabled" {
 		t.Fatalf("reset gate off: %+v", res)
+	}
+}
+
+func TestTuningProfileClockLockBaselineRollbackAndReset(t *testing.T) {
+	fake := &fakeNvidiaRunner{watts: 200, minW: 100, maxW: 250}
+	env := newTuningEnv(t, fake, nil)
+
+	// Failure during lock apply rolls back the power baseline and resets locks.
+	fake.mu.Lock()
+	fake.failNextLock = true
+	fake.mu.Unlock()
+	res := doSignedRequest(t, env.server.URL, env.token, http.MethodPost, "/v1/tuning/apply", tuningBody(t, gpucontrol.TuningApplyRequest{
+		DeviceID: "nvidia:0", PowerLimitWatts: i64(180), CoreClockLockMHz: i64(1470), MemClockLockMHz: i64(5001),
+	}), testNow)
+	if res.resp.Result == nil || res.resp.Result.Status != gpucontrol.ResultFailed ||
+		res.resp.Result.Code != "apply_failed_rolled_back" || !res.resp.Result.RolledBack {
+		t.Fatalf("lock apply failure rollback: %+v", res)
+	}
+	if fake.watts != 200 {
+		t.Fatalf("watts changed on failed lock apply: %d", fake.watts)
+	}
+	if got := strings.Join(fake.LockCalls(), "|"); got != "-lgc 1470,1470|-rgc|-rmc" {
+		t.Fatalf("rollback lock calls: %s", got)
+	}
+	base, ok := env.agent.state.Baseline("nvidia:0")
+	if !ok || !base.CoreClockReset || !base.MemClockReset || base.PowerLimitWatts == nil || *base.PowerLimitWatts != 200 {
+		t.Fatalf("baseline after failed lock apply: %+v", base)
+	}
+
+	// Successful combined profile apply then reset uses -rgc/-rmc and restores power.
+	fake.mu.Lock()
+	fake.lockCalls = nil
+	fake.mu.Unlock()
+	res = doSignedRequest(t, env.server.URL, env.token, http.MethodPost, "/v1/tuning/apply", tuningBody(t, gpucontrol.TuningApplyRequest{
+		DeviceID: "nvidia:0", PowerLimitWatts: i64(180), CoreClockLockMHz: i64(1470), MemClockLockMHz: i64(5001),
+	}), testNow)
+	if res.resp.Result == nil || res.resp.Result.Status != gpucontrol.ResultOK || res.resp.Result.Code != "applied" {
+		t.Fatalf("lock apply: %+v", res)
+	}
+	fake.mu.Lock()
+	fake.lockCalls = nil
+	fake.mu.Unlock()
+	res = doSignedRequest(t, env.server.URL, env.token, http.MethodPost, "/v1/tuning/reset", tuningBody(t, gpucontrol.TuningResetRequest{DeviceID: "nvidia:0"}), testNow)
+	if res.resp.Result == nil || res.resp.Result.Status != gpucontrol.ResultOK || fake.watts != 200 {
+		t.Fatalf("lock reset: %+v watts=%d", res, fake.watts)
+	}
+	if got := strings.Join(fake.LockCalls(), "|"); got != "-rgc|-rmc" {
+		t.Fatalf("reset lock calls: %s", got)
+	}
+	if _, ok := env.agent.state.Baseline("nvidia:0"); ok {
+		t.Fatal("baseline not cleared after lock reset")
 	}
 }
 
@@ -364,12 +435,15 @@ func TestNVIDIAParsingAndBackendCapabilities(t *testing.T) {
 	caps := d.TuningCaps
 	if caps.PowerLimit == nil || !caps.PowerLimit.Supported || caps.PowerLimit.Min != 100 || caps.PowerLimit.Max != 250 ||
 		caps.PowerLimit.Step != 1 || caps.PowerLimit.Backend != "nvidia-smi" || caps.Fan != nil || caps.CoreClockOffset != nil ||
-		caps.MemClockOffset != nil || !caps.Reset {
+		caps.MemClockOffset != nil || !caps.Reset ||
+		caps.CoreClockLock == nil || !caps.CoreClockLock.Supported || caps.CoreClockLock.Backend != "nvidia-smi" ||
+		caps.MemClockLock == nil || !caps.MemClockLock.Supported || caps.MemClockLock.Backend != "nvidia-smi" {
 		t.Fatalf("dev0 tuning caps: %+v", caps)
 	}
 	d1 := devs[1]
 	if d1.DeviceID != "nvidia:1" || d1.TempC != nil || d1.FanPct != nil || d1.PowerW != nil || d1.PowerLimitW != nil || d1.UtilPct != nil ||
-		d1.CoreClockMHz != nil || d1.VRAMMB != 12288 || d1.TuningCaps.PowerLimit != nil || d1.TuningCaps.Reset {
+		d1.CoreClockMHz != nil || d1.VRAMMB != 12288 || d1.TuningCaps.PowerLimit != nil || d1.TuningCaps.Reset ||
+		d1.TuningCaps.CoreClockLock != nil || d1.TuningCaps.MemClockLock != nil {
 		t.Fatalf("dev1 na handling: %+v", d1)
 	}
 	if _, err := parseNvidiaSMICSV("0, \"unterminated\n"); err == nil {
@@ -405,6 +479,34 @@ func TestNVIDIAParsingAndBackendCapabilities(t *testing.T) {
 	}
 	if fake.watts != 200 {
 		t.Fatalf("restore did not update: %d", fake.watts)
+	}
+	// Native clock locks: -lgc/-lmc format is <min>,<max> and restore uses -rgc/-rmc.
+	fake.mu.Lock()
+	fake.lockCalls = nil
+	fake.mu.Unlock()
+	if err := be.Apply(context.Background(), "nvidia:0", TuningRequest{CoreClockLockMHz: i64(1470), MemClockLockMHz: i64(5001)}); err != nil {
+		t.Fatalf("apply locks: %v", err)
+	}
+	if got := strings.Join(fake.LockCalls(), "|"); got != "-lgc 1470,1470|-lmc 5001,5001" {
+		t.Fatalf("lock calls: %s", got)
+	}
+	if err := be.Apply(context.Background(), "nvidia:0", TuningRequest{CoreClockLockMHz: i64(200)}); !errors.Is(err, ErrTuningInvalid) {
+		t.Fatalf("invalid core lock err=%v", err)
+	}
+	if err := be.Apply(context.Background(), "nvidia:0", TuningRequest{MemClockLockMHz: i64(20000)}); !errors.Is(err, ErrTuningInvalid) {
+		t.Fatalf("invalid mem lock err=%v", err)
+	}
+	if err := be.Apply(context.Background(), "nvidia:0", TuningRequest{CoreOffsetMHz: i64(100)}); !errors.Is(err, ErrTuningUnsupported) {
+		t.Fatalf("offset unsupported err=%v", err)
+	}
+	fake.mu.Lock()
+	fake.lockCalls = nil
+	fake.mu.Unlock()
+	if err := be.Restore(context.Background(), "nvidia:0", TuningBaseline{CoreClockReset: true, MemClockReset: true}); err != nil {
+		t.Fatalf("restore locks: %v", err)
+	}
+	if got := strings.Join(fake.LockCalls(), "|"); got != "-rgc|-rmc" {
+		t.Fatalf("restore lock calls: %s", got)
 	}
 
 	amd := &AMDSMIBackend{Runner: fake}

@@ -39,7 +39,7 @@ if (-not $Rollback -and [string]::IsNullOrWhiteSpace($NewExe)) {
         if ($env:AEROTUNNEL_FORCE -eq "1" -or $env:AEROTUNNEL_FORCE -eq "true") { $cliArgs += "-update-force" }
         if ($NoRestart) { $cliArgs += "-update-no-restart" }
         Write-Host "[提示] 自动升级会短暂断开当前矿机连接（通常几秒，矿机会自动重连）；data\ 配置不会被修改。" -ForegroundColor Yellow
-        Write-Step "自动检查 GitHub 最新版本并升级"
+        Write-Step "自动检查最新版本并升级"
         $proc = Start-Process -FilePath $Exe -ArgumentList $cliArgs -Wait -PassThru -NoNewWindow
         $code = $proc.ExitCode
         if ($code -ne 0) { throw "自动更新失败（退出码 $code）。请检查网络后重试；离线环境可使用 -NewExe 指定本地新版 exe。" }

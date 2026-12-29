@@ -28,7 +28,7 @@ import (
 )
 
 // AppVersion can be overridden at build time with -ldflags "-X main.AppVersion=x.y.z".
-var AppVersion = "2.0.1"
+var AppVersion = "2.0.7"
 
 func main() {
 	if isCLIOnlyArgs(os.Args[1:]) {
@@ -41,6 +41,7 @@ func main() {
 	webPort := flag.Int("web-port", 0, "可选: 覆盖本地 Web 控制台端口")
 	noTray := flag.Bool("no-tray", false, "禁用 Windows 系统托盘图标")
 	noOpen := flag.Bool("no-open", false, "启动时不自动打开浏览器控制台")
+	gpuNodeOnly := flag.Bool("gpu-node", false, "仅作为 GPU 主机节点运行（启用内嵌 GPU Agent，不建立隧道映射）")
 	showVer := flag.Bool("version", false, "显示版本号")
 	doUpdate := flag.Bool("update", false, "一行自更新至最新版本（校验 SHA-256、备份旧版、替换并重启，不动 data/）")
 	doRollback := flag.Bool("rollback", false, "回滚至最近一次更新前的备份版本并重启")
@@ -196,6 +197,16 @@ func main() {
 		_ = cfg.Save()
 	}
 
+	if *gpuNodeOnly {
+		cfg.Lock()
+		cfg.GPUNodeEnabled = true
+		cfg.GPUGatewayEnabled = false
+		cfg.Unlock()
+		if err := cfg.Save(); err != nil {
+			log.Printf("保存 GPU 主机节点模式配置失败: %v", err)
+		}
+	}
+
 	cfg.RLock()
 	activeWebPort := cfg.WebPort
 	activeBasePath := cfg.WebBasePath
@@ -211,7 +222,9 @@ func main() {
 
 	logger := proxy.NewLogBuffer(500)
 	engine := client.NewEngine(cfg, logger)
-	engine.SyncMappings()
+	if !*gpuNodeOnly {
+		engine.SyncMappings()
+	}
 
 	cfg.RLock()
 	fleetCfg := client.ToMinerFleetConfig(cfg.Fleet)
@@ -225,6 +238,10 @@ func main() {
 	console.SetControlAgent(controlAgent)
 	gpuGateway := client.NewGPUGateway(engine, logger, cfg, AppVersion, dataDir)
 	console.SetGPUGateway(gpuGateway)
+	gpuNode := client.NewGPUNode(cfg, logger, AppVersion, dataDir)
+	console.SetGPUNode(gpuNode)
+	gpuGateway.SetLocalNode(gpuNode)
+	defer gpuNode.Close()
 	httpSrv := console.BuildHTTPServer()
 
 	logger.Info("main", "AeroTunnel Client v%s 启动成功", AppVersion)
@@ -255,10 +272,12 @@ func main() {
 	// Fault summaries are derived data: they stay in memory locally and are
 	// sent only as metadata through the already configured encrypted Mux
 	// tunnel. This never touches miner control surfaces.
-	faultReporter := client.NewFaultReporter(engine, fleetMgr, logger, AppVersion)
-	go faultReporter.Run(stopCh)
-	go controlAgent.Run(stopCh)
-	go gpuGateway.Run(stopCh)
+	if !*gpuNodeOnly {
+		faultReporter := client.NewFaultReporter(engine, fleetMgr, logger, AppVersion)
+		go faultReporter.Run(stopCh)
+		go controlAgent.Run(stopCh)
+		go gpuGateway.Run(stopCh)
+	}
 
 	if !*noTray {
 		trayCtrl, err := startSystemTray(trayOptions{
@@ -289,6 +308,7 @@ func main() {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	_ = httpSrv.Shutdown(ctx)
 	cancel()
+	gpuNode.Close()
 	fleetMgr.Close()
 	engine.Shutdown()
 }

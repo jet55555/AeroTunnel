@@ -40,6 +40,7 @@ type gpuHostEntry struct {
 	Token       string `json:"token"`
 	DisplayName string `json:"display_name,omitempty"`
 	AddedAtTs   int64  `json:"added_at_ts,omitempty"`
+	Local       bool   `json:"local,omitempty"`
 }
 
 type gpuGatewayHostsFile struct {

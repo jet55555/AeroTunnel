@@ -2,7 +2,9 @@
     [string]$GoBin = "",
     [string]$Cache = "",
     [string]$Version = "",
-    [string]$UpdateManifestURL = ""
+    [string]$UpdateManifestURL = "",
+    [string]$FallbackManifestURL = "",
+    [string]$PublicMirrors = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -32,6 +34,12 @@ $LdFlags = "-s -w"
 if ($Version -ne "") { $LdFlags = "$LdFlags -X main.AppVersion=$Version" }
 if ($UpdateManifestURL -ne "") {
     $LdFlags = "$LdFlags -X aerotunnel/internal/updater.DefaultManifestURL=$UpdateManifestURL -X aerotunnel/internal/client.DefaultUpdateManifestURL=$UpdateManifestURL"
+}
+if ($FallbackManifestURL -ne "") {
+    $LdFlags = "$LdFlags -X aerotunnel/internal/updater.DefaultFallbackManifestURL=$FallbackManifestURL"
+}
+if ($PublicMirrors -ne "") {
+    $LdFlags = "$LdFlags -X aerotunnel/internal/updater.DefaultPublicMirrors=$PublicMirrors"
 }
 
 $Targets = @(

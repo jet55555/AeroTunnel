@@ -29,6 +29,8 @@ type TuningBaseline struct {
 	FanPct          *int64 `json:"fan_pct,omitempty"`
 	CoreOffsetMHz   *int64 `json:"core_offset_mhz,omitempty"`
 	MemOffsetMHz    *int64 `json:"mem_offset_mhz,omitempty"`
+	CoreClockReset  bool   `json:"core_clock_reset,omitempty"`
+	MemClockReset   bool   `json:"mem_clock_reset,omitempty"`
 	CapturedAtTs    int64  `json:"captured_at_ts,omitempty"`
 }
 

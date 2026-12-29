@@ -15,6 +15,7 @@ $DefaultManifestURL = "__DEFAULT_MANIFEST_URL__"
 if ($DefaultManifestURL -eq ("__DEFAULT_MANIFEST_" + "URL__")) {
     $DefaultManifestURL = "https://github.com/jet55555/AeroTunnel/releases/latest/download/latest.json"
 }
+$PublicManifestURL = "https://github.com/jet55555/AeroTunnel/releases/latest/download/latest.json"
 
 $TaskName = "AeroTunnelClient"
 $ExeName  = "aerotunnel-client.exe"
@@ -75,7 +76,12 @@ if ($helpText -match "-update") {
         $cliArgs += "-rollback"
     } else {
         $cliArgs += "-update"
-        if (-not [string]::IsNullOrWhiteSpace($env:AEROTUNNEL_MANIFEST)) { $cliArgs += @("-update-url", $ManifestURL) }
+        # Pass non-public default channels (e.g. VPS test source) explicitly so
+        # older binaries don't silently fall back to their compiled GitHub default.
+        $explicitManifest = -not [string]::IsNullOrWhiteSpace($env:AEROTUNNEL_MANIFEST)
+        if (-not [string]::IsNullOrWhiteSpace($ManifestURL) -and ($ManifestURL -ne $PublicManifestURL -or $explicitManifest)) {
+            $cliArgs += @("-update-url", $ManifestURL)
+        }
         if (-not [string]::IsNullOrWhiteSpace($ProxyPrefix)) { $cliArgs += @("-update-proxy", $ProxyPrefix) }
         if ($ForceUpdate) { $cliArgs += "-update-force" }
     }

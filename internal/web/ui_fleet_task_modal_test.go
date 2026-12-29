@@ -33,7 +33,7 @@ func TestClientFleetJobProgressAndResultModalContract(t *testing.T) {
 			t.Errorf("client_fleet.js missing job progress/result modal contract %q", want)
 		}
 	}
-	if !strings.Contains(string(ClientHTML), `client_fleet.js?v=1.6.11`) {
+	if !strings.Contains(string(ClientHTML), `client_fleet.js?v=2.0.2`) {
 		t.Error("client.html must bump client_fleet.js asset version for the modal update")
 	}
 }
@@ -51,7 +51,7 @@ func TestServerFleetTaskProgressAndResultModalContract(t *testing.T) {
 		`id="fcTaskModalClose"`,
 		`class="fc-task-progress"`,
 		`class="fc-task-banner"`,
-		`assets/server_fleet_control.js?v=2.0.0-fleet5`,
+		`assets/server_fleet_control.js?v=2.0.2`,
 	} {
 		if !strings.Contains(html, want) {
 			t.Errorf("server.html missing task progress/result modal contract %q", want)

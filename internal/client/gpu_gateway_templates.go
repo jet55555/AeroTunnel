@@ -49,9 +49,6 @@ func (g *GPUGateway) SaveTemplate(in gpucontrol.MinerTemplate) (gpucontrol.Templ
 	if !gpucontrol.ValidTemplateID(in.TemplateID) {
 		return gpucontrol.TemplateRedactedPreview{}, errors.New("模板 ID 无效")
 	}
-	if err := gpucontrol.ValidateMinerTemplate(in); err != nil {
-		return gpucontrol.TemplateRedactedPreview{}, err
-	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	idx := -1
@@ -64,10 +61,32 @@ func (g *GPUGateway) SaveTemplate(in gpucontrol.MinerTemplate) (gpucontrol.Templ
 	if idx >= 0 {
 		old := g.templates[idx]
 		for i := range in.Pools {
-			if in.Pools[i].KeepIfEmpty && in.Pools[i].Pass == "" && i < len(old.Pools) {
+			if !in.Pools[i].KeepIfEmpty || i >= len(old.Pools) {
+				continue
+			}
+			// Sensitive pool fields are write-only in the edit UI. Empty values
+			// on a KeepIfEmpty slot inherit the stored value before validation.
+			if strings.TrimSpace(in.Pools[i].URL) == "" {
+				in.Pools[i].URL = old.Pools[i].URL
+			}
+			if strings.TrimSpace(in.Pools[i].User) == "" {
+				in.Pools[i].User = old.Pools[i].User
+			}
+			if in.Pools[i].Pass == "" {
 				in.Pools[i].Pass = old.Pools[i].Pass
 			}
 		}
+		// The simple edit form submits one pool slot; keep unedited backup
+		// slots from the stored template instead of silently dropping them.
+		if len(in.Pools) > 0 && len(in.Pools) < len(old.Pools) {
+			in.Pools = append(in.Pools, old.Pools[len(in.Pools):]...)
+		}
+		if in.Threads == 0 && old.Threads > 0 {
+			in.Threads = old.Threads
+		}
+	}
+	if err := gpucontrol.ValidateMinerTemplate(in); err != nil {
+		return gpucontrol.TemplateRedactedPreview{}, err
 	}
 	next := append([]gpucontrol.MinerTemplate(nil), g.templates...)
 	if idx >= 0 {

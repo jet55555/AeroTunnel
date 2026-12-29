@@ -76,10 +76,15 @@ type InventoryMiner struct {
 	Firmware      string            `json:"firmware,omitempty"`
 	Status        string            `json:"status,omitempty"`
 	HashrateGHS   float64           `json:"hashrate_ghs,omitempty"`
+	HashrateAvgGHS float64           `json:"hashrate_avg_ghs,omitempty"`
+	ChainsTotal   int               `json:"chains_total,omitempty"`
+	ChainsAlive   int               `json:"chains_alive,omitempty"`
 	RatedHashGHS  float64           `json:"rated_hash_ghs,omitempty"`
 	PowerWatts    int               `json:"power_watts,omitempty"`
 	PowerMode     string            `json:"power_mode,omitempty"`
 	TempChipMax   float64           `json:"temp_chip_max,omitempty"`
+	TempChipAvg   float64           `json:"temp_chip_avg,omitempty"`
+	TempBoardMax  float64           `json:"temp_board_max,omitempty"`
 	UptimeSec     int64             `json:"uptime_sec,omitempty"`
 	Tag           string            `json:"tag,omitempty"`
 	Coin          string            `json:"coin,omitempty"`

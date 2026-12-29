@@ -24,12 +24,14 @@ type LANTemplateApplyRequest struct {
 }
 
 type TuningApplyRequest struct {
-	DeviceID        string `json:"device_id"`
-	PowerLimitWatts *int64 `json:"power_limit_watts,omitempty"`
-	FanMode         string `json:"fan_mode,omitempty"`
-	FanPercent      *int64 `json:"fan_percent,omitempty"`
-	CoreOffsetMHz   *int64 `json:"core_offset_mhz,omitempty"`
-	MemOffsetMHz    *int64 `json:"mem_offset_mhz,omitempty"`
+	DeviceID         string `json:"device_id"`
+	PowerLimitWatts  *int64 `json:"power_limit_watts,omitempty"`
+	FanMode          string `json:"fan_mode,omitempty"`
+	FanPercent       *int64 `json:"fan_percent,omitempty"`
+	CoreOffsetMHz    *int64 `json:"core_offset_mhz,omitempty"`
+	MemOffsetMHz     *int64 `json:"mem_offset_mhz,omitempty"`
+	CoreClockLockMHz *int64 `json:"core_clock_lock_mhz,omitempty"`
+	MemClockLockMHz  *int64 `json:"mem_clock_lock_mhz,omitempty"`
 }
 
 type TuningResetRequest struct {
@@ -63,7 +65,8 @@ func ValidateTuningApplyRequest(req TuningApplyRequest) error {
 		return errors.New("device_id 无效")
 	}
 	if req.PowerLimitWatts == nil && req.FanMode == "" && req.FanPercent == nil &&
-		req.CoreOffsetMHz == nil && req.MemOffsetMHz == nil {
+		req.CoreOffsetMHz == nil && req.MemOffsetMHz == nil &&
+		req.CoreClockLockMHz == nil && req.MemClockLockMHz == nil {
 		return errors.New("至少需要一项调参参数")
 	}
 	if req.PowerLimitWatts != nil && (*req.PowerLimitWatts < 50 || *req.PowerLimitWatts > 1200) {
@@ -90,6 +93,12 @@ func ValidateTuningApplyRequest(req TuningApplyRequest) error {
 	}
 	if req.MemOffsetMHz != nil && (*req.MemOffsetMHz < -1000 || *req.MemOffsetMHz > 1500) {
 		return errors.New("显存频率偏移必须在 -1000 到 1500 之间")
+	}
+	if req.CoreClockLockMHz != nil && (*req.CoreClockLockMHz < 300 || *req.CoreClockLockMHz > 3500) {
+		return errors.New("核心锁频必须在 300 到 3500 MHz 之间")
+	}
+	if req.MemClockLockMHz != nil && (*req.MemClockLockMHz < 400 || *req.MemClockLockMHz > 16000) {
+		return errors.New("显存锁频必须在 400 到 16000 MHz 之间")
 	}
 	return nil
 }

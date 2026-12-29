@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1.0" />
 <title>AeroTunnel Mining — 本地矿池加密中转客户端</title>
-<link rel="icon" type="image/x-icon" href="favicon.ico?v=1" />
+<link rel="icon" type="image/x-icon" href="favicon.ico?v=2" />
 <script>
 (function () {
   try {
@@ -167,7 +167,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--blue);box-shadow:0 0 
   border-bottom:1px solid var(--border);padding:10px 24px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
 }
 .brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:16px}
-.brand-mark{width:30px;height:30px;border-radius:9px;background:linear-gradient(145deg,#30d158,#0a84ff);display:flex;align-items:center;justify-content:center;color:#fff}
+.brand-mark{width:34px;height:34px;border-radius:11px;background:linear-gradient(145deg,#fbbf24,#ea580c);box-shadow:0 6px 18px rgba(234,88,12,.28);display:flex;align-items:center;justify-content:center;color:#fff}
 .container{max-width:1680px;margin:0 auto;padding:20px 24px}
 .grid{display:grid;gap:16px}
 .grid-4{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
@@ -334,7 +334,7 @@ body{display:flex;min-height:100vh;align-items:stretch;background-color:var(--bg
 .topbar.aero-sidebar{position:sticky;top:0;z-index:20;width:226px;flex:0 0 226px;height:100vh;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;flex-wrap:nowrap;gap:0;padding:24px 16px 16px;background:var(--a-sidebar);border-right:1px solid var(--line);border-bottom:0;backdrop-filter:blur(24px) saturate(135%);-webkit-backdrop-filter:blur(24px) saturate(135%)}
 .aero-brand-row{padding:0 6px;margin-bottom:22px;display:flex;align-items:center}
 .aero-sidebar .brand{display:flex;align-items:center;gap:10px;font-weight:400;font-size:14px}
-.aero-sidebar .brand-mark{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;color:var(--accent-ink);background:linear-gradient(145deg,var(--accent-strong),var(--brand-mark-end));box-shadow:0 5px 14px rgba(22,70,113,.22),inset 0 1px 0 rgba(255,255,255,.66),inset 0 -2px 4px rgba(6,27,48,.26);flex:0 0 auto}
+.aero-sidebar .brand-mark{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;color:#fff;background:linear-gradient(145deg,#fbbf24,#ea580c);box-shadow:0 6px 18px rgba(234,88,12,.28);flex:0 0 auto}
 .aero-brand-name{font-size:16px;font-weight:720;letter-spacing:-.3px;line-height:1}
 .aero-brand-sub{display:block;margin-top:4px;color:var(--muted);font-size:9px;font-weight:650;letter-spacing:1.35px}
 .aero-site-card{display:flex;align-items:center;gap:10px;padding:10px;margin-bottom:10px;border:1px solid var(--line);border-radius:11px;background-color:var(--panel);background-image:repeating-linear-gradient(112deg,var(--brushed-line) 0 1px,transparent 1px 5px),linear-gradient(150deg,var(--panel-2),var(--panel));box-shadow:inset 0 1px 0 rgba(255,255,255,.03)}
@@ -496,7 +496,7 @@ html[data-skin="washi"] .topbar.aero-sidebar{
   --accent-soft:rgba(224,160,126,.13);--accent-whisper:rgba(224,160,126,.03);--accent-fade:rgba(224,160,126,.24);
   --primary-shadow:0 6px 16px rgba(0,0,0,.16);
 }
-html[data-skin="washi"] .aero-sidebar .brand-mark{border-radius:5px;background:linear-gradient(145deg,#c07152,#8f3f2a);box-shadow:inset 0 0 0 2px rgba(255,246,232,.38),0 5px 14px rgba(0,0,0,.22);color:#2a1810}
+html[data-skin="washi"] .aero-sidebar .brand-mark{border-radius:11px;background:linear-gradient(145deg,#fbbf24,#ea580c);box-shadow:0 6px 18px rgba(234,88,12,.28);color:#fff}
 html[data-skin="washi"] .aero-brand-name{font-weight:650;letter-spacing:.2px}
 html[data-skin="washi"] .aero-brand-sub{color:#ad9b86;letter-spacing:1.45px}
 html[data-skin="washi"] .aero-site-card{border-radius:14px;background:rgba(255,250,239,.045);border-color:rgba(242,231,211,.16);box-shadow:none;background-image:none}
@@ -600,10 +600,23 @@ html[data-sidebar="collapsed"] .aero-sidebar .aero-view-switch button.active::be
   .aero-sidebar-toggle{display:none}
   .aero-view-switch button span{display:none}
 }
-/* v1.6.8 reference colour direction: orbit logo, top-right theme switch, blue-slate dark navigation */
-.aero-sidebar .brand-mark{background:none!important;box-shadow:none!important;padding:0;color:inherit;overflow:visible;width:34px;height:34px}
-.brand-logo{width:34px;height:34px;display:block}
-.brand-logo .logo-bg{fill:var(--logo-bg);stroke:var(--logo-border);stroke-width:1}
+/* Unified client brand mark (3-layer stack SVG, amber-orange gradient) + compact fleet header */
+.aero-sidebar .brand-mark{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;background:linear-gradient(145deg,#fbbf24,#ea580c)!important;box-shadow:0 6px 18px rgba(234,88,12,.28)!important;color:#fff!important;padding:0;overflow:hidden;flex:0 0 auto}
+.aero-sidebar .brand-mark svg{width:18px;height:18px;display:block}
+.aero-head-actions{display:flex;align-items:center;gap:8px;flex:0 0 auto}
+.aero-fleet-control-btn{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border-radius:10px;border:1px solid var(--line-strong);font-size:12px;font-weight:650;white-space:nowrap}
+.aero-fleet-control-btn b{font-weight:700}
+.aero-fleet-control-btn .aero-short{display:none}
+.aero-nav-control{border:1px solid transparent}
+.aero-nav-control .aero-nav-state{font-family:inherit;font-size:9.5px;font-weight:650}
+.aero-nav-control .aero-nav-state.is-on{color:var(--accent);background:var(--accent-soft)}
+.aero-nav-control .aero-nav-state.is-warn{color:var(--warn);background:var(--warn-soft)}
+body.view-fleet .aero-page-head{align-items:center;margin-bottom:12px;gap:14px}
+body.view-fleet .aero-page-head > div:first-child{display:flex;align-items:center;gap:14px;min-width:0;flex:1 1 auto}
+body.view-fleet .aero-eyebrow{display:none}
+body.view-fleet .aero-title-row{flex:0 0 auto;gap:10px}
+body.view-fleet .aero-title-row h1{font-size:26px;line-height:1.12}
+body.view-fleet .aero-page-sub{margin:0;min-width:0;max-width:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12.5px}
 .aero-theme-corner{flex:0 0 auto;width:38px;height:38px;display:grid;place-items:center;border:1px solid var(--line);border-radius:11px;background:var(--panel);color:var(--text-2);transition:background .15s,color .15s,border-color .15s}
 .aero-theme-corner:hover{background:var(--panel-2);color:var(--text);border-color:var(--line-strong)}
 .aero-theme-corner .aero-ic{width:17px;height:17px}
@@ -618,6 +631,7 @@ html[data-skin="aluminum"][data-theme="dark"] .seg-pill button.active{background
 /* GPU 网关本地面板（v1.8） */
 .gpu-gw-switches{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;font-size:13px;margin:8px 0}
 .gpu-gw-switches label{display:inline-flex;align-items:center;gap:4px}
+.gpu-gw-switches label>span{white-space:nowrap}
 .gpu-gw-switches input[type=checkbox]{width:auto;height:auto;padding:0;flex:0 0 auto;margin:0;accent-color:var(--accent)}
 .gpu-gw-status p{line-height:1.6;overflow-wrap:anywhere}
 .gpu-gw-table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:6px 0 12px}
@@ -625,6 +639,43 @@ html[data-skin="aluminum"][data-theme="dark"] .seg-pill button.active{background
 .gpu-gw-form{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}
 .gpu-gw-form input,.gpu-gw-form select{min-width:110px}
 .gpu-gw-error{color:#c0392b;font-size:12px;margin-bottom:6px}
+.gpu-gw-scanrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0}
+.gpu-gw-scanhint{font-size:12px;color:var(--muted);margin:6px 0 8px;line-height:1.5}
+.gpu-gw-pairbox{border:1px solid var(--line);border-radius:10px;padding:9px 12px;margin:8px 0;font-size:12.5px;line-height:1.6;background:var(--panel-2);overflow-wrap:anywhere}
+.gpu-gw-pairbox-err{border-color:#c0392b;color:#c0392b}
+.gpu-gw-pairbox-ok{border-color:var(--green-text);color:var(--green-text)}
+.gpu-gw-manual{margin:8px 0}
+.gpu-role-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 10px}
+.gpu-role-tab{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;padding:11px 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel-2);color:var(--text);cursor:pointer;font:inherit;min-width:0}
+.gpu-role-tab:hover{border-color:var(--accent)}
+.gpu-role-tab.active{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+.gpu-role-tab-title{display:flex;align-items:center;gap:6px;font-size:13.5px;font-weight:700}
+.gpu-role-tag{font-size:10.5px;font-weight:600;padding:1px 7px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+.gpu-role-tab.active .gpu-role-tag{color:var(--accent);border-color:var(--accent)}
+.gpu-role-tab-sub{font-size:11.5px;line-height:1.45;color:var(--muted);overflow-wrap:anywhere}
+.gpu-role-tab-state{font-size:11.5px;font-weight:600;color:var(--muted)}
+.gpu-role-tab.active .gpu-role-tab-state{color:var(--accent)}
+.gpu-role-hint{font-size:12.5px;line-height:1.65;color:var(--muted);border:1px solid var(--line);border-radius:10px;padding:9px 12px;margin:0 0 12px;background:var(--panel-2);overflow-wrap:anywhere}
+.gpu-role-hint b{color:var(--text)}
+.gpu-edit-hint{font-size:12px;line-height:1.6;color:var(--muted);border:1px dashed var(--accent);border-radius:10px;padding:8px 10px;margin:6px 0 8px;background:var(--panel);overflow-wrap:anywhere}
+.gpu-edit-hint b{color:var(--text)}
+.gpu-row-editing{background:var(--panel) !important;box-shadow:inset 3px 0 0 var(--accent)}
+.gpu-gw-val .btn-sm+.btn-sm{margin-left:6px}
+.gpu-node-card{border:1px solid var(--line);border-radius:12px;padding:12px;margin:0 0 14px;background:var(--panel-2)}
+.gpu-node-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.gpu-node-title{font-size:14px;font-weight:700;margin-bottom:4px}
+.gpu-node-enable{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;white-space:nowrap;cursor:pointer}
+.gpu-node-enable input[type=checkbox]{width:auto;height:auto;padding:0;flex:0 0 auto;margin:0;accent-color:var(--accent)}
+.gpu-node-state{margin:6px 0 2px;line-height:1.6;overflow-wrap:anywhere}
+.gpu-node-muted{color:var(--muted);font-size:11.5px}
+.gpu-node-paircode{font-size:15px;letter-spacing:1px;color:var(--accent)}
+.gpu-node-pending{border:1px dashed var(--accent);border-radius:10px;padding:10px;margin:8px 0;background:var(--panel)}
+.gpu-node-pending-title{font-size:12.5px;font-weight:650;margin-bottom:6px}
+.gpu-node-miners{margin-top:8px}
+.gpu-node-miners summary{cursor:pointer;font-size:13px;font-weight:600;margin:6px 0}
+.gpu-node-miner-form{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}
+.gpu-node-miner-form input,.gpu-node-miner-form select{min-width:150px;flex:1 1 180px}
+.gpu-node-miner-form textarea{flex:1 1 100%;min-height:64px;font-family:var(--mono,ui-monospace,monospace);resize:vertical}
 .aero-side-links{display:contents}
 .aero-mobile-more-btn,.aero-mobile-more-mask{display:none}
 @media (max-width:640px){ .gpu-gw-form input,.gpu-gw-form select{flex:1 1 100%;width:100%} }
@@ -633,17 +684,21 @@ html[data-skin="aluminum"][data-theme="dark"] .seg-pill button.active{background
   body{flex-direction:column;align-items:stretch}
   html[data-sidebar] .topbar.aero-sidebar{position:sticky!important;top:0!important;width:100%!important;flex:0 0 auto!important;height:auto!important;max-height:none!important;padding:8px 12px!important;gap:8px!important;border-right:0!important;border-bottom:1px solid var(--line);overflow:visible!important}
   html[data-sidebar] .aero-brand-row{justify-content:flex-start!important;padding:0!important;margin:0!important}
+  .aero-sidebar .brand-mark{width:30px;height:30px;border-radius:10px}
+  .aero-sidebar .brand-mark svg{width:16px;height:16px}
   .aero-sidebar .aero-brand-text{display:block!important}
   .aero-site-card,.aero-skin-panel,.aero-side-tunnel,.aero-side-user,.aero-side-spacer,.aero-nav-label{display:none!important}
   .aero-nav{width:100%;display:flex;flex-direction:row;align-items:center;gap:6px;min-width:0}
-  .aero-view-switch{display:flex!important;flex-direction:row!important;gap:3px;flex:1 1 auto;min-width:0;width:auto!important;overflow:visible;padding:3px;border-radius:12px;background:var(--panel-3)!important}
-  .aero-sidebar .aero-view-switch button{width:auto!important;flex:1 1 0;min-width:0;height:34px;justify-content:center;padding:0 4px;gap:3px;white-space:nowrap;font-size:11.5px}
+  .aero-view-switch{display:flex!important;flex-direction:row!important;gap:3px;flex:1 1 auto;min-width:0;width:auto!important;overflow-x:auto;scrollbar-width:none;padding:3px;border-radius:12px;background:var(--panel-3)!important}
+  .aero-view-switch::-webkit-scrollbar{display:none}
+  .aero-sidebar .aero-view-switch button{width:auto!important;flex:0 0 auto;min-width:0;height:34px;justify-content:center;padding:0 8px;gap:4px;white-space:nowrap;font-size:11px}
   .aero-sidebar .aero-view-switch button span{display:inline!important}
   .aero-sidebar .aero-view-switch button.active::before{display:none}
-  .aero-sidebar .aero-view-switch .aero-ic{width:14px;height:14px;flex:0 0 auto}
-  .aero-sidebar .aero-nav-count{display:inline-flex!important;margin-left:2px;padding:0 5px;font-size:10px}
+  .aero-sidebar .aero-view-switch .aero-ic{width:13px;height:13px;flex:0 0 auto}
+  .aero-sidebar .aero-nav-count{display:inline-flex!important;margin-left:2px;padding:0 5px;font-size:9.5px}
+  .aero-sidebar .aero-nav-state{display:none!important}
   .aero-side-links{display:none!important}
-  .aero-mobile-more-btn{display:inline-flex!important;align-items:center;justify-content:center;flex:0 0 auto;height:40px;padding:0 10px;border:1px solid var(--line);border-radius:11px;background:var(--panel);color:var(--text-2);font-size:11.5px;font-weight:650;white-space:nowrap}
+  .aero-mobile-more-btn{display:inline-flex!important;align-items:center;justify-content:center;flex:0 0 auto;height:40px;padding:0 9px;border:1px solid var(--line);border-radius:11px;background:var(--panel);color:var(--text-2);font-size:11px;font-weight:650;white-space:nowrap}
   .aero-mobile-more-mask:not(.hidden){display:flex!important;position:fixed;inset:0;z-index:95;background:rgba(0,0,0,.55);align-items:flex-end;justify-content:center}
   .aero-mobile-more-sheet{width:min(440px,100%);background:var(--sheet);border:1px solid var(--line-strong);border-bottom:0;border-radius:20px 20px 0 0;padding:12px 14px calc(16px + env(safe-area-inset-bottom));max-height:82vh;overflow:auto;box-shadow:0 -16px 50px rgba(0,0,0,.45)}
   .aero-mobile-more-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
@@ -651,11 +706,23 @@ html[data-skin="aluminum"][data-theme="dark"] .seg-pill button.active{background
   .aero-mobile-more-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
   .aero-mobile-more-grid button{height:42px;border-radius:11px;border:1px solid var(--line);background:var(--surface-solid);color:var(--text);font-size:12.5px;font-weight:600}
   .aero-mobile-more-grid button.primary{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:700}
-  .container{padding:14px 12px 24px}
-  .aero-page-head{margin-bottom:14px;gap:10px;align-items:flex-start}
-  .aero-title-row h1{font-size:22px}
+  .container{padding:12px 12px 24px}
+  .aero-page-head{margin-bottom:12px;gap:8px;align-items:flex-start}
+  .aero-title-row h1{font-size:21px}
   .aero-page-sub{font-size:11px;line-height:1.5}
-  .aero-theme-corner{width:34px;height:34px;border-radius:10px}
+  .aero-theme-corner{width:32px;height:32px;border-radius:9px}
+  body.view-fleet .aero-page-head{align-items:center;margin-bottom:9px;gap:8px}
+  body.view-fleet .aero-page-head > div:first-child{gap:7px}
+  body.view-fleet .aero-title-row{gap:6px}
+  body.view-fleet .aero-title-row h1{font-size:20px}
+  body.view-fleet .aero-live-badge{font-size:8.5px;padding:2px 6px}
+  body.view-fleet .aero-page-sub{display:none}
+  body.view-fleet .aero-head-actions{gap:5px}
+  body.view-fleet .aero-fleet-control-btn{height:28px;padding:0 8px;font-size:10.5px;border-radius:8px}
+  body.view-fleet .aero-fleet-control-btn .aero-full{display:none}
+  body.view-fleet .aero-fleet-control-btn .aero-short{display:inline}
+  body.view-fleet .aero-theme-corner{width:28px;height:28px;border-radius:8px}
+  body.view-fleet .aero-theme-corner .aero-ic{width:14px;height:14px}
   .card{padding:13px}
   .card-head{gap:8px}
   .row-2,.row-3{grid-template-columns:1fr}
@@ -679,42 +746,296 @@ html[data-skin="aluminum"][data-theme="dark"] .seg-pill button.active{background
   .gpu-gw-table-wrap td[colspan]::before{display:none}
   .gpu-gw-form{gap:8px;margin:8px 0}
   .gpu-gw-form input,.gpu-gw-form select,.gpu-gw-form button{flex:1 1 100%;width:100%;min-width:0;min-height:34px}
+  .gpu-gw-switches label input:not([type=checkbox]){flex:1 1 auto;min-width:0;width:auto}
+  .gpu-gw-scanrow .btn-sm{width:100%;min-height:34px}
+  .gpu-role-tabs{grid-template-columns:1fr;gap:8px}
+  .gpu-role-tab{padding:10px 11px}
+  .gpu-node-card{padding:11px}
+  .gpu-node-head{flex-direction:column;align-items:stretch;gap:8px}
+  .gpu-node-enable{width:100%;min-height:36px;padding:7px 10px;border:1px solid var(--line);border-radius:9px;background:var(--panel)}
+  .gpu-node-miner-form input,.gpu-node-miner-form select,.gpu-node-miner-form textarea,.gpu-node-miner-form button{flex:1 1 100%;width:100%;min-width:0;min-height:34px}
 }
-/* 服务端群控接入：站点本地矿池模板 */
-.ca-tpl-panel{margin:0 0 12px;padding:14px;background:var(--bg2,var(--surface-2));border:1px solid var(--border);border-radius:14px}
-.ca-tpl-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 14px;margin-top:10px}
+/* 服务端群控接入：独立视图信息条、开关卡与横向模板卡片 */
+.ca-info-strip{display:flex;gap:12px 20px;flex-wrap:wrap;padding:12px 15px;margin:0 0 12px;border:1px solid var(--border);border-radius:12px;background:var(--bg2,var(--surface-2))}
+.ca-info-item{min-width:0}
+.ca-info-item .stat-label{font-size:11px}
+.ca-info-item .ca-info-val{margin-top:2px;font-size:12.5px;font-weight:650;color:var(--text);overflow-wrap:anywhere}
+.ca-toggle-card{display:flex;align-items:flex-start;gap:10px;padding:12px 14px;margin-bottom:10px;border:1px solid var(--border);border-radius:12px;background:var(--surface-solid,var(--surface));cursor:pointer}
+.ca-toggle-card input[type=checkbox]{width:16px;height:16px;margin-top:3px;flex:0 0 auto;accent-color:var(--accent)}
+.ca-tpl-panel{margin:0 0 12px;padding:15px 16px;background:var(--bg2,var(--surface-2));border:1px solid var(--border);border-radius:14px}
+.ca-tpl-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 12px;margin-top:10px}
 .ca-tpl-field{min-width:0}
-.ca-tpl-field label{display:block;margin-bottom:5px;color:var(--text);font-size:12.5px;font-weight:650}
+.ca-tpl-field label{display:block;margin-bottom:5px;color:var(--text);font-size:12px;font-weight:650}
 .ca-tpl-field input{width:100%;min-width:0;box-sizing:border-box}
 .ca-tpl-req{margin-left:2px;color:var(--red);font-weight:700}
-.ca-tpl-opt{margin-left:4px;color:var(--muted);font-size:11px;font-weight:500}
-.ca-tpl-help{margin-top:5px;color:var(--muted);font-size:11.5px;line-height:1.55}
-.ca-tpl-list-head{margin:2px 0;color:var(--text-2);font-size:12.5px;font-weight:650}
+.ca-tpl-opt{margin-left:4px;color:var(--muted);font-size:10.5px;font-weight:500}
+.ca-tpl-help{margin-top:5px;color:var(--muted);font-size:11px;line-height:1.5}
+.ca-tpl-list-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:2px 0 4px;color:var(--text-2);font-size:12.5px;font-weight:650}
+.ca-tpl-list-hint{color:var(--muted);font-size:11px;font-weight:500}
 .ca-tpl-empty{margin-top:6px;padding:14px;border:1px dashed var(--border-strong);border-radius:12px;color:var(--muted);font-size:12px;text-align:center;line-height:1.6}
-.ca-tpl-card{margin-top:8px;padding:12px 14px;border:1px solid var(--border);border-radius:12px;background:var(--surface-solid,var(--surface));box-shadow:var(--shadow-sm,none)}
-.ca-tpl-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap}
-.ca-tpl-card-main{min-width:0;flex:1 1 220px}
-.ca-tpl-card-name{color:var(--text);font-size:14px;font-weight:700;line-height:1.4;overflow-wrap:anywhere}
-.ca-tpl-card-id{margin-top:2px;color:var(--muted);font-family:ui-monospace,Consolas,monospace;font-size:11px;line-height:1.5;overflow-wrap:anywhere}
-.ca-tpl-card-actions{display:flex;gap:6px;flex-wrap:wrap;flex:0 0 auto}
-.ca-tpl-detail-grid{display:grid;grid-template-columns:86px minmax(0,1fr);gap:6px 10px;margin-top:10px;padding-top:10px;border-top:1px solid var(--border);font-size:12.5px;line-height:1.55}
-.ca-tpl-detail-label{color:var(--muted);white-space:nowrap}
-.ca-tpl-detail-val{min-width:0;color:var(--text-2);overflow-wrap:anywhere;word-break:break-word}
-.ca-tpl-mono{font-family:ui-monospace,Consolas,monospace;font-size:12px}
-.ca-tpl-state-set{color:var(--green-text,var(--green));font-weight:600}
+.ca-tpl-card{display:flex;align-items:center;justify-content:space-between;gap:10px 14px;flex-wrap:wrap;margin-top:8px;padding:12px 14px;border:1px solid var(--border);border-radius:12px;background:var(--surface-solid,var(--surface));box-shadow:var(--shadow-sm,none)}
+.ca-tpl-card-main{min-width:0;flex:1 1 360px}
+.ca-tpl-name-row{display:flex;align-items:baseline;gap:6px 10px;flex-wrap:wrap}
+.ca-tpl-card-name{color:var(--text);font-size:13.5px;font-weight:700;line-height:1.35;overflow-wrap:anywhere}
+.ca-tpl-card-id{color:var(--muted);font-family:ui-monospace,Consolas,monospace;font-size:11px;line-height:1.4;overflow-wrap:anywhere}
+.ca-tpl-meta-row{display:flex;align-items:baseline;gap:6px 16px;flex-wrap:wrap;margin-top:7px}
+.ca-tpl-meta-item{display:inline-flex;align-items:baseline;gap:5px;min-width:0;font-size:11.5px;line-height:1.5;color:var(--muted)}
+.ca-tpl-meta-label{color:var(--muted);white-space:nowrap}
+.ca-tpl-meta-val{color:var(--text);overflow-wrap:anywhere;word-break:break-word}
+.ca-tpl-card-actions{display:flex;gap:6px;flex-wrap:wrap;flex:0 0 auto;align-items:center}
+.ca-tpl-mono{font-family:ui-monospace,Consolas,monospace;font-size:11.5px}
+.ca-tpl-state-set{color:var(--green-text,var(--green));font-weight:650}
 .ca-tpl-state-unset{color:var(--muted)}
-.ca-tpl-slots{margin:10px 0 0;padding:0;list-style:none;display:grid;gap:8px}
-.ca-tpl-slot{padding:9px 10px;border:1px solid var(--border);border-radius:10px;background:var(--bg2,transparent)}
-.ca-tpl-slot-title{margin-bottom:6px;color:var(--text);font-size:12px;font-weight:650}
-.ca-tpl-slot .ca-tpl-detail-grid{margin-top:0;padding-top:0;border-top:0;grid-template-columns:70px minmax(0,1fr);gap:4px 8px;font-size:12px}
+.ca-tpl-slots{margin:9px 0 0;padding:8px 0 0;border-top:1px dashed var(--border);list-style:none;display:grid;gap:6px}
+.ca-tpl-slot{display:flex;align-items:baseline;gap:6px 12px;flex-wrap:wrap;padding:7px 9px;border:1px solid var(--border);border-radius:9px;background:var(--bg2,transparent)}
+.ca-tpl-slot-title{color:var(--text);font-size:11.5px;font-weight:650;flex:0 0 auto}
+.ca-tpl-slot .ca-tpl-meta-row{margin-top:0;gap:4px 12px}
+@media(max-width:1180px){
+  .ca-tpl-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
 @media(max-width:720px){
+  .ca-info-strip{gap:10px 14px;padding:11px 12px}
+  .ca-toggle-card{padding:11px 12px}
   .ca-tpl-panel{padding:12px}
-  .ca-tpl-grid{grid-template-columns:minmax(0,1fr)}
-  .ca-tpl-detail-grid{grid-template-columns:minmax(0,1fr);gap:2px}
-  .ca-tpl-detail-label{white-space:normal}
-  .ca-tpl-detail-val{margin-bottom:6px}
+  .ca-tpl-grid{grid-template-columns:minmax(0,1fr);gap:10px}
+  .ca-tpl-card{align-items:flex-start;padding:11px 12px}
+  .ca-tpl-card-main{flex:1 1 100%}
+  .ca-tpl-meta-row{gap:4px 10px}
+  .ca-tpl-meta-item{font-size:11px}
   .ca-tpl-card-actions{width:100%}
   .ca-tpl-card-actions .btn-sm{flex:1 1 auto}
+}
+
+/* v2.0.2 layout: client miner list top merged with actions + action button styles */
+#fleetView .fl-panel-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:14px 20px 10px}
+#fleetView .fl-panel-top .fl-toolbar{padding:0;border:0;margin:0;flex:1 1 auto;min-width:0}
+#fleetView .fl-panel-top .fl-toolbar-left{gap:8px}
+#fleetView .fl-panel-top .fl-input{flex:0 0 270px;width:270px;min-width:0}
+#fleetView .fl-panel-top .fl-select{flex:0 0 auto;margin-left:auto}
+#fleetView .fl-panel-top .fl-panel-actions{flex:0 0 auto;max-width:none}
+#fleetView .fl-sel-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#fleetView .fl-selection-row .fl-sync-meta{margin-top:0;white-space:nowrap}
+#fleetView .fl-qa.restart{color:var(--fl-err);background:var(--fl-err-soft);border-color:rgba(255,128,128,.24)}
+#fleetView .fl-qa.locate{color:var(--fl-warn);background:var(--fl-warn-soft);border-color:rgba(246,191,90,.24)}
+#fleetView .fl-qa.locate.is-on{background:var(--fl-warn-soft);border-color:var(--fl-warn)}
+#fleetView .fl-m-card .fl-qa.restart{background:var(--fl-err-soft);border-color:rgba(255,128,128,.24);color:var(--fl-err)}
+#fleetView .fl-m-card .fl-qa.locate{background:var(--fl-warn-soft);border-color:rgba(246,191,90,.24);color:var(--fl-warn)}
+@media (max-width:860px){
+  #fleetView .fl-panel-top{padding:10px 12px 8px;flex-direction:column;align-items:stretch;gap:8px}
+  #fleetView .fl-panel-top .fl-toolbar-left{width:100%}
+  #fleetView .fl-panel-top .fl-input{flex:1 1 100%;width:auto}
+  #fleetView .fl-panel-top .fl-select{margin-left:0;flex:1 1 100%;width:100%}
+  #fleetView .fl-panel-top .fl-panel-actions{width:100%;justify-content:flex-start}
+  #fleetView .fl-sel-right{width:100%;justify-content:space-between}
+  #fleetView .fl-selection-row .fl-sync-meta{font-size:9.5px;max-width:70%;overflow:hidden;text-overflow:ellipsis}
+}
+</style>
+
+<style id="clientMobileV202">
+/* ===== 移动端重排基础（桌面隐藏） ===== */
+.aero-mobile-ver,.aero-mobile-head-actions,.cli-bottom-nav,.ca-head-status,
+.fl-mobile-brand-select,.fl-mobile-more-wrap,.fl-ks-mobile-value,.fl-qa-more-label,
+.ca-tpl-count-pill{display:none}
+
+/* 服务器群控开关卡片（桌面 + 移动端统一新结构） */
+#controlAgentMount .ca-toggle-card{position:relative;display:block;padding:12px 14px;border:1px solid var(--border);border-radius:13px;background:var(--surface-solid,var(--surface));margin-bottom:10px;cursor:pointer}
+#controlAgentMount .ca-toggle-card.ca-toggle-risk{border-color:rgba(217,119,6,.35);background:linear-gradient(150deg,rgba(217,119,6,.08),var(--surface-solid,var(--surface)) 70%)}
+#controlAgentMount .ca-toggle-input{position:absolute;opacity:0;width:0;height:0;pointer-events:none}
+#controlAgentMount .ca-toggle-body{display:block;width:100%;min-width:0}
+#controlAgentMount .ca-toggle-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#controlAgentMount .ca-toggle-title{font-size:13px;font-weight:700;color:var(--text);line-height:1.35}
+#controlAgentMount .ca-toggle-tags{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-top:7px}
+#controlAgentMount .ca-chip{display:inline-flex;align-items:center;padding:2px 9px;border-radius:8px;border:1px solid var(--border);background:var(--surface-2);color:var(--text-2);font-size:11px;font-weight:600;white-space:nowrap;line-height:1.5}
+#controlAgentMount .ca-chip-warn{color:var(--amber,var(--warn,#d97706));background:rgba(247,190,89,.14);border-color:rgba(217,119,6,.3);font-size:10.5px;padding:1px 7px}
+#controlAgentMount .ca-switch{position:relative;flex:0 0 auto;width:46px;height:28px;border-radius:999px;background:var(--surface-2);border:1px solid var(--border);transition:background .15s,border-color .15s}
+#controlAgentMount .ca-switch i{position:absolute;top:2px;left:2px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.28);transition:transform .15s}
+#controlAgentMount .ca-toggle-input:checked ~ .ca-toggle-body .ca-switch{background:var(--green,#2dd4bf);border-color:transparent}
+#controlAgentMount .ca-toggle-input:checked ~ .ca-toggle-body .ca-switch i{transform:translateX(18px)}
+#controlAgentMount .ca-toggle-input:focus-visible ~ .ca-toggle-body .ca-switch{outline:2px solid var(--accent);outline-offset:2px}
+#controlAgentMount .ca-toggle-input:disabled ~ .ca-toggle-body{opacity:.6}
+#controlAgentMount .ca-toggle-desc{display:block;margin-top:8px;font-size:11.5px;line-height:1.65;color:var(--text-2)}
+#controlAgentMount .ca-head-status{display:none}
+
+@media (max-width:720px){
+  /* ===== 顶栏：仅 LOGO + 版本 + 主题/刷新图标 ===== */
+  html[data-sidebar] .topbar.aero-sidebar{position:sticky!important;top:0!important;left:0!important;width:100%!important;min-height:56px!important;height:56px!important;max-height:none!important;padding:0 14px!important;display:flex!important;flex-direction:row!important;align-items:center!important;gap:6px!important;border-right:0!important;border-bottom:1px solid var(--line)!important;background:var(--sheet,var(--bg-elev,#0c1c23))!important;z-index:75!important}
+  html[data-sidebar] .topbar.aero-sidebar .aero-sidebar-toggle{display:none!important}
+  .aero-brand-row{display:flex!important;align-items:center!important;gap:7px!important;width:100%!important;padding:0!important;margin:0!important;min-width:0}
+  .aero-sidebar .brand{display:flex!important;align-items:center!important;gap:8px!important;flex:0 0 auto!important;min-width:0}
+  .aero-sidebar .brand-mark{width:32px!important;height:32px!important;border-radius:10px!important}
+  .aero-sidebar .brand-mark svg{width:17px!important;height:17px!important}
+  .aero-sidebar .aero-brand-text{display:flex!important;align-items:center!important;gap:6px!important}
+  .aero-sidebar .aero-brand-name{font-size:16px!important;font-weight:750!important;letter-spacing:-.2px;line-height:1}
+  .aero-sidebar .aero-brand-sub{display:none!important}
+  .aero-mobile-ver{display:inline-flex!important;align-items:center;padding:2px 8px;border-radius:999px;border:1px solid var(--line);background:var(--surface-2);color:var(--text-2);font-size:10.5px;font-weight:650;line-height:1.5;white-space:nowrap}
+  .aero-mobile-head-actions{display:flex!important;align-items:center;gap:6px;margin-left:auto;flex:0 0 auto}
+  .aero-mobile-icon-btn{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;padding:0;border-radius:11px;border:1px solid var(--line);background:var(--surface);color:var(--text-2)}
+  .aero-mobile-icon-btn .aero-ic{width:18px!important;height:18px!important}
+  #cliMobileRefreshBtn{display:none!important}
+  body.view-control #cliMobileRefreshBtn{display:inline-flex!important}
+  .aero-site-card,.aero-nav,.aero-side-spacer,.aero-side-tunnel,.aero-side-user,.aero-mobile-more-btn{display:none!important}
+  .container{padding:10px 12px calc(82px + env(safe-area-inset-bottom))!important}
+
+  /* ===== 页头 ===== */
+  .aero-page-head{margin-bottom:10px!important;gap:8px!important;align-items:center!important}
+  .aero-eyebrow{display:none!important}
+  .aero-title-row h1{font-size:22px!important}
+  .aero-page-sub{display:none!important}
+  body.view-fleet .aero-page-head,body.view-control .aero-page-head{display:flex!important;align-items:center!important;justify-content:space-between!important;flex-wrap:nowrap!important;gap:8px!important;margin-bottom:10px!important}
+  body.view-fleet .aero-page-head>div:first-child,body.view-control .aero-page-head>div:first-child{display:flex!important;align-items:center!important;gap:8px!important;min-width:0;flex:1 1 auto}
+  body.view-fleet .aero-title-row,body.view-control .aero-title-row{display:flex!important;align-items:center!important;gap:7px!important;flex:0 0 auto}
+  body.view-fleet .aero-title-row h1,body.view-control .aero-title-row h1{font-size:21px!important;line-height:1.2!important;letter-spacing:-.02em;white-space:nowrap}
+  body.view-fleet .aero-live-badge{font-size:9px!important;padding:2px 6px!important;display:inline-flex!important}
+  body.view-control .aero-live-badge{display:none!important}
+  .aero-head-actions .aero-theme-corner{display:none!important}
+  .aero-fleet-control-btn{height:34px!important;padding:0 12px!important;font-size:12px!important;font-weight:650;border-radius:9px!important;border:1px solid var(--line)!important;background:var(--surface)!important;color:var(--text-2)!important;display:inline-flex!important;align-items:center;justify-content:center;white-space:nowrap}
+  .aero-fleet-control-btn.hidden{display:none!important}
+  .aero-fleet-control-btn .aero-full{display:none!important}
+  .aero-fleet-control-btn .aero-short{display:inline!important}
+  .ca-head-status{display:none!important;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:650;white-space:nowrap;background:var(--green-soft,rgba(92,224,168,.14));color:var(--green-text,var(--green,#5ce0a8));line-height:1.5}
+  body.view-control .ca-head-status:not(.hidden){display:inline-flex!important}
+  .ca-head-status.hidden{display:none!important}
+  .ca-head-status.is-off{background:var(--surface-2);color:var(--muted)}
+  .ca-head-status.is-paused{background:rgba(247,190,89,.14);color:var(--amber,#fbbf24)}
+
+  /* ===== 客户端矿机群控：2x2 KPI ===== */
+  #fleetView #flKpiStrip.fl-kpi-strip{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important;margin-bottom:10px!important;padding:0!important;background:transparent!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important;overflow:visible!important;border-radius:0!important}
+  #fleetView #flKpiStrip .fl-ks-item{display:flex;flex-direction:column;padding:11px 12px!important;border:1px solid var(--fl-border)!important;border-radius:13px!important;background:var(--fl-surface)!important;min-width:0;min-height:86px;overflow:hidden}
+  #fleetView #flKpiStrip .fl-ks-item:nth-child(2){border-color:rgba(93,224,204,.24)!important;background:linear-gradient(150deg,rgba(93,224,204,.09),var(--fl-surface) 68%)!important}
+  #fleetView #flKpiStrip .fl-ks-item:nth-child(4){border-color:rgba(255,128,128,.32)!important;background:linear-gradient(150deg,rgba(255,128,128,.13),var(--fl-surface) 68%)!important}
+  #fleetView #flKpiStrip .fl-ks-l{font-size:11.5px!important;font-weight:550!important;color:var(--fl-muted)!important;justify-content:flex-start!important;gap:4px;overflow:visible!important}
+  #fleetView #flKpiStrip .fl-ks-l em{display:none!important}
+  #fleetView #flKpiStrip .fl-ks-v{display:flex!important;flex-wrap:wrap!important;align-items:baseline;gap:4px;margin-top:3px!important;white-space:normal!important;overflow:visible!important}
+  #fleetView #flKpiStrip .fl-ks-v b{font-size:22px!important;line-height:1.15!important}
+  #fleetView #flKpiStrip .fl-ks-v > span:not(.fl-ks-triage):not(.fl-ks-m-sub){font-size:12px!important;color:var(--fl-text-2)!important}
+  #fleetView #flKpiStrip .fl-ks-v i{display:none!important}
+  #fleetView #flKpiStrip .fl-ks-v .fl-ks-m-sub{display:block!important;flex:1 1 100%;font-size:11px!important;line-height:1.35;color:var(--fl-text-2)!important;white-space:normal!important;overflow:visible!important;margin-top:1px}
+  #fleetView #flKpiStrip .fl-ks-triage-row{display:block!important;margin-top:1px!important}
+  #fleetView #flKpiStrip .fl-ks-triage-row .fl-ks-triage{display:none!important}
+  #fleetView #flKpiStrip .fl-ks-mobile-value{display:flex!important;margin-top:3px}
+  #fleetView #flKpiStrip .fl-ks-mobile-value b{font-size:22px!important;color:var(--fl-err)}
+  #fleetView #flKpiStrip .fl-ks-mobile-value span{font-size:12px!important;color:var(--fl-text-2)}
+
+  /* ===== 客户端矿机群控：瘦身工具栏 ===== */
+  #fleetView .fl-list-card{background:transparent!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important;padding:0!important;border-radius:0!important;overflow:visible!important}
+  #fleetView .fl-list-card .fl-panel-top{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:8px!important;padding:12px!important;background:var(--fl-surface)!important;border:1px solid var(--fl-border)!important;border-radius:15px 15px 0 0!important;margin:0!important}
+  #fleetView .fl-list-card .fl-toolbar{display:block!important;padding:0!important;border:0!important;margin:0!important;background:transparent!important;min-width:0!important;width:100%!important}
+  #fleetView .fl-list-card .fl-toolbar-left{display:grid!important;grid-template-columns:1fr 1fr;gap:8px!important;width:100%!important;flex-wrap:nowrap!important}
+  #fleetView #flBrandSeg{display:none!important}
+  #fleetView .fl-more-select{display:none!important}
+  #fleetView .fl-list-card #flSearchInput{grid-column:1/-1;grid-row:1;width:100%!important;flex:1 1 100%!important;min-width:0!important;max-width:none!important;height:38px!important;border-radius:10px!important;font-size:12.5px!important;padding:0 10px 0 32px!important;background-color:var(--fl-surface-2)!important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2384a09a' stroke-width='2'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M21 21l-4.35-4.35'/%3E%3C/svg%3E")!important;background-repeat:no-repeat!important;background-position:10px center!important;background-size:16px!important}
+  #fleetView .fl-list-card #flMobileBrandSelect{display:block!important;grid-column:1;grid-row:2;width:100%!important;max-width:none!important;height:38px!important;font-size:12px!important;border-radius:10px!important;background:var(--fl-surface-2);border:1px solid var(--fl-border);color:var(--fl-text);padding:0 9px}
+  #fleetView .fl-list-card #flStatusFilter{display:block!important;grid-column:2;grid-row:2;width:100%!important;max-width:none!important;height:38px!important;font-size:12px!important;border-radius:10px!important;margin-left:0!important;flex:1 1 auto!important}
+  #fleetView .fl-list-card .fl-panel-actions{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px!important;width:100%!important;justify-content:stretch!important;position:relative}
+  #fleetView .fl-list-card .fl-panel-actions > .fl-btn{display:none!important}
+  #fleetView .fl-list-card .fl-panel-actions > #flReloadStateBtn:not(.hidden),
+  #fleetView .fl-list-card .fl-panel-actions > #flScanBtn:not(.hidden),
+  #fleetView .fl-list-card .fl-panel-actions > #flStopScanBtn:not(.hidden){display:inline-flex!important;align-items:center;justify-content:center;min-height:38px;height:38px;padding:0 8px!important;font-size:12.5px!important;border-radius:10px!important;font-weight:650;white-space:nowrap}
+  #fleetView .fl-list-card #flReloadStateBtn{background:linear-gradient(135deg,var(--fl-accent-solid),var(--fl-accent-solid))!important;color:var(--fl-primary-ink)!important;border-color:transparent!important}
+  #fleetView .fl-list-card #flScanBtn{border:1px solid var(--fl-border)!important;background:var(--fl-surface)!important;color:var(--fl-text-2)!important}
+  #fleetView .fl-mobile-more-wrap{display:block!important;position:relative}
+  #fleetView #flMobileMoreBtn{display:inline-flex!important;align-items:center;justify-content:center;width:100%;min-height:38px;height:38px;padding:0 8px;font-size:12.5px;font-weight:600;border-radius:10px;border:1px solid var(--fl-border);background:var(--fl-surface);color:var(--fl-text-2);white-space:nowrap}
+  #fleetView .fl-mobile-more-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:70;width:190px;padding:6px;border:1px solid var(--fl-border-strong);border-radius:12px;background:var(--fl-surface);box-shadow:0 16px 40px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:2px}
+  #fleetView .fl-mobile-more-menu.hidden{display:none!important}
+  #fleetView .fl-mobile-more-menu button{width:100%;border:0;background:transparent;color:var(--fl-text);text-align:left;padding:9px 10px;border-radius:8px;font-size:12.5px}
+  #fleetView .fl-list-card .fl-selection-row{display:grid!important;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px!important;padding:8px 12px!important;background:var(--fl-surface)!important;border:1px solid var(--fl-border)!important;border-top:0!important;border-radius:0 0 15px 15px!important;margin:0 0 8px!important}
+  #fleetView .fl-list-card .fl-selection-row .fl-sel-left{display:contents!important}
+  #fleetView .fl-list-card .fl-selection-row .fl-sel-text,
+  #fleetView .fl-list-card .fl-selection-row .fl-sel-note{display:none!important}
+  #fleetView .fl-list-card .fl-selection-row #flSelectZeroBtn{grid-column:2;grid-row:1;justify-self:end;height:30px;padding:0 10px;font-size:11px!important}
+  #fleetView .fl-list-card .fl-selection-row .fl-sel-right{display:contents!important}
+  #fleetView .fl-list-card .fl-selection-row .fl-sync-meta{grid-column:1;grid-row:1;margin:0!important;font-size:10px!important;max-width:100%!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #fleetView .fl-list-card .fl-selection-row #flSelClearBtn{display:none!important}
+  #fleetView .fl-list-card .fl-footer{padding:6px 2px 0!important;background:transparent!important;border:0!important;font-size:10.5px!important}
+
+  /* ===== 客户端群控卡片：3 列指标 + 5 等宽操作 ===== */
+  #fleetView #flMobileCards{padding:0!important;gap:8px!important}
+  #fleetView #flMobileCards .fl-m-group-label{font-size:12px!important;font-weight:700!important;margin:4px 2px 0!important}
+  #fleetView #flMobileCards .fl-m-group-label span{font-size:11px!important}
+  #fleetView #flMobileCards .fl-m-card{padding:12px!important;border-radius:14px!important;gap:9px!important;background:var(--fl-surface)!important;border:1px solid var(--fl-border)!important;box-shadow:none!important}
+  #fleetView #flMobileCards .fl-m-card.zero{border-color:rgba(255,128,128,.34)!important;background:linear-gradient(150deg,rgba(255,128,128,.13),var(--fl-surface) 58%)!important;box-shadow:inset 3px 0 0 var(--fl-err)!important}
+  #fleetView #flMobileCards .fl-m-card.warn{border-color:rgba(246,191,90,.3)!important;background:linear-gradient(150deg,rgba(246,191,90,.1),var(--fl-surface) 58%)!important;box-shadow:inset 3px 0 0 var(--fl-warn)!important}
+  #fleetView #flMobileCards .fl-m-top{gap:8px}
+  #fleetView #flMobileCards .fl-m-title{font-size:13.5px;gap:6px}
+  #fleetView #flMobileCards .fl-m-title input.fl-row-chk{width:18px!important;height:18px!important}
+  #fleetView #flMobileCards .fl-m-meta{font-size:11.5px;color:var(--fl-text-2);gap:5px;margin-top:0}
+  #fleetView #flMobileCards .fl-m-stats{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px!important;padding:9px 10px!important;border:1px solid var(--fl-border)!important;border-radius:10px!important;background:var(--fl-surface-2)!important;margin-top:0!important}
+  #fleetView #flMobileCards .fl-m-stat{display:flex!important;flex-direction:column;align-items:flex-start;gap:2px;font-size:10.5px!important;color:var(--fl-muted)!important;min-width:0}
+  #fleetView #flMobileCards .fl-m-stat-k{font-size:10.5px;color:var(--fl-muted);white-space:nowrap}
+  #fleetView #flMobileCards .fl-m-stat b{font-size:13px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+  #fleetView #flMobileCards .fl-m-stat b.red{color:var(--fl-err)}
+  #fleetView #flMobileCards .fl-m-stat b.amber{color:var(--fl-warn)}
+  #fleetView #flMobileCards .fl-m-fault{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:7px 10px;border-radius:9px;background:rgba(255,128,128,.1);border:1px solid rgba(255,128,128,.24);font-size:11px;color:var(--fl-err)}
+  #fleetView #flMobileCards .fl-m-card .fl-qa-row{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:6px!important;margin:0!important;padding:0!important;border-top:0!important;width:100%}
+  #fleetView #flMobileCards .fl-m-card .fl-qa{width:100%;height:36px;padding:0 4px;font-size:11.5px;font-weight:650;border-radius:9px;border:1px solid var(--fl-border);background:var(--fl-surface-2);color:var(--fl-text-2);justify-content:center}
+  #fleetView #flMobileCards .fl-m-card .fl-qa.restart{background:var(--fl-err-soft);border-color:rgba(255,128,128,.28);color:var(--fl-err)}
+  #fleetView #flMobileCards .fl-m-card .fl-qa.locate{background:var(--fl-warn-soft);border-color:rgba(246,191,90,.28);color:var(--fl-warn)}
+  #fleetView #flMobileCards .fl-m-card .fl-qa.pool{color:var(--fl-accent)}
+  #fleetView #flMobileCards .fl-m-card .fl-qa.ip{color:var(--fl-ok)}
+  #fleetView #flMobileCards .fl-m-card .fl-qa.more{color:var(--fl-text-2)}
+  #fleetView #flMobileCards .fl-qa-more-dots{display:none}
+  #fleetView #flMobileCards .fl-qa-more-label{display:inline}
+
+  /* ===== 客户端「服务端群控接入」手机端 ===== */
+  #controlAgentMount > .card{background:transparent!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important;padding:0!important;border-radius:0!important;min-width:0}
+  #controlAgentMount > .card > .card-head{padding:0!important;margin:0 0 8px!important;border:0!important;background:transparent!important;display:flex!important;justify-content:flex-start!important}
+  #controlAgentMount > .card > .card-head > div:first-child{display:none!important}
+  #controlAgentMount > .card > .card-head > .row{gap:5px!important;flex-wrap:wrap!important}
+  #controlAgentMount > .card > .card-head .badge{font-size:10.5px!important;padding:3px 9px!important;border-radius:999px!important;border:1px solid transparent}
+  #controlAgentMount .ca-info-strip{display:flex!important;flex-direction:column!important;gap:0!important;padding:0!important;margin:0 0 10px!important;border:1px solid var(--line)!important;border-radius:15px!important;background:var(--surface)!important;overflow:hidden}
+  #controlAgentMount .ca-info-strip::before{content:"站点代理状态  ·  加密 Mux 控制流";display:block;padding:11px 14px 8px;font-size:12.5px;font-weight:700;color:var(--text);border-bottom:1px solid var(--line);letter-spacing:.1px}
+  #controlAgentMount .ca-info-item{display:flex!important;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:10px 14px!important;border-bottom:1px solid var(--line);min-width:0}
+  #controlAgentMount .ca-info-item .stat-label{font-size:12px!important;color:var(--muted);flex:0 0 auto;margin:0!important}
+  #controlAgentMount .ca-info-item .ca-info-val{margin:0!important;font-size:12.5px!important;font-weight:650;text-align:right;overflow-wrap:anywhere;min-width:0}
+  #controlAgentMount .ca-info-item:nth-child(2){order:1}
+  #controlAgentMount .ca-info-item:nth-child(4){order:2}
+  #controlAgentMount .ca-info-item:nth-child(5){order:3}
+  #controlAgentMount .ca-info-item:nth-child(1){order:4}
+  #controlAgentMount .ca-info-item:nth-child(3){order:5;border-bottom:0!important}
+  #controlAgentMount .ca-info-item:nth-child(1),#controlAgentMount .ca-info-item:nth-child(3){display:block!important}
+  #controlAgentMount .ca-info-item:nth-child(1) .ca-info-val,#controlAgentMount .ca-info-item:nth-child(3) .ca-info-val{text-align:left!important;margin-top:4px!important;font-size:11.5px!important;line-height:1.5;word-break:break-word;overflow-wrap:anywhere}
+  #controlAgentMount .ca-toggle-card{padding:13px 14px!important;border-radius:16px!important;margin-bottom:10px!important}
+  #controlAgentMount .ca-toggle-title{font-size:14px!important;font-weight:750}
+  #controlAgentMount .ca-toggle-tags{margin-top:8px}
+  #controlAgentMount .ca-toggle-desc{margin-top:9px;font-size:11.5px!important;line-height:1.65}
+  #controlAgentMount .ca-tpl-panel{margin:0 0 10px!important;padding:14px!important;border-radius:16px!important;border:1px solid var(--line)!important;background:var(--surface)!important}
+  #controlAgentMount .ca-tpl-panel-head{display:flex!important;align-items:center!important;gap:4px;font-size:15px!important;font-weight:750!important;line-height:1.35}
+  #controlAgentMount .ca-tpl-panel > .stat-label{font-size:11.5px!important;line-height:1.6;color:var(--muted);margin:6px 0 10px!important}
+  #controlAgentMount .ca-tpl-grid{grid-template-columns:1fr!important;gap:10px!important}
+  #controlAgentMount .ca-tpl-field label{font-size:12px!important;margin-bottom:4px}
+  #controlAgentMount .ca-tpl-field input{height:38px!important;font-size:12.5px!important;border-radius:9px!important;padding:0 10px!important}
+  #controlAgentMount .ca-tpl-help{font-size:10.5px!important;line-height:1.55;margin-top:4px}
+  #controlAgentMount .ca-tpl-list-head{display:none!important}
+  #controlAgentMount .ca-tpl-card{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:9px!important;padding:12px!important;border-radius:13px!important;background:var(--surface-solid,var(--surface))!important;margin-top:10px!important}
+  #controlAgentMount .ca-tpl-card-main{flex:none!important;width:100%!important}
+  #controlAgentMount .ca-tpl-name-row{display:flex!important;flex-direction:row!important;align-items:flex-start!important;justify-content:space-between!important;gap:8px!important;flex-wrap:wrap!important}
+  #controlAgentMount .ca-tpl-card-name{font-size:14px!important}
+  #controlAgentMount .ca-tpl-count-pill{display:inline-flex!important;align-items:center;padding:2px 8px;border-radius:999px;border:1px solid var(--line);background:var(--surface-2);color:var(--text-2);font-size:10.5px;font-weight:650;white-space:nowrap}
+  #controlAgentMount .ca-tpl-card-id{font-size:10.5px!important;margin-top:2px}
+  #controlAgentMount .ca-tpl-meta-row{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:0!important;margin-top:8px!important;padding:8px 10px!important;border:1px solid var(--line)!important;border-radius:10px!important;background:var(--surface-2)!important}
+  #controlAgentMount .ca-tpl-meta-item{display:flex!important;justify-content:space-between!important;align-items:baseline!important;gap:10px!important;width:100%!important;padding:4px 0!important;font-size:12px!important;line-height:1.5}
+  #controlAgentMount .ca-tpl-meta-item.ca-tpl-meta-count{display:none!important}
+  #controlAgentMount .ca-tpl-meta-item:first-child{flex-direction:column!important;align-items:flex-start!important;gap:2px!important;padding:7px 9px!important;margin-bottom:4px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+  #controlAgentMount .ca-tpl-meta-val{text-align:right;word-break:break-word}
+  #controlAgentMount .ca-tpl-meta-item:first-child .ca-tpl-meta-val{text-align:left;font-size:12px!important;word-break:break-all}
+  #controlAgentMount .ca-tpl-card-actions{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important;width:100%!important}
+  #controlAgentMount .ca-tpl-card-actions .btn-sm{width:100%;min-height:36px;display:inline-flex;align-items:center;justify-content:center;border-radius:9px;font-size:12px;font-weight:650;padding:0 8px}
+  #controlAgentMount .ca-tpl-card-actions [data-ca-tpl-edit]{border-color:var(--line)!important;background:var(--surface-2)!important;color:var(--text)!important}
+  #controlAgentMount .ca-tpl-card-actions [data-ca-tpl-del]{border-color:rgba(224,49,49,.3)!important;background:rgba(224,49,49,.08)!important}
+  #controlAgentMount .ca-actions-row{display:grid!important;grid-template-columns:1fr 1.35fr!important;gap:8px!important;margin-top:2px}
+  #controlAgentMount .ca-actions-row .btn-sm{width:100%;min-height:40px;justify-content:center;display:inline-flex;align-items:center;border-radius:10px;font-size:12.5px;font-weight:650;padding:0 8px;white-space:normal;line-height:1.35}
+  #controlAgentMount .ca-actions-row #caRefreshBtn{background:var(--surface-2);border:1px solid var(--line);color:var(--text)}
+  #controlAgentMount .ca-actions-row #caUnenrollBtn{background:rgba(224,49,49,.1);border:1px solid rgba(224,49,49,.3);color:#ff9a9a}
+  #controlAgentMount .ca-security-note{font-size:11px!important;line-height:1.65;color:var(--muted);margin-top:8px!important;padding:0 2px}
+
+  /* ===== 客户端底部 5 格等宽导航 ===== */
+  .cli-bottom-nav{display:grid!important;position:fixed;left:0;right:0;bottom:0;z-index:85;grid-template-columns:repeat(5,minmax(0,1fr));padding:4px 6px calc(4px + env(safe-area-inset-bottom));min-height:58px;background:var(--sheet,var(--surface-solid));backdrop-filter:blur(20px);border-top:1px solid var(--line-strong);box-shadow:0 -8px 24px rgba(0,0,0,.22)}
+  .cli-bottom-nav button{position:relative;border:0;background:transparent;color:var(--muted);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:48px;padding:4px 2px;border-radius:10px;font-size:10px;font-weight:600;white-space:nowrap}
+  .cli-bottom-nav button svg{width:19px;height:19px;display:block}
+  .cli-bottom-nav button.active{color:var(--accent);font-weight:750}
+  .cli-bottom-nav button.active::before{content:"";position:absolute;top:0;width:18px;height:2px;border-radius:999px;background:var(--accent)}
+  .cli-bn-badge{position:absolute;top:4px;left:calc(50% + 4px);min-width:16px;height:16px;padding:0 4px;border-radius:999px;background:var(--accent);color:#071318;font-size:9px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;line-height:1}
+  .cli-bn-badge.hidden{display:none!important}
 }
 </style>
 </head>
@@ -723,8 +1044,18 @@ html[data-skin="aluminum"][data-theme="dark"] .seg-pill button.active{background
   <button type="button" class="aero-sidebar-toggle" id="aeroSidebarToggle" title="收起侧栏" aria-label="收起侧栏" aria-controls="aeroSidebar" aria-expanded="true"><svg class="aero-ic" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
   <div class="aero-brand-row">
     <div class="brand">
-      <div class="brand-mark" aria-hidden="true"><svg class="brand-logo" viewBox="0 0 36 36"><defs><linearGradient id="aeroLogoRing" x1="3" y1="3" x2="33" y2="33" gradientUnits="userSpaceOnUse"><stop offset="0" style="stop-color:var(--logo-a)"/><stop offset="1" style="stop-color:var(--logo-b)"/></linearGradient></defs><rect class="logo-bg" x=".8" y=".8" width="34.4" height="34.4" rx="10.5"/><g fill="none" stroke="url(#aeroLogoRing)" stroke-width="2.05" stroke-linecap="round" transform="rotate(45 18 18)"><ellipse cx="18" cy="18" rx="12.1" ry="5.4"/><ellipse cx="18" cy="18" rx="12.1" ry="5.4" transform="rotate(90 18 18)"/></g></svg></div>
+      <div class="brand-mark brand-mark-client" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg></div>
       <div class="aero-brand-text"><div class="aero-brand-name">AeroTunnel</div><span class="aero-brand-sub">MINING CONTROL</span></div>
+    </div>
+    <span id="cliMobileVer" class="aero-mobile-ver">v2.0.3</span>
+    <div class="aero-mobile-head-actions">
+      <button type="button" class="aero-mobile-icon-btn" id="cliMobileRefreshBtn" aria-label="刷新状态">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+      </button>
+      <button type="button" class="aero-mobile-icon-btn" id="cliMobileThemeBtn" aria-label="切换浅色/深色配色">
+        <svg class="aero-ic aero-theme-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+        <svg class="aero-ic aero-theme-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+      </button>
     </div>
   </div>
   <div class="aero-site-card">
@@ -736,6 +1067,7 @@ html[data-skin="aluminum"][data-theme="dark"] .seg-pill button.active{background
     <div class="seg-pill aero-view-switch" id="cliViewSwitch">
       <button type="button" data-view-set="tunnel" class="active"><svg class="aero-ic" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="5" rx="2.5"/><rect x="3.5" y="14" width="17" height="5" rx="2.5"/><circle cx="7" cy="7.5" r=".75" fill="currentColor" stroke="none"/><circle cx="7" cy="16.5" r=".75" fill="currentColor" stroke="none"/></svg><span>加密隧道</span></button>
       <button type="button" data-view-set="fleet"><svg class="aero-ic" viewBox="0 0 24 24"><path d="M4.5 10.5a6.5 6.5 0 0 1 15 0v3.8a2.2 2.2 0 0 1-2.2 2.2H6.7a2.2 2.2 0 0 1-2.2-2.2v-3.8Z"/><path d="M4.5 14h15"/><circle cx="12" cy="16.2" r=".75" fill="currentColor" stroke="none"/></svg><span>矿机群控</span><em class="aero-nav-count" id="fleetNavCount">0</em></button>
+      <button type="button" data-view-set="control" class="aero-nav-control"><svg class="aero-ic" viewBox="0 0 24 24"><path d="M7 16V4m0 0L3 8m4-4 4 4M17 8v12m0 0 4-4m-4 4-4-4"/></svg><span>ASIC群控</span><em class="aero-nav-count aero-nav-state" id="controlNavBadge">未纳管</em></button>
       <button type="button" data-view-set="gpu"><svg class="aero-ic" viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="2.5"/><rect x="8.5" y="10" width="7" height="4" rx="1"/><path d="M8 6V4M16 6V4M8 20v-2M16 20v-2"/></svg><span>GPU 管理</span></button>
     </div>
     <button type="button" class="aero-mobile-more-btn" id="cliMobileMoreBtn" aria-label="更多系统功能" aria-controls="cliMobileMoreSheet">更多</button>
@@ -758,7 +1090,7 @@ html[data-skin="aluminum"][data-theme="dark"] .seg-pill button.active{background
   <div class="aero-side-user">
     <div class="aero-user-avatar">A</div>
     <div class="aero-user-text"><div class="aero-user-name">管理员</div><div class="aero-user-role">本地控制台</div></div>
-    <span id="verTag" class="badge b-blue aero-ver">v1.1.0</span>
+    <span id="verTag" class="badge b-blue aero-ver">v2.0.3</span>
   </div>
 </aside>
 
@@ -795,10 +1127,14 @@ html[data-skin="aluminum"][data-theme="dark"] .seg-pill button.active{background
       <div class="aero-title-row"><h1 id="aeroPageTitle">矿机群控</h1><span class="aero-live-badge"><i class="aero-live-dot"></i>LIVE</span></div>
       <p class="aero-page-sub" id="aeroPageSub">统一观测全网矿机，优先处理异常与高温设备。</p>
     </div>
-    <button type="button" class="aero-theme-corner" id="aeroThemeToggle" title="切换为浅色配色" aria-label="切换为浅色配色">
-      <svg class="aero-ic aero-theme-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
-      <svg class="aero-ic aero-theme-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
-    </button>
+    <div class="aero-head-actions">
+      <span id="caHeadStatus" class="ca-head-status hidden"></span>
+      <button type="button" class="btn-soft aero-fleet-control-btn hidden" id="flControlEntryBtn" title="打开ASIC群控接入页面"><span class="aero-full">⇄ ASIC群控 · <b id="flControlEntryState">未纳管</b></span><span class="aero-short">ASIC群控</span></button>
+      <button type="button" class="aero-theme-corner" id="aeroThemeToggle" title="切换为浅色配色" aria-label="切换为浅色配色">
+        <svg class="aero-ic aero-theme-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+        <svg class="aero-ic aero-theme-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+      </button>
+    </div>
   </header>
   <div id="tunnelView">
   <div class="grid grid-4" style="margin-bottom:16px">
@@ -911,12 +1247,36 @@ html[data-skin="aluminum"][data-theme="dark"] .seg-pill button.active{background
 
   <div id="fleetView" class="hidden"></div>
   <div id="controlAgentMount" class="hidden"></div>
-  <div id="gpuGatewayMount" class="hidden"><div class="card"><div class="card-head"><div><div class="card-title">局域网 GPU 网关</div><div class="stat-label" style="margin-top:3px">经既有加密 Mux target 0 纳管服务端 GPU 控制面；模板钱包/矿池密码与主机令牌只保存在本机。</div></div></div><div id="gpuGatewayPanel"></div></div></div>
+  <div id="gpuGatewayMount" class="hidden"><div class="card"><div class="card-head"><div><div class="card-title">GPU 群控</div><div class="stat-label" style="margin-top:3px">同一客户端可分别作为「站点网关（管理端）」和「GPU 主机（本机显卡）」，按角色页签分别配置；单机可以两个角色都启用。实际启停矿工、切换模板、调参和重启主机在服务端后台「矿场管理 → Windows GPU 主机」操作。</div></div></div><div id="gpuGatewayPanel"></div></div></div>
 
   <div class="aero-footnote stat-label" style="text-align:center;margin-top:18px;padding-bottom:6px">
     AeroTunnel Mining · 本地矿池加密中转 & 全品牌矿机群控客户端 · 技术支持 / 商用授权联系 QQ：<b class="mono">3440413</b>
   </div>
 </main>
+
+<nav class="cli-bottom-nav" id="cliBottomNav" aria-label="移动端主导航">
+  <button type="button" data-view-set="tunnel">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="5" rx="2.5"/><rect x="3.5" y="14" width="17" height="5" rx="2.5"/><circle cx="7" cy="7.5" r=".75" fill="currentColor" stroke="none"/><circle cx="7" cy="16.5" r=".75" fill="currentColor" stroke="none"/></svg>
+    <span>隧道</span>
+  </button>
+  <button type="button" data-view-set="fleet">
+    <span class="cli-bn-badge hidden" id="cliBottomFleetCount">0</span>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 10.5a6.5 6.5 0 0 1 15 0v3.8a2.2 2.2 0 0 1-2.2 2.2H6.7a2.2 2.2 0 0 1-2.2-2.2v-3.8Z"/><path d="M4.5 14h15"/><circle cx="12" cy="16.2" r=".75" fill="currentColor" stroke="none"/></svg>
+    <span>群控</span>
+  </button>
+  <button type="button" data-view-set="control">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 10l5-5 5 5"/><path d="M17 14l-5 5-5-5"/></svg>
+    <span>ASIC</span>
+  </button>
+  <button type="button" data-view-set="gpu">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="6" width="16" height="12" rx="2.5"/><rect x="8.5" y="10" width="7" height="4" rx="1"/><path d="M8 6V4M16 6V4M8 20v-2M16 20v-2"/></svg>
+    <span>GPU</span>
+  </button>
+  <button type="button" data-cli-bottom-more="1" aria-label="打开设置与系统功能">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+    <span>设置</span>
+  </button>
+</nav>
 
 <!-- IMPORT TOKEN SHEET -->
 <div id="importModal" class="modal-mask hidden">
@@ -1111,11 +1471,14 @@ function applyTheme(t) {
 const savedTheme = (() => { try { return localStorage.getItem('aero_client_theme'); } catch (e) { return ''; } })();
 applyTheme(savedTheme === 'light' ? 'light' : 'dark');
 const aeroThemeToggle = document.getElementById('aeroThemeToggle');
-if (aeroThemeToggle) aeroThemeToggle.onclick = () => {
+const toggleCliTheme = () => {
   const next = document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
   applyTheme(next);
   toast(next === 'light' ? '已切换到浅色配色' : '已切换到深色配色');
 };
+if (aeroThemeToggle) aeroThemeToggle.onclick = toggleCliTheme;
+const cliMobileThemeBtn = document.getElementById('cliMobileThemeBtn');
+if (cliMobileThemeBtn) cliMobileThemeBtn.onclick = toggleCliTheme;
 
 function applySidebarState(collapsed, persist) {
   document.documentElement.setAttribute('data-sidebar', collapsed ? 'collapsed' : 'expanded');
@@ -1409,6 +1772,8 @@ async function refresh(forceCfg=false) {
     ? d.local_lan_ips
     : (cachedLocalLanIP ? [cachedLocalLanIP] : []);
   document.getElementById('verTag').textContent = 'v' + d.version;
+  const mv = document.getElementById('cliMobileVer');
+  if (mv) mv.textContent = 'v' + d.version;
   document.getElementById('cliTitle').textContent = d.config.title || 'AeroTunnel 客户端';
   document.getElementById('sysTag').textContent = `${d.os}/${d.arch}`;
   const m = d.metrics;
@@ -1517,7 +1882,9 @@ document.getElementById('cliLoginForm').onsubmit = async (e) => {
   toast('验证成功');
   refresh(true);
   checkUpdate(false);
-  if (activeCliView === 'fleet' && window.AeroControlPanel) window.AeroControlPanel.onShow();
+  if (activeCliView === 'control' && window.AeroControlPanel) window.AeroControlPanel.onShow();
+  else if (window.AeroControlPanel && typeof window.AeroControlPanel.syncBadge === 'function') window.AeroControlPanel.syncBadge();
+  if (activeCliView === 'fleet' && window.AeroFleet && typeof window.AeroFleet.onShow === 'function') window.AeroFleet.onShow();
   if (activeCliView === 'gpu' && window.AeroGPUGateway) window.AeroGPUGateway.refresh();
 };
 
@@ -2008,13 +2375,15 @@ document.getElementById('cliCopyRemoteBtn').onclick = () => copyText(document.ge
 document.getElementById('cliCopyRollbackBtn').onclick = () => copyText(document.getElementById('cliUpdRollbackCmd').textContent.trim());
 
 let activeCliView = localStorage.getItem('aero_client_view') || 'tunnel';
-const CLI_VIEWS = { tunnel: true, fleet: true, gpu: true };
+const CLI_VIEWS = { tunnel: true, fleet: true, control: true, gpu: true };
 function updateAeroViewHeader() {
   const info = activeCliView === 'fleet'
-    ? { en: 'FLEET OVERVIEW', cn: '实时总览', title: '矿机群控', sub: '统一观测全网矿机，优先处理异常与高温设备。' }
-    : activeCliView === 'gpu'
-      ? { en: 'GPU MANAGEMENT', cn: 'GPU 网关', title: 'GPU 群控', sub: '经加密隧道管理 Windows GPU 主机、矿工进程与本地模板。' }
-      : { en: 'TUNNEL OVERVIEW', cn: '加密链路', title: '加密隧道', sub: '本地矿池加密中转、多路复用收敛与实时链路健康。' };
+    ? { en: 'FLEET OVERVIEW', cn: '实时总览', title: '矿机群控', sub: '统一视图全网矿机，优先处理异常与高温设备。' }
+    : activeCliView === 'control'
+      ? { en: 'REMOTE CONTROL', cn: '站点代理', title: '服务端群控接入', sub: '通过既有加密 Mux 私有控制流与矿场服务端通信；默认关闭，仅可在本地完成纳管后显式开启。' }
+      : activeCliView === 'gpu'
+        ? { en: 'GPU MANAGEMENT', cn: 'GPU 网关', title: 'GPU 群控', sub: '经加密隧道管理 Windows GPU 主机、矿工进程与本地模板。' }
+        : { en: 'TUNNEL OVERVIEW', cn: '加密链路', title: '加密隧道', sub: '本地矿池加密中转、多路复用收敛与实时链路健康。' };
   const en = document.getElementById('aeroEyebrowEn');
   const cn = document.getElementById('aeroEyebrowCn');
   const title = document.getElementById('aeroPageTitle');
@@ -2028,11 +2397,14 @@ function setCliView(v) {
   activeCliView = CLI_VIEWS[v] ? v : 'tunnel';
   localStorage.setItem('aero_client_view', activeCliView);
   document.body.classList.toggle('view-fleet', activeCliView === 'fleet');
+  document.body.classList.toggle('view-control', activeCliView === 'control');
   document.body.classList.toggle('view-gpu', activeCliView === 'gpu');
   document.getElementById('tunnelView').classList.toggle('hidden', activeCliView !== 'tunnel');
   document.getElementById('fleetView').classList.toggle('hidden', activeCliView !== 'fleet');
   const controlMount = document.getElementById('controlAgentMount');
-  if (controlMount) controlMount.classList.toggle('hidden', activeCliView !== 'fleet');
+  if (controlMount) controlMount.classList.toggle('hidden', activeCliView !== 'control');
+  const ctrlEntryBtn = document.getElementById('flControlEntryBtn');
+  if (ctrlEntryBtn) ctrlEntryBtn.classList.toggle('hidden', activeCliView !== 'fleet');
   const gpuMount = document.getElementById('gpuGatewayMount');
   if (gpuMount) gpuMount.classList.toggle('hidden', activeCliView !== 'gpu');
   if (activeCliView === 'gpu' && window.AeroGPUGateway) window.AeroGPUGateway.refresh();
@@ -2041,13 +2413,16 @@ function setCliView(v) {
   if (activeCliView === 'fleet' && window.AeroFleet && typeof window.AeroFleet.onShow === 'function') {
     window.AeroFleet.onShow();
   }
-  if (activeCliView === 'fleet' && window.AeroControlPanel) window.AeroControlPanel.onShow();
+  if (activeCliView === 'control' && window.AeroControlPanel) window.AeroControlPanel.onShow();
 }
 document.querySelectorAll('[data-view-set]').forEach(b => b.onclick = () => setCliView(b.dataset.viewSet));
-window.AeroClient = { api, apiURL, toast, esc, fmtClock, fmtStamp, fmtDur, parseIPv4Num, getToken: () => cliToken, getActiveView: () => activeCliView };
+const flCtrlBtn = document.getElementById('flControlEntryBtn');
+if (flCtrlBtn) flCtrlBtn.onclick = () => setCliView('control');
+setCliView(activeCliView);
+window.AeroClient = { api, apiURL, toast, esc, fmtClock, fmtStamp, fmtDur, parseIPv4Num, getToken: () => cliToken, getActiveView: () => activeCliView, setActiveView: setCliView };
 (function loadFleetModule() {
   const s = document.createElement('script');
-  s.src = apiURL('/assets/client_fleet.js?v=1.6.11');
+  s.src = apiURL('/assets/client_fleet.js?v=2.0.2');
   s.defer = true;
   s.onload = () => setCliView(activeCliView);
   document.body.appendChild(s);
@@ -2097,9 +2472,28 @@ setInterval(() => {
       if (target && !target.classList.contains('hidden')) target.click();
     });
   });
+  const bottomMore = document.querySelector('[data-cli-bottom-more]');
+  if (bottomMore) bottomMore.addEventListener('click', open);
+})();
+(function initCliMobileTopbarRefresh() {
+  const btn = document.getElementById('cliMobileRefreshBtn');
+  if (!btn) return;
+  btn.addEventListener('click', () => {
+    if (activeCliView === 'control' && window.AeroControlPanel && window.AeroControlPanel.refresh) {
+      window.AeroControlPanel.refresh();
+      toast('正在刷新服务端群控状态');
+    } else if (activeCliView === 'fleet') {
+      const r = document.getElementById('flReloadStateBtn');
+      if (r) r.click(); else refresh(true);
+    } else if (activeCliView === 'gpu' && window.AeroGPUGateway) {
+      window.AeroGPUGateway.refresh();
+    } else {
+      refresh(true);
+    }
+  });
 })();
 </script>
-<script src="assets/client_control.js?v=2.0.1"></script>
-<script src="assets/client_gpu_gateway.js?v=2.0.0-gpu1"></script>
+<script src="assets/client_control.js?v=2.0.2"></script>
+<script src="assets/client_gpu_gateway.js?v=2.0.0-gpu4"></script>
 </body>
 </html>

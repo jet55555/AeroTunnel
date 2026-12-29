@@ -3,13 +3,34 @@
     [string]$Repo = "https://github.com/jet55555/AeroTunnel",
     [string]$GoBin = "",
     [string]$Cache = "",
-    [switch]$SkipBuild
+    [switch]$SkipBuild,
+    [string]$AssetBaseUrl = "",
+    [string]$HttpAssetBaseUrl = "",
+    [string]$FallbackManifestURL = "",
+    [string]$PublicMirrors = "",
+    [string]$OutputDir = ""
 )
 
 $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $PSScriptRoot
 $Dist = Join-Path $Root "dist"
 $ReleaseDir = Join-Path $Root "release"
+if (-not [string]::IsNullOrWhiteSpace($OutputDir)) {
+    $ReleaseDir = [System.IO.Path]::GetFullPath($OutputDir)
+}
+
+# Optional custom/test channel: rewrite manifest asset URLs to an operator-owned
+# base, generate HTTP fallback manifest, and bind build-time defaults to it.
+# Leaving -AssetBaseUrl empty preserves the original GitHub Release behavior.
+$isCustomChannel = -not [string]::IsNullOrWhiteSpace($AssetBaseUrl)
+if ($isCustomChannel) {
+    $AssetBaseUrl = $AssetBaseUrl.TrimEnd('/')
+    if ([string]::IsNullOrWhiteSpace($HttpAssetBaseUrl)) { $HttpAssetBaseUrl = $AssetBaseUrl }
+    $HttpAssetBaseUrl = $HttpAssetBaseUrl.TrimEnd('/')
+    if ([string]::IsNullOrWhiteSpace($FallbackManifestURL)) { $FallbackManifestURL = "$HttpAssetBaseUrl/latest-http.json" }
+    if ([string]::IsNullOrWhiteSpace($PublicMirrors)) { $PublicMirrors = "off" }
+}
+$releaseManifestUrl = if ($isCustomChannel) { "$AssetBaseUrl/latest.json" } else { "$($Repo.TrimEnd('/'))/releases/latest/download/latest.json" }
 
 # cmd.exe does not strip a UTF-8 BOM: a .bat starting with EF BB BF fails its first line
 # ("'﻿@echo' is not recognized"). Write UTF-8 without BOM and keep CRLF as required.
@@ -37,8 +58,9 @@ if (-not $SkipBuild) {
     if ($GoBin -ne "") { $buildArgs += @("-GoBin", $GoBin) }
     if ($Cache -ne "") { $buildArgs += @("-Cache", $Cache) }
     if ($Version -ne "") { $buildArgs += @("-Version", $Version) }
-    $manifestURL = "$($Repo.TrimEnd('/'))/releases/latest/download/latest.json"
-    $buildArgs += @("-UpdateManifestURL", $manifestURL)
+    $buildArgs += @("-UpdateManifestURL", $releaseManifestUrl)
+    if (-not [string]::IsNullOrWhiteSpace($FallbackManifestURL)) { $buildArgs += @("-FallbackManifestURL", $FallbackManifestURL) }
+    if (-not [string]::IsNullOrWhiteSpace($PublicMirrors)) { $buildArgs += @("-PublicMirrors", $PublicMirrors) }
     & powershell @buildArgs
     if ($LASTEXITCODE -ne 0) { throw "build.ps1 failed with exit code $LASTEXITCODE" }
 }
@@ -196,35 +218,49 @@ foreach ($name in @($WinZip, $LinCliZip, $LinSrvZip)) {
 }
 Write-TextLf (Join-Path $ReleaseDir "SHA256SUMS") ($sumLines -join "`n")
 
-$baseUrl = "$($Repo.TrimEnd('/'))/releases/download/v$CliVerNum"
-$manifest = [ordered]@{
-    version      = $CliVerNum
-    published_at = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
-    notes_url    = "$($Repo.TrimEnd('/'))/releases/tag/v$CliVerNum"
-    highlights   = @($highlights)
-    assets       = [ordered]@{
-        "windows-client-amd64" = [ordered]@{
-            url    = "$baseUrl/$WinZip"
-            sha256 = ($sumLines | Where-Object { $_ -like "*  $WinZip" } | ForEach-Object { ($_ -split '\s+')[0] })
-        }
-        "linux-client" = [ordered]@{
-            url    = "$baseUrl/$LinCliZip"
-            sha256 = ($sumLines | Where-Object { $_ -like "*  $LinCliZip" } | ForEach-Object { ($_ -split '\s+')[0] })
-        }
-        "server-linux" = [ordered]@{
-            url    = "$baseUrl/$LinSrvZip"
-            sha256 = ($sumLines | Where-Object { $_ -like "*  $LinSrvZip" } | ForEach-Object { ($_ -split '\s+')[0] })
+$baseUrl = if ($isCustomChannel) { $AssetBaseUrl } else { "$($Repo.TrimEnd('/'))/releases/download/v$CliVerNum" }
+$notesUrl = if ($isCustomChannel) { "$AssetBaseUrl/RELEASE_NOTES.md" } else { "$($Repo.TrimEnd('/'))/releases/tag/v$CliVerNum" }
+$publishedAt = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+$assetFiles = [ordered]@{
+    "windows-client-amd64" = $WinZip
+    "linux-client"         = $LinCliZip
+    "server-linux"         = $LinSrvZip
+}
+function New-UpdateManifest([string]$assetBase) {
+    $assets = [ordered]@{}
+    foreach ($key in $assetFiles.Keys) {
+        $name = $assetFiles[$key]
+        $sha = ($sumLines | Where-Object { $_ -like "*  $name" } | ForEach-Object { ($_ -split '\s+')[0] } | Select-Object -First 1)
+        $assets[$key] = [ordered]@{
+            url    = "$assetBase/$name"
+            sha256 = $sha
         }
     }
+    return [ordered]@{
+        version      = $CliVerNum
+        published_at = $publishedAt
+        notes_url    = $notesUrl
+        highlights   = @($highlights)
+        assets       = $assets
+    }
 }
+$manifest = New-UpdateManifest $baseUrl
 $manifestJson = $manifest | ConvertTo-Json -Depth 5
 Write-TextLf (Join-Path $ReleaseDir "latest.json") $manifestJson
+if ($isCustomChannel -or -not [string]::IsNullOrWhiteSpace($HttpAssetBaseUrl)) {
+    $httpBase = if (-not [string]::IsNullOrWhiteSpace($HttpAssetBaseUrl)) { $HttpAssetBaseUrl.TrimEnd('/') } else { $baseUrl }
+    $httpManifest = New-UpdateManifest $httpBase
+    $httpManifestJson = $httpManifest | ConvertTo-Json -Depth 5
+    Write-TextLf (Join-Path $ReleaseDir "latest-http.json") $httpManifestJson
+}
 
 # 6. Emit ready-to-use one-line update scripts bound to this release repository
-$releaseManifestUrl = "$($Repo.TrimEnd('/'))/releases/latest/download/latest.json"
 $updateShSrc = Join-Path $PSScriptRoot "update.sh"
 if (Test-Path -LiteralPath $updateShSrc) {
     $shText = (Get-Content -LiteralPath $updateShSrc -Raw -Encoding UTF8).Replace("__DEFAULT_MANIFEST_URL__", $releaseManifestUrl)
+    if ($isCustomChannel -and -not [string]::IsNullOrWhiteSpace($FallbackManifestURL)) {
+        $shText = $shText.Replace("__DEFAULT_FALLBACK_MANIFESTS__", $FallbackManifestURL)
+    }
     Write-TextLf (Join-Path $ReleaseDir "update.sh") $shText
 }
 $updatePsSrc = Join-Path $PSScriptRoot "update.ps1"

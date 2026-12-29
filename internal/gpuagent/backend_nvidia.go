@@ -14,9 +14,17 @@ import (
 
 const nvidiaSMIQuery = "index,name,driver_version,memory.total,temperature.gpu,fan.speed,power.draw,power.limit,power.min_limit,power.max_limit,utilization.gpu,clocks.current.graphics,clocks.current.memory"
 
+const (
+	nvidiaCoreLockMin = int64(300)
+	nvidiaCoreLockMax = int64(3500)
+	nvidiaMemLockMin  = int64(400)
+	nvidiaMemLockMax  = int64(16000)
+)
+
 // NVIDIASMIBackend probes NVIDIA GPUs via the standard nvidia-smi CSV query
-// and implements only the power-limit setter. Fan control and clock offsets
-// are reported as unsupported by this backend (no fabricated capabilities).
+// and implements native power-limit plus core/memory clock locking (-lgc /
+// -lmc with -rgc / -rmc reset). Fan control and clock offsets are reported as
+// unsupported by this backend (no fabricated capabilities).
 type NVIDIASMIBackend struct {
 	Runner CommandRunner
 }
@@ -93,6 +101,23 @@ func parseNvidiaSMICSV(out string) ([]gpucontrol.GPUDevice, error) {
 				dev.TuningCaps.Reset = true
 			}
 		}
+		// nvidia-smi native clock locking is advertised only when the probe
+		// reports readable clocks (N/A rows mean the driver/GPU cannot be
+		// managed by nvidia-smi). Final support still depends on driver/GPU
+		// acceptance; failures roll back to the captured baseline.
+		if dev.CoreClockMHz != nil && *dev.CoreClockMHz > 0 {
+			dev.TuningCaps.CoreClockLock = &gpucontrol.TuningRange{
+				Supported: true, Min: nvidiaCoreLockMin, Max: nvidiaCoreLockMax, Step: 1, Backend: bNameNvidiaSMI,
+			}
+		}
+		if dev.MemClockMHz != nil && *dev.MemClockMHz > 0 {
+			dev.TuningCaps.MemClockLock = &gpucontrol.TuningRange{
+				Supported: true, Min: nvidiaMemLockMin, Max: nvidiaMemLockMax, Step: 1, Backend: bNameNvidiaSMI,
+			}
+		}
+		if dev.TuningCaps.CoreClockLock != nil || dev.TuningCaps.MemClockLock != nil {
+			dev.TuningCaps.Reset = true
+		}
 		devices = append(devices, dev)
 	}
 	return devices, nil
@@ -124,27 +149,76 @@ func parseNvidiaDeviceIndex(deviceID string) (int, error) {
 }
 
 func (b *NVIDIASMIBackend) Apply(ctx context.Context, deviceID string, req TuningRequest) error {
-	if req.PowerLimitWatts == nil || req.FanMode != "" || req.FanPercent != nil || req.CoreOffsetMHz != nil || req.MemOffsetMHz != nil {
+	if req.FanMode != "" || req.FanPercent != nil || req.CoreOffsetMHz != nil || req.MemOffsetMHz != nil {
+		return ErrTuningUnsupported
+	}
+	if req.PowerLimitWatts == nil && req.CoreClockLockMHz == nil && req.MemClockLockMHz == nil {
 		return ErrTuningUnsupported
 	}
 	idx, err := parseNvidiaDeviceIndex(deviceID)
 	if err != nil {
 		return err
 	}
-	watts := *req.PowerLimitWatts
-	if watts < 50 || watts > 1200 {
-		return ErrTuningInvalid
+	devArg := strconv.Itoa(idx)
+	if req.PowerLimitWatts != nil {
+		watts := *req.PowerLimitWatts
+		if watts < 50 || watts > 1200 {
+			return ErrTuningInvalid
+		}
+		if _, _, err := b.runner().Run(ctx, "nvidia-smi", "-i", devArg, "-pl", strconv.FormatInt(watts, 10)); err != nil {
+			return fmt.Errorf("设置功耗墙失败: %w", err)
+		}
 	}
-	_, _, err = b.runner().Run(ctx, "nvidia-smi", "-i", strconv.Itoa(idx), "-pl", strconv.FormatInt(watts, 10))
-	if err != nil {
-		return fmt.Errorf("设置功耗墙失败: %w", err)
+	if req.CoreClockLockMHz != nil {
+		core := *req.CoreClockLockMHz
+		if core < nvidiaCoreLockMin || core > nvidiaCoreLockMax {
+			return ErrTuningInvalid
+		}
+		value := fmt.Sprintf("%d,%d", core, core)
+		if _, _, err := b.runner().Run(ctx, "nvidia-smi", "-i", devArg, "-lgc", value); err != nil {
+			return fmt.Errorf("锁定核心频率失败: %w", err)
+		}
+	}
+	if req.MemClockLockMHz != nil {
+		mem := *req.MemClockLockMHz
+		if mem < nvidiaMemLockMin || mem > nvidiaMemLockMax {
+			return ErrTuningInvalid
+		}
+		value := fmt.Sprintf("%d,%d", mem, mem)
+		if _, _, err := b.runner().Run(ctx, "nvidia-smi", "-i", devArg, "-lmc", value); err != nil {
+			return fmt.Errorf("锁定显存频率失败: %w", err)
+		}
 	}
 	return nil
 }
 
 func (b *NVIDIASMIBackend) Restore(ctx context.Context, deviceID string, baseline TuningBaseline) error {
-	if baseline.PowerLimitWatts == nil {
+	if baseline.PowerLimitWatts == nil && !baseline.CoreClockReset && !baseline.MemClockReset {
 		return ErrTuningUnsupported
 	}
-	return b.Apply(ctx, deviceID, TuningRequest{PowerLimitWatts: baseline.PowerLimitWatts})
+	idx, err := parseNvidiaDeviceIndex(deviceID)
+	if err != nil {
+		return err
+	}
+	devArg := strconv.Itoa(idx)
+	if baseline.PowerLimitWatts != nil {
+		watts := *baseline.PowerLimitWatts
+		if watts < 50 || watts > 1200 {
+			return ErrTuningInvalid
+		}
+		if _, _, err := b.runner().Run(ctx, "nvidia-smi", "-i", devArg, "-pl", strconv.FormatInt(watts, 10)); err != nil {
+			return fmt.Errorf("恢复功耗墙失败: %w", err)
+		}
+	}
+	if baseline.CoreClockReset {
+		if _, _, err := b.runner().Run(ctx, "nvidia-smi", "-i", devArg, "-rgc"); err != nil {
+			return fmt.Errorf("恢复核心频率失败: %w", err)
+		}
+	}
+	if baseline.MemClockReset {
+		if _, _, err := b.runner().Run(ctx, "nvidia-smi", "-i", devArg, "-rmc"); err != nil {
+			return fmt.Errorf("恢复显存频率失败: %w", err)
+		}
+	}
+	return nil
 }

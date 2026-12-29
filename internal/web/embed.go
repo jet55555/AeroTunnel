@@ -23,6 +23,9 @@ var ClientGPUGatewayJS []byte
 //go:embed server_gpu_control.js
 var ServerGPUControlJS []byte
 
+//go:embed server_gpu_presets.js
+var ServerGPUPresetsJS []byte
+
 //go:embed server_license.js
 var ServerLicenseJS []byte
 

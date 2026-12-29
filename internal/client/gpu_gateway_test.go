@@ -195,6 +195,80 @@ func sampleGatewayTemplate() gpucontrol.MinerTemplate {
 	}
 }
 
+func TestGPUGatewayTemplateEditPreservesSensitiveFieldsAndBackupPools(t *testing.T) {
+	gw, _, _ := newGatewayTestEnv(t)
+	orig := gpucontrol.MinerTemplate{
+		Name: "Two Pools", MinerKind: gpucontrol.MinerKindXMRig, Coin: "XMR", Algo: "rx/0", GPUBackend: "cuda", Threads: 4,
+		Pools: []gpucontrol.TemplatePool{
+			{URL: "stratum+tcp://pool1.example.com:3333", User: "WALLET_ONE_SECRET", Pass: "PASS_ONE_SECRET"},
+			{URL: "stratum+tcp://pool2.example.com:4444", User: "WALLET_TWO_SECRET", Pass: "PASS_TWO_SECRET"},
+		},
+	}
+	saved, err := gw.SaveTemplate(orig)
+	if err != nil {
+		t.Fatalf("save original: %v", err)
+	}
+
+	// UI-style edit submits a single empty KeepIfEmpty slot: URL/user/pass and
+	// the untouched backup pool slot must all be preserved.
+	upd := gpucontrol.MinerTemplate{
+		TemplateID: saved.TemplateID, Name: "Two Pools Edited", MinerKind: gpucontrol.MinerKindXMRig,
+		Coin: "XMR", Algo: "rx/0", GPUBackend: "cuda",
+		Pools: []gpucontrol.TemplatePool{{KeepIfEmpty: true}},
+	}
+	preview, err := gw.SaveTemplate(upd)
+	if err != nil {
+		t.Fatalf("edit with KeepIfEmpty: %v", err)
+	}
+	got, ok := gw.templateByID(saved.TemplateID)
+	if !ok {
+		t.Fatal("edited template missing")
+	}
+	if got.Name != "Two Pools Edited" || got.Threads != 4 || len(got.Pools) != 2 {
+		t.Fatalf("edited template metadata/pools: %+v", got)
+	}
+	if got.Pools[0].URL != orig.Pools[0].URL || got.Pools[0].User != orig.Pools[0].User || got.Pools[0].Pass != orig.Pools[0].Pass || got.Pools[1] != orig.Pools[1] {
+		t.Fatalf("KeepIfEmpty did not preserve pools: %+v", got.Pools)
+	}
+	if preview.PoolCount != 2 || !preview.HasPass || len(preview.PoolHosts) != 2 {
+		t.Fatalf("redacted preview: %+v", preview)
+	}
+	raw, _ := json.Marshal(gw.ListTemplates())
+	if strings.Contains(string(raw), "WALLET_ONE_SECRET") || strings.Contains(string(raw), "PASS_ONE_SECRET") || strings.Contains(string(raw), "pool1.example.com") {
+		t.Fatalf("edited template preview leaked secret: %s", raw)
+	}
+
+	// Filling URL/user with a blank KeepIfEmpty password replaces the pool
+	// while inheriting only the stored password; backup pool stays intact.
+	upd2 := gpucontrol.MinerTemplate{
+		TemplateID: saved.TemplateID, Name: "Two Pools Edited", MinerKind: gpucontrol.MinerKindXMRig,
+		Coin: "XMR", Algo: "rx/0", GPUBackend: "cuda",
+		Pools: []gpucontrol.TemplatePool{{URL: "stratum+tcp://pool3.example.com:5555", User: "WALLET_THREE", KeepIfEmpty: true}},
+	}
+	if _, err := gw.SaveTemplate(upd2); err != nil {
+		t.Fatalf("edit with override fields: %v", err)
+	}
+	got, _ = gw.templateByID(saved.TemplateID)
+	if len(got.Pools) != 2 {
+		t.Fatalf("backup pool dropped after override: %+v", got.Pools)
+	}
+	if got.Pools[0].URL != "stratum+tcp://pool3.example.com:5555" || got.Pools[0].User != "WALLET_THREE" || got.Pools[0].Pass != "PASS_ONE_SECRET" {
+		t.Fatalf("override/keep password mismatch: %+v", got.Pools[0])
+	}
+	if got.Pools[1] != orig.Pools[1] {
+		t.Fatalf("backup pool changed after override: %+v", got.Pools[1])
+	}
+
+	// New templates cannot bypass validation via KeepIfEmpty.
+	bad := gpucontrol.MinerTemplate{
+		TemplateID: "gmt_22222222", Name: "Bad New", MinerKind: gpucontrol.MinerKindXMRig,
+		Pools: []gpucontrol.TemplatePool{{KeepIfEmpty: true}},
+	}
+	if _, err := gw.SaveTemplate(bad); err == nil {
+		t.Fatal("new template with empty KeepIfEmpty pool accepted")
+	}
+}
+
 func TestGPUGatewayTemplatesStoreAndRedaction(t *testing.T) {
 	gw, _, dataDir := newGatewayTestEnv(t)
 	tpl := sampleGatewayTemplate()

@@ -232,6 +232,12 @@ func (p *PanelServer) route(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write(web.ServerGPUControlJS)
 		return
 	}
+	if path == "/assets/server_gpu_presets.js" {
+		w.Header().Set("Content-Type", "application/javascript; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-store")
+		_, _ = w.Write(web.ServerGPUPresetsJS)
+		return
+	}
 	if path == "/assets/server_license.js" {
 		w.Header().Set("Content-Type", "application/javascript; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-store")

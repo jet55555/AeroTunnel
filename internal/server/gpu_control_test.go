@@ -187,8 +187,10 @@ func testGPUInventory() *gpucontrol.InventorySnapshot {
 			Capabilities: gpucontrol.HostCapabilities{MinerControl: true, TemplateApply: true, HostReboot: true, Tuning: true, TuningBackends: []string{"nvidia-smi"}},
 			GPUs: []gpucontrol.GPUDevice{{
 				DeviceID: gpuTestDeviceID, Vendor: "NVIDIA", Model: "RTX 4070", TuningCaps: gpucontrol.TuningCapabilities{
-					PowerLimit: &gpucontrol.TuningRange{Supported: true, Min: 100, Max: 250, Step: 1, Backend: "nvidia-smi"},
-					Reset:      true,
+					PowerLimit:    &gpucontrol.TuningRange{Supported: true, Min: 100, Max: 250, Step: 1, Backend: "nvidia-smi"},
+					CoreClockLock: &gpucontrol.TuningRange{Supported: true, Min: 300, Max: 3500, Step: 1, Backend: "nvidia-smi"},
+					MemClockLock:  &gpucontrol.TuningRange{Supported: true, Min: 400, Max: 16000, Step: 1, Backend: "nvidia-smi"},
+					Reset:         true,
 				},
 			}},
 			Miners: []gpucontrol.GPUMinerInstance{{
@@ -524,6 +526,13 @@ func TestGPUHubRiskCapabilityAndSwitchGates(t *testing.T) {
 		{"miner not found", gpucontrol.ActionMinerStart, []gpucontrol.Target{{HostID: gpuTestHostID, MinerID: "missing"}}, gpucontrol.OperationParams{}, false, "idem-gate-0010", "miner_not_found", 422},
 		{"host not found", gpucontrol.ActionRefresh, []gpucontrol.Target{{HostID: "gh_ffffffffffffffff"}}, gpucontrol.OperationParams{}, false, "idem-gate-0011", "host_not_found", 422},
 		{"unknown agent", gpucontrol.ActionRefresh, nil, gpucontrol.OperationParams{}, false, "idem-gate-0012", "unknown_agent", 404},
+		{"tune profile parsed and lock validated", gpucontrol.ActionTuneProfile, devTarget, gpucontrol.OperationParams{ProfileText: "--cclk 1470 --mclk 5001 --pl 180"}, true, "idem-gate-0013", "", 0},
+		{"tune profile structured lock", gpucontrol.ActionTuneProfile, devTarget, gpucontrol.OperationParams{Watts: &watts, CoreClockLockMHz: func() *int { v := 1470; return &v }(), MemClockLockMHz: func() *int { v := 5001; return &v }()}, true, "idem-gate-0014", "", 0},
+		{"tune profile fan unsupported on nvidia-smi", gpucontrol.ActionTuneProfile, devTarget, gpucontrol.OperationParams{ProfileText: "--fan 70 --pl 180"}, true, "idem-gate-0015", "capability_unsupported", 422},
+		{"tune profile offset unsupported on nvidia-smi", gpucontrol.ActionTuneProfile, devTarget, gpucontrol.OperationParams{ProfileText: "--coff 100 --pl 180"}, true, "idem-gate-0016", "capability_unsupported", 422},
+		{"tune profile malformed", gpucontrol.ActionTuneProfile, devTarget, gpucontrol.OperationParams{ProfileText: "--pl nope"}, true, "idem-gate-0017", "invalid_params", 400},
+		{"tune profile needs risk ack", gpucontrol.ActionTuneProfile, devTarget, gpucontrol.OperationParams{ProfileText: "--pl 180"}, false, "idem-gate-0018", "risk_ack_required", 422},
+		{"tune profile mixed raw and structured rejected", gpucontrol.ActionTuneProfile, devTarget, gpucontrol.OperationParams{ProfileText: "--pl 180", Watts: &watts}, true, "idem-gate-0019", "invalid_params", 400},
 	}
 	agentID := agent.AgentID
 	for _, c := range cases {
@@ -580,6 +589,16 @@ func TestGPUHubRiskCapabilityAndSwitchGates(t *testing.T) {
 		t.Fatalf("valid template create: %v", err)
 	}
 	_ = h.CancelOperation(opTpl.ID, "admin")
+	opProf, _, err := h.CreateOperation("admin", agentID, gpucontrol.ActionTuneProfile, devTarget, gpucontrol.OperationParams{ProfileText: "--cclk 1470 --mclk 5001 --pl 180"}, true, "idem-gate-0202")
+	if err != nil || opProf.State != gpucontrol.StateQueued || gpucontrol.RiskForAction(gpucontrol.ActionTuneProfile) != gpucontrol.RiskHigh || !opProf.AcknowledgedRisk {
+		t.Fatalf("valid tune_profile create: %+v err=%v", opProf, err)
+	}
+	if opProf.Params.ProfileText != "" || opProf.Params.Watts == nil || *opProf.Params.Watts != 180 ||
+		opProf.Params.CoreClockLockMHz == nil || *opProf.Params.CoreClockLockMHz != 1470 ||
+		opProf.Params.MemClockLockMHz == nil || *opProf.Params.MemClockLockMHz != 5001 {
+		t.Fatalf("resolved tune_profile params: %+v", opProf.Params)
+	}
+	_ = h.CancelOperation(opProf.ID, "admin")
 
 	// Revoked agent cannot challenge (and therefore cannot sync).
 	if err := h.RevokeAgent(agentID, "admin"); err != nil {

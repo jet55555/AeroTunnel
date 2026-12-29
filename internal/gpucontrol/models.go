@@ -17,6 +17,7 @@ const (
 	ActionTunePower     = "tune_power_limit"
 	ActionTuneFan       = "tune_fan"
 	ActionTuneClocks    = "tune_clocks"
+	ActionTuneProfile   = "tune_profile"
 	ActionTuneReset     = "tune_reset"
 )
 
@@ -77,7 +78,7 @@ func IsAllowedAction(action string) bool {
 	switch action {
 	case ActionRefresh, ActionMinerStart, ActionMinerStop, ActionMinerRestart,
 		ActionApplyTemplate, ActionHostReboot, ActionTunePower, ActionTuneFan,
-		ActionTuneClocks, ActionTuneReset:
+		ActionTuneClocks, ActionTuneProfile, ActionTuneReset:
 		return true
 	default:
 		return false
@@ -91,7 +92,7 @@ func RiskForAction(action string) string {
 		return RiskLow
 	case ActionMinerStart, ActionMinerStop, ActionMinerRestart:
 		return RiskMedium
-	case ActionApplyTemplate, ActionHostReboot, ActionTunePower, ActionTuneFan, ActionTuneClocks, ActionTuneReset:
+	case ActionApplyTemplate, ActionHostReboot, ActionTunePower, ActionTuneFan, ActionTuneClocks, ActionTuneProfile, ActionTuneReset:
 		return RiskHigh
 	default:
 		return ""
@@ -108,7 +109,7 @@ func RequiresMaintenanceWindow(action string) bool {
 // RequiresRiskAck reports whether the action requires acknowledge_risk=true.
 func RequiresRiskAck(action string) bool {
 	switch action {
-	case ActionHostReboot, ActionTunePower, ActionTuneFan, ActionTuneClocks, ActionTuneReset:
+	case ActionHostReboot, ActionTunePower, ActionTuneFan, ActionTuneClocks, ActionTuneProfile, ActionTuneReset:
 		return true
 	default:
 		return false
@@ -213,6 +214,8 @@ type TuningCapabilities struct {
 	Fan             *TuningRange `json:"fan,omitempty"`
 	CoreClockOffset *TuningRange `json:"core_clock_offset,omitempty"`
 	MemClockOffset  *TuningRange `json:"mem_clock_offset,omitempty"`
+	CoreClockLock   *TuningRange `json:"core_clock_lock,omitempty"`
+	MemClockLock    *TuningRange `json:"mem_clock_lock,omitempty"`
 	Reset           bool         `json:"reset"`
 }
 
@@ -275,13 +278,16 @@ type Target struct {
 func (t Target) Key() string { return t.HostID + "|" + t.MinerID + "|" + t.DeviceID }
 
 type OperationParams struct {
-	TemplateID    string `json:"template_id,omitempty"`
-	DelaySec      int    `json:"delay_sec,omitempty"`
-	Watts         *int   `json:"watts,omitempty"`
-	FanMode       string `json:"fan_mode,omitempty"`
-	FanPercent    *int   `json:"fan_percent,omitempty"`
-	CoreOffsetMHz *int   `json:"core_offset_mhz,omitempty"`
-	MemOffsetMHz  *int   `json:"mem_offset_mhz,omitempty"`
+	TemplateID       string `json:"template_id,omitempty"`
+	DelaySec         int    `json:"delay_sec,omitempty"`
+	Watts            *int   `json:"watts,omitempty"`
+	FanMode          string `json:"fan_mode,omitempty"`
+	FanPercent       *int   `json:"fan_percent,omitempty"`
+	CoreOffsetMHz    *int   `json:"core_offset_mhz,omitempty"`
+	MemOffsetMHz     *int   `json:"mem_offset_mhz,omitempty"`
+	CoreClockLockMHz *int   `json:"core_clock_lock_mhz,omitempty"`
+	MemClockLockMHz  *int   `json:"mem_clock_lock_mhz,omitempty"`
+	ProfileText      string `json:"profile_text,omitempty"`
 }
 
 type OperationDispatch struct {

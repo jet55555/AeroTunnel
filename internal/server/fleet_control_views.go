@@ -213,6 +213,57 @@ func statusRank(m fleetcontrol.InventoryMiner) int {
 	}
 }
 
+// minerTierRank mirrors the UI grouping so abnormal miners across all sites
+// stay pinned at the top of the first page, regardless of the selected sort.
+func minerTierRank(v fleetMinerView) int {
+	if v.HashrateGHS <= 0 {
+		return 0 // 0 算力
+	}
+	st := strings.ToLower(strings.TrimSpace(v.Status))
+	if st == "error" || st == "warn" || st == "offline" || v.Stale {
+		return 1 // 异常 / 告警
+	}
+	return 2 // 运行正常
+}
+
+func foldLower(s string) string {
+	return strings.ToLower(strings.TrimSpace(s))
+}
+
+func minerTempValue(m fleetcontrol.InventoryMiner) float64 {
+	if m.TempChipMax > 0 {
+		return m.TempChipMax
+	}
+	if m.TempChipAvg > 0 {
+		return m.TempChipAvg
+	}
+	if m.TempBoardMax > 0 {
+		return m.TempBoardMax
+	}
+	return 0
+}
+
+func minerChainsRatio(m fleetcontrol.InventoryMiner) float64 {
+	if m.ChainsTotal <= 0 {
+		return -1
+	}
+	return float64(m.ChainsAlive) / float64(m.ChainsTotal)
+}
+
+func minerPoolUser(m fleetcontrol.InventoryMiner) string {
+	if m.Pool == nil {
+		return ""
+	}
+	return foldLower(m.Pool.WorkerTemplate)
+}
+
+func minerPoolURL(m fleetcontrol.InventoryMiner) string {
+	if m.Pool == nil {
+		return ""
+	}
+	return foldLower(m.Pool.URL)
+}
+
 func ipSortKey(s string) []byte {
 	if ip := net.ParseIP(s); ip != nil && ip.To4() != nil {
 		return ip.To4()
@@ -237,6 +288,12 @@ func (h *FleetControlHub) ListMiners(q fleetMinerQuery, now int64) ([]fleetMiner
 	q.Order = strings.ToLower(strings.TrimSpace(q.Order))
 	if q.Sort == "" {
 		q.Sort = "ip"
+	}
+	if q.Sort == "hash" {
+		q.Sort = "hashrate"
+	}
+	if q.Sort == "brand" {
+		q.Sort = "model"
 	}
 	if q.Order != "desc" {
 		q.Order = "asc"
@@ -305,8 +362,52 @@ func (h *FleetControlHub) ListMiners(q fleetMinerQuery, now int64) ([]fleetMiner
 				return a.HashrateGHS < b.HashrateGHS
 			}
 			return bytes.Compare(ipSortKey(a.IP), ipSortKey(b.IP)) < 0
+		case "model":
+			am := foldLower(a.Brand + " " + a.Model)
+			bm := foldLower(b.Brand + " " + b.Model)
+			if am != bm {
+				return am < bm
+			}
+			return bytes.Compare(ipSortKey(a.IP), ipSortKey(b.IP)) < 0
+		case "avg_hash":
+			if a.HashrateAvgGHS != b.HashrateAvgGHS {
+				return a.HashrateAvgGHS < b.HashrateAvgGHS
+			}
+			return bytes.Compare(ipSortKey(a.IP), ipSortKey(b.IP)) < 0
+		case "chains":
+			ar, br := minerChainsRatio(a.InventoryMiner), minerChainsRatio(b.InventoryMiner)
+			if ar != br {
+				return ar < br
+			}
+			return bytes.Compare(ipSortKey(a.IP), ipSortKey(b.IP)) < 0
+		case "temp":
+			at, bt := minerTempValue(a.InventoryMiner), minerTempValue(b.InventoryMiner)
+			if at != bt {
+				return at < bt
+			}
+			return bytes.Compare(ipSortKey(a.IP), ipSortKey(b.IP)) < 0
 		case "power":
-			return a.PowerWatts < b.PowerWatts
+			if a.PowerWatts != b.PowerWatts {
+				return a.PowerWatts < b.PowerWatts
+			}
+			return bytes.Compare(ipSortKey(a.IP), ipSortKey(b.IP)) < 0
+		case "pool_user":
+			au, bu := minerPoolUser(a.InventoryMiner), minerPoolUser(b.InventoryMiner)
+			if au != bu {
+				return au < bu
+			}
+			return bytes.Compare(ipSortKey(a.IP), ipSortKey(b.IP)) < 0
+		case "pool_url":
+			au, bu := minerPoolURL(a.InventoryMiner), minerPoolURL(b.InventoryMiner)
+			if au != bu {
+				return au < bu
+			}
+			return bytes.Compare(ipSortKey(a.IP), ipSortKey(b.IP)) < 0
+		case "uptime":
+			if a.UptimeSec != b.UptimeSec {
+				return a.UptimeSec < b.UptimeSec
+			}
+			return bytes.Compare(ipSortKey(a.IP), ipSortKey(b.IP)) < 0
 		case "updated":
 			ta, tb := a.LastSuccessTs, b.LastSuccessTs
 			if ta == 0 {
@@ -321,6 +422,10 @@ func (h *FleetControlHub) ListMiners(q fleetMinerQuery, now int64) ([]fleetMiner
 		}
 	}
 	sort.SliceStable(list, func(i, j int) bool {
+		ti, tj := minerTierRank(list[i]), minerTierRank(list[j])
+		if ti != tj {
+			return ti < tj
+		}
 		if q.Order == "desc" {
 			return less(j, i)
 		}

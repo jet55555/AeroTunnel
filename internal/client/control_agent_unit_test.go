@@ -151,7 +151,8 @@ func TestControlInventoryAllowlistAndLegacyReplyRejection(t *testing.T) {
 	dirty := "wallet-secret-should-not-leave"
 	fake := &fakeControlFleet{state: miner.FleetStateSnapshot{Miners: []miner.MinerSnapshot{{
 		IP: "192.0.2.10", MAC: "02:00:00:00:00:10", Brand: "antminer", Model: "S21", Firmware: "fw",
-		Status: "online", HashrateGHS: 200000, PowerWatts: 3500, CanWrite: true, UpdatedAtTs: now, LastSuccessTs: now,
+		Status: "online", HashrateGHS: 200000, HashrateAvgGHS: 198500, ChainsTotal: 3, ChainsAlive: 2,
+		TempChipAvg: 71.5, TempChipMax: 78, TempBoardMax: 74, PowerWatts: 3500, CanWrite: true, UpdatedAtTs: now, LastSuccessTs: now,
 		WorkerSuffix: dirty, Pools: []miner.PoolEntry{{URL: "stratum+tcp://private.example:3333", User: dirty, Pass: "pool-password-secret"}},
 		LastError: "local-private-error", Network: &miner.NetworkConfig{IP: "192.0.2.10"},
 	}}}}
@@ -174,6 +175,16 @@ func TestControlInventoryAllowlistAndLegacyReplyRejection(t *testing.T) {
 	}
 	if inv.Miners[0].Network == nil || inv.Miners[0].Network.IP != "192.0.2.10" {
 		t.Fatalf("observed network summary missing: %+v", inv.Miners[0].Network)
+	}
+	m0 := inv.Miners[0]
+	if m0.HashrateAvgGHS != 198500 || m0.ChainsTotal != 3 || m0.ChainsAlive != 2 ||
+		m0.TempChipAvg != 71.5 || m0.TempChipMax != 78 || m0.TempBoardMax != 74 {
+		t.Fatalf("extended telemetry fields missing: %+v", m0)
+	}
+	for _, want := range []string{`"hashrate_avg_ghs":198500`, `"chains_total":3`, `"chains_alive":2`, `"temp_chip_avg":71.5`, `"temp_board_max":74`} {
+		if !strings.Contains(string(raw), want) {
+			t.Fatalf("inventory JSON missing %s: %s", want, raw)
+		}
 	}
 
 	pub, _, _ := ed25519.GenerateKey(rand.Reader)

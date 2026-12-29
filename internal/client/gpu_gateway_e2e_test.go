@@ -23,9 +23,12 @@ import (
 )
 
 type e2eGPUAgentRunner struct {
-	mu    sync.Mutex
-	watts int
-	calls [][]string
+	mu        sync.Mutex
+	watts     int
+	coreLock  string
+	memLock   string
+	lockCalls []string
+	calls     [][]string
 }
 
 func (r *e2eGPUAgentRunner) Run(ctx context.Context, name string, args ...string) (string, string, error) {
@@ -46,6 +49,24 @@ func (r *e2eGPUAgentRunner) Run(ctx context.Context, name string, args ...string
 			}
 			r.watts = w
 			return "Power limit changed", "", nil
+		}
+		if len(args) == 4 && args[0] == "-i" && args[1] == "0" && (args[2] == "-lgc" || args[2] == "-lmc") {
+			r.lockCalls = append(r.lockCalls, args[2]+" "+args[3])
+			if args[2] == "-lgc" {
+				r.coreLock = args[3]
+			} else {
+				r.memLock = args[3]
+			}
+			return "Clock lock changed", "", nil
+		}
+		if len(args) == 3 && args[0] == "-i" && args[1] == "0" && (args[2] == "-rgc" || args[2] == "-rmc") {
+			r.lockCalls = append(r.lockCalls, args[2])
+			if args[2] == "-rgc" {
+				r.coreLock = ""
+			} else {
+				r.memLock = ""
+			}
+			return "Clock lock reset", "", nil
 		}
 	case "shutdown.exe":
 		return "", "", nil
@@ -282,6 +303,33 @@ func TestGPUGatewayHubAgentLoopbackEndToEnd(t *testing.T) {
 	if gotWatts != 180 {
 		t.Fatalf("fake nvidia-smi watts=%d want 180", gotWatts)
 	}
+	// One-line tune_profile parses at the hub, forwards structured lock fields
+	// through gateway/agent LAN protocol and applies -pl/-lgc/-lmc.
+	// Offset is unsupported on nvidia-smi -> preflight must block before gateway.
+	if _, _, err := hub.CreateOperation("admin", agentID, gpucontrol.ActionTuneProfile, devTarget, gpucontrol.OperationParams{ProfileText: "--pl 160 --coff 150"}, true, "e2e-tune-prof-02"); err == nil {
+		t.Fatal("unsupported offset accepted on nvidia-smi")
+	} else if !strings.Contains(err.Error(), "capability_unsupported") && !strings.Contains(err.Error(), "不支持") && !strings.Contains(err.Error(), "unsupported") {
+		t.Fatalf("unsupported offset err=%v", err)
+	}
+	op, _, err = hub.CreateOperation("admin", agentID, gpucontrol.ActionTuneProfile, devTarget, gpucontrol.OperationParams{ProfileText: "--pl 160 --cclk 1470 --mclk 5001"}, true, "e2e-tune-prof-03")
+	if err != nil {
+		t.Fatalf("create tune_profile: %v", err)
+	}
+	if err := gw.RunOnce(ctx); err != nil {
+		t.Fatalf("RunOnce tune_profile: %v", err)
+	}
+	view, _ = hub.GetOperation(op.ID)
+	if view.State != gpucontrol.StateSucceeded || len(view.Results) != 1 || view.Results[0].Code != "applied" {
+		t.Fatalf("tune_profile result: %+v", view)
+	}
+	runner.mu.Lock()
+	gotWatts = runner.watts
+	coreLock, memLock := runner.coreLock, runner.memLock
+	lockCalls := append([]string(nil), runner.lockCalls...)
+	runner.mu.Unlock()
+	if gotWatts != 160 || coreLock != "1470,1470" || memLock != "5001,5001" {
+		t.Fatalf("tune_profile apply watts=%d core=%q mem=%q calls=%v", gotWatts, coreLock, memLock, lockCalls)
+	}
 	op, _, err = hub.CreateOperation("admin", agentID, gpucontrol.ActionTuneReset, devTarget, gpucontrol.OperationParams{}, true, "e2e-tune-reset-01")
 	if err != nil {
 		t.Fatalf("create tune_reset: %v", err)
@@ -295,9 +343,23 @@ func TestGPUGatewayHubAgentLoopbackEndToEnd(t *testing.T) {
 	}
 	runner.mu.Lock()
 	gotWatts = runner.watts
+	coreReset, memReset := runner.coreLock, runner.memLock
+	resetCalls := append([]string(nil), runner.lockCalls...)
 	runner.mu.Unlock()
-	if gotWatts != 200 {
-		t.Fatalf("baseline not restored: watts=%d want 200", gotWatts)
+	if gotWatts != 200 || coreReset != "" || memReset != "" {
+		t.Fatalf("baseline not restored: watts=%d want 200 core=%q mem=%q calls=%v", gotWatts, coreReset, memReset, resetCalls)
+	}
+	sawRGC, sawRMC := false, false
+	for _, c := range resetCalls {
+		if c == "-rgc" {
+			sawRGC = true
+		}
+		if c == "-rmc" {
+			sawRMC = true
+		}
+	}
+	if !sawRGC || !sawRMC {
+		t.Fatalf("clock lock reset commands missing: %v", resetCalls)
 	}
 
 	// Host reboot uses the fake runner only and reports scheduled.

@@ -265,10 +265,18 @@ func sanitizeAgentSnapshotForHub(in fault.AgentSnapshot) (fault.AgentSnapshot, [
 		AgentVersion: clipFaultText(in.AgentVersion, 64), GeneratedAtTs: in.GeneratedAtTs, Sequence: in.Sequence,
 	}
 	seenIP := make(map[string]bool, len(in.Miners))
+	syntheticIPs := make(map[string]bool)
 	for _, m := range in.Miners {
 		ip := strings.TrimSpace(m.IP)
 		if net.ParseIP(ip) == nil {
 			return fault.AgentSnapshot{}, nil, errors.New("矿机 IP 无效")
+		}
+		if isSyntheticFaultMiner(ip, m.Model, m.Brand) {
+			// Local synthetic mock devices (127.0.0.1 / AvalonMiner Synthetic
+			// Mock) are development fixtures and must not be persisted in the
+			// production fault monitoring view.
+			syntheticIPs[ip] = true
+			continue
 		}
 		if seenIP[ip] {
 			return fault.AgentSnapshot{}, nil, errors.New("同一次摘要包含重复矿机 IP")
@@ -298,7 +306,7 @@ func sanitizeAgentSnapshotForHub(in fault.AgentSnapshot) (fault.AgentSnapshot, [
 			continue
 		}
 		item.MinerIP = strings.TrimSpace(item.MinerIP)
-		if net.ParseIP(item.MinerIP) == nil {
+		if net.ParseIP(item.MinerIP) == nil || syntheticIPs[item.MinerIP] {
 			continue
 		}
 		item.CatalogVersion = clipFaultText(item.CatalogVersion, 64)
@@ -315,6 +323,14 @@ func sanitizeAgentSnapshotForHub(in fault.AgentSnapshot) (fault.AgentSnapshot, [
 	return out, outcomes, nil
 }
 
+func isSyntheticFaultMiner(ip, model, brand string) bool {
+	if parsed := net.ParseIP(strings.TrimSpace(ip)); parsed != nil && parsed.IsLoopback() {
+		return true
+	}
+	text := strings.ToLower(strings.TrimSpace(model) + " " + strings.TrimSpace(brand))
+	return strings.Contains(text, "synthetic mock")
+}
+
 // Ingest validates and stores one full agent snapshot, merging manual outcome
 // records idempotently. now is Unix milliseconds from a server clock.
 func (h *FaultHub) Ingest(in fault.AgentSnapshot, now int64) (fault.AgentAck, error) {
@@ -324,6 +340,9 @@ func (h *FaultHub) Ingest(in fault.AgentSnapshot, now int64) (fault.AgentAck, er
 	}
 	if now <= 0 {
 		now = time.Now().UnixMilli()
+	}
+	if len(in.Miners) > 0 && len(snap.Miners) == 0 {
+		return fault.AgentAck{OK: true, ReceivedAtTs: now, Miners: 0, OutcomesAdded: 0}, nil
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()

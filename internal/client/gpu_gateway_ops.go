@@ -96,6 +96,11 @@ func (g *GPUGateway) handleDispatch(ctx context.Context, op gpucontrol.Operation
 	if err != nil {
 		return fmt.Errorf("GPU 任务目标无效: %w", err)
 	}
+	resolvedParams, err := gpucontrol.ResolveOperationParams(op.Action, op.Params)
+	if err != nil {
+		return fmt.Errorf("GPU 任务参数无效: %w", err)
+	}
+	op.Params = resolvedParams
 	if err := gpucontrol.ValidateParams(op.Action, op.Params); err != nil {
 		return fmt.Errorf("GPU 任务参数无效: %w", err)
 	}
@@ -285,7 +290,7 @@ func (g *GPUGateway) executeTarget(ctx context.Context, op gpucontrol.OperationD
 		body, _ := json.Marshal(gpucontrol.LANRebootRequest{DelaySec: op.Params.DelaySec})
 		resp, err := g.lanCall(ctx, host, http.MethodPost, "/v1/host/reboot", body)
 		return mapLANResult(t, resp, err)
-	case gpucontrol.ActionTunePower, gpucontrol.ActionTuneFan, gpucontrol.ActionTuneClocks:
+	case gpucontrol.ActionTunePower, gpucontrol.ActionTuneFan, gpucontrol.ActionTuneClocks, gpucontrol.ActionTuneProfile:
 		if !allowTuning {
 			return gpuTargetResult(t, gpucontrol.ResultFailed, "tuning_disabled", "站点 GPU 网关未开启调参开关")
 		}
@@ -308,6 +313,14 @@ func (g *GPUGateway) executeTarget(ctx context.Context, op gpucontrol.OperationD
 		if op.Params.MemOffsetMHz != nil {
 			v := int64(*op.Params.MemOffsetMHz)
 			req.MemOffsetMHz = &v
+		}
+		if op.Params.CoreClockLockMHz != nil {
+			v := int64(*op.Params.CoreClockLockMHz)
+			req.CoreClockLockMHz = &v
+		}
+		if op.Params.MemClockLockMHz != nil {
+			v := int64(*op.Params.MemClockLockMHz)
+			req.MemClockLockMHz = &v
 		}
 		if err := gpucontrol.ValidateTuningApplyRequest(req); err != nil {
 			return gpuTargetResult(t, gpucontrol.ResultFailed, "invalid_params", err.Error())

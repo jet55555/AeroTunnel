@@ -148,6 +148,60 @@ func (wc *WebConsole) routeGPUGateway(w http.ResponseWriter, r *http.Request, pa
 		}
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "status": g.Status()})
 		return true
+	case "/api/gpu-gateway/discover":
+		if !needPost() {
+			return true
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+		hosts, err := g.DiscoverHosts(ctx)
+		cancel()
+		if err != nil {
+			badRet(err, http.StatusBadRequest)
+			return true
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "hosts": hosts})
+		return true
+	case "/api/gpu-gateway/pair":
+		if !needPost() {
+			return true
+		}
+		var req struct {
+			Addr        string `json:"addr"`
+			DisplayName string `json:"display_name"`
+		}
+		if err := decodeJSON(r, &req); err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "??????"})
+			return true
+		}
+		pair, err := g.StartPairing(req.Addr, req.DisplayName)
+		if err != nil {
+			badRet(err, http.StatusBadRequest)
+			return true
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "pair": pair})
+		return true
+	case "/api/gpu-gateway/pair/status":
+		requestID := strings.TrimSpace(r.URL.Query().Get("request_id"))
+		if r.Method == http.MethodPost {
+			var req struct {
+				RequestID string `json:"request_id"`
+			}
+			if err := decodeJSON(r, &req); err != nil {
+				writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "??????"})
+				return true
+			}
+			requestID = strings.TrimSpace(req.RequestID)
+		} else if r.Method != http.MethodGet {
+			writeJSON(w, http.StatusMethodNotAllowed, map[string]any{"ok": false, "error": "???????"})
+			return true
+		}
+		pair, err := g.PairStatus(requestID)
+		if err != nil {
+			badRet(err, http.StatusNotFound)
+			return true
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "pair": pair})
+		return true
 	case "/api/gpu-gateway/hosts":
 		if r.Method == http.MethodGet {
 			writeJSON(w, http.StatusOK, map[string]any{"ok": true, "hosts": g.Status().Hosts})

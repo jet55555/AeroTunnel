@@ -92,7 +92,8 @@
   let jobModalMinimized = false;
   let jobModalObservedRunning = false;
   let jobModalFinishedNotified = false;
-  let compactMode = localStorage.getItem('aero_fleet_density') !== 'comfortable';
+  let compactMode = localStorage.getItem('aero_fleet_density') === 'compact';
+  let lastUpdatedTs = 0;
   let mounted = false;
   let pollTimer = null;
   let poolModalTargetIPs = [];
@@ -573,7 +574,47 @@
       #fleetView .fl-triage-btn { flex-direction:row; align-items:center; justify-content:space-between; gap:4px; min-height:20px; padding:2px 6px; border-radius:999px; background:transparent; border-color:transparent; }
       #fleetView .fl-triage-btn .tl { font-size:9px; font-weight:620; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; }
       #fleetView .fl-triage-btn .tv { font-size:10.5px; font-weight:720; flex:none; }
-      #fleetView .fl-panel-head { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; padding:18px 20px 11px; flex-wrap:wrap; }
+      #fleetView .fl-kpi-strip { display:grid; grid-template-columns:1.1fr 1.1fr 1.05fr 1.2fr; margin-bottom:14px; padding:0; overflow:hidden; }
+      #fleetView .fl-ks-item { padding:14px 16px; border-right:1px solid var(--fl-border); min-width:0; }
+      #fleetView .fl-ks-item:last-child { border-right:0; }
+      #fleetView .fl-ks-l { display:flex; align-items:center; justify-content:space-between; gap:8px; color:var(--fl-text-2); font-size:10.5px; font-weight:650; white-space:nowrap; }
+      #fleetView .fl-ks-l em { font-style:normal; font-size:9.5px; font-weight:600; }
+      #fleetView .fl-ks-ok { color:var(--fl-ok); }
+      #fleetView .fl-ks-muted { color:var(--fl-muted); }
+      #fleetView .fl-ks-red { color:var(--fl-err); }
+      #fleetView .fl-ks-v { display:flex; align-items:baseline; gap:5px; margin-top:4px; white-space:nowrap; overflow:hidden; }
+      #fleetView .fl-ks-v b { font-size:21px; line-height:1.05; letter-spacing:-.03em; font-weight:800; color:var(--fl-text); font-variant-numeric:tabular-nums; }
+      #fleetView .fl-ks-v > span:not(.fl-ks-triage):not(.fl-ks-m-sub) { font-size:10.5px; color:var(--fl-text-2); }
+      #fleetView .fl-ks-v i { font-style:normal; font-size:10px; color:var(--fl-muted); overflow:hidden; text-overflow:ellipsis; }
+      #fleetView .fl-ks-triage { display:inline-flex; align-items:center; gap:3px; padding:2px 6px; border-radius:6px; border:1px solid transparent; font-size:10px; font-weight:650; cursor:pointer; }
+      #fleetView .fl-ks-triage b { font-size:10px; font-weight:750; color:inherit; }
+      #fleetView .fl-ks-triage.red { background:var(--fl-err-soft); color:var(--fl-err); }
+      #fleetView .fl-ks-triage.amber { background:var(--fl-warn-soft); color:var(--fl-warn); }
+      #fleetView .fl-ks-triage.gray { background:var(--fl-surface-2); color:var(--fl-muted); }
+      #fleetView .fl-ks-triage.is-active { border-color:currentColor; }
+      #fleetView .fl-ks-short, #fleetView .fl-ks-m-sub { display:none; }
+      #fleetView .fl-sync-meta { display:flex; align-items:center; gap:7px; margin-top:4px; color:var(--fl-muted); font-size:10.5px; }
+      #fleetView .fl-sync-dot { width:6px; height:6px; border-radius:50%; background:var(--fl-ok); box-shadow:0 0 0 3px var(--fl-ok-soft); flex:0 0 auto; }
+      #fleetView .fl-selection-row { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; padding:9px 20px; border-bottom:1px solid var(--fl-border); }
+      #fleetView .fl-sel-left { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+      #fleetView .fl-sel-text { font-size:11.5px; color:var(--fl-text-2); }
+      #fleetView .fl-sel-text b { color:var(--fl-text); font-variant-numeric:tabular-nums; }
+      #fleetView .fl-select-zero { display:inline-flex; align-items:center; gap:6px; height:29px; padding:0 10px; border-radius:9px; border:1px solid rgba(255,128,128,.32); background:var(--fl-err-soft); color:var(--fl-err); font-size:11.5px; font-weight:700; cursor:pointer; }
+      #fleetView .fl-select-zero:hover { filter:brightness(1.06); }
+      #fleetView .fl-select-zero .n { padding:1px 6px; border-radius:999px; background:rgba(255,128,128,.20); font-size:10px; font-variant-numeric:tabular-nums; }
+      #fleetView .fl-sel-note { color:var(--fl-muted); font-size:11px; }
+      #fleetView .fl-qa-row { display:inline-flex; align-items:center; gap:3px; flex-wrap:nowrap; justify-content:flex-end; }
+      #fleetView .fl-qa { display:inline-flex; align-items:center; justify-content:center; height:25px; padding:0 7px; border-radius:6px; border:1px solid transparent; background:transparent; color:var(--fl-text-2); font-size:11px; font-weight:600; white-space:nowrap; cursor:pointer; }
+      #fleetView .fl-qa:hover:not(:disabled) { background:var(--fl-surface-2); border-color:var(--fl-border); color:var(--fl-text); }
+      #fleetView .fl-qa:disabled { opacity:.38; cursor:not-allowed; }
+      #fleetView .fl-qa.restart { color:var(--fl-err); }
+      #fleetView .fl-qa.locate { color:var(--fl-warn); }
+      #fleetView .fl-qa.locate.is-on { background:var(--fl-warn-soft); border-color:var(--fl-warn); }
+      #fleetView .fl-qa.pool { color:var(--fl-accent); }
+      #fleetView .fl-qa.ip { color:var(--fl-ok); }
+      #fleetView .fl-qa.more { color:var(--fl-text-2); }
+      #fleetView .fl-mobile-cards { display:none; }
+      #fleetView .fl-panel-head { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; padding:16px 20px 11px; flex-wrap:wrap; }
       #fleetView .fl-panel-title-row { display:flex; align-items:center; gap:8px; }
       #fleetView .fl-panel-title { font-size:16px; font-weight:680; letter-spacing:-.2px; color:var(--fl-text); }
       #fleetView .fl-panel-count { font-family:ui-monospace,Consolas,monospace; font-size:10px; line-height:1.25; padding:2px 7px; border:1px solid var(--fl-border); border-radius:999px; color:var(--fl-text-2); background:var(--fl-surface-2); }
@@ -595,8 +636,9 @@
       #fleetView .fl-input, #fleetView .fl-select { background:var(--fl-surface-2); border:1px solid var(--fl-border); color:var(--fl-text); border-radius:8px; padding:6px 10px; font-size:11.5px; }
       #fleetView .fl-table-wrap { border-bottom:1px solid var(--fl-border); }
       #fleetView .fl-table { font-size:12px; }
-      #fleetView .fl-table th, #fleetView .fl-table td { padding:8px 9px; border-bottom:1px solid var(--fl-border); }
-      #fleetView .fl-table th { background:var(--fl-surface-2); color:var(--fl-muted); font-size:10px; font-weight:650; letter-spacing:.25px; }
+      #fleetView .fl-table th, #fleetView .fl-table td { padding:11px 9px; border-bottom:1px solid var(--fl-border); }
+      #fleetView .fl-table.is-compact th, #fleetView .fl-table.is-compact td { padding:7px 8px; }
+      #fleetView .fl-table th { background:var(--fl-surface-2); color:var(--fl-muted); font-size:10px; font-weight:650; letter-spacing:.25px; padding-top:9px; padding-bottom:9px; }
       #fleetView .fl-table tbody tr:hover td { background:var(--fl-hover); }
       #fleetView .fl-table tbody tr.fl-sel td { background:var(--fl-accent-soft); }
       #fleetView .fl-brand-pill { padding:2px 8px; border-radius:999px; font-size:10.5px; font-weight:620; margin-right:5px; }
@@ -634,8 +676,12 @@
       #fleetView .fl-group-row.normal .fl-group-name { color:var(--fl-text-2); }
       #fleetView .fl-group-count { font-family:ui-monospace,Consolas,monospace; font-size:10px; color:var(--fl-muted); }
       #fleetView .fl-group-hint { margin-left:auto; font-size:10px; color:var(--fl-muted); }
-      #fleetView .fl-table tbody tr.fl-row-zero td:first-child { background:transparent; box-shadow:inset 3px 0 0 var(--fl-err); border-radius:3px 0 0 3px; }
-      #fleetView .fl-table tbody tr.fl-row-hot td:first-child { background:transparent; box-shadow:inset 3px 0 0 var(--fl-warn); border-radius:3px 0 0 3px; }
+      #fleetView .fl-table tbody tr.fl-row-zero { background:linear-gradient(90deg, rgba(255,128,128,.11), rgba(255,128,128,.025) 60%, transparent); }
+      #fleetView .fl-table tbody tr.fl-row-hot { background:linear-gradient(90deg, rgba(246,191,90,.10), rgba(246,191,90,.02) 60%, transparent); }
+      #fleetView .fl-table tbody tr.fl-row-zero td, #fleetView .fl-table tbody tr.fl-row-hot td { background:transparent; }
+      #fleetView .fl-table tbody tr.fl-row-zero td:first-child { box-shadow:inset 3px 0 0 var(--fl-err); border-radius:3px 0 0 3px; }
+      #fleetView .fl-table tbody tr.fl-row-hot td:first-child { box-shadow:inset 3px 0 0 var(--fl-warn); border-radius:3px 0 0 3px; }
+      #fleetView .fl-table tbody tr.fl-row-zero:hover td, #fleetView .fl-table tbody tr.fl-row-hot:hover td { background:var(--fl-hover); }
       #fleetView .fl-drawer-mask { padding:10px; background:var(--scrim); backdrop-filter:blur(4px); }
       #fleetView .fl-drawer { max-width:452px; height:calc(100vh - 20px); border:1px solid var(--fl-border-strong); border-radius:15px; background-color:var(--fl-surface); background-image:repeating-linear-gradient(112deg,var(--fl-brushed) 0 1px,transparent 1px 5px),linear-gradient(180deg,var(--fl-surface-2),var(--fl-surface)); box-shadow:-28px 26px 90px rgba(0,0,0,.34); }
       #fleetView .fl-d-box { border-radius:10px; }
@@ -704,25 +750,75 @@
       #fleetView .fl-model-cell .fl-model-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:550; }
       #fleetView .fl-model-link { display:inline-flex; align-items:center; max-width:100%; color:inherit; text-decoration:none; cursor:pointer; }
       #fleetView .fl-model-link:hover .fl-model-name { color:var(--fl-accent); text-decoration:underline; text-underline-offset:2px; }
+      #flBrandSeg > button:nth-child(n+7) { display:none; }
+      #fleetView .fl-more-select { display:inline-block; height:28px; padding:0 22px 0 8px; border-radius:999px; border:1px dashed var(--fl-border-strong); background:transparent; color:var(--fl-muted); font-size:10.5px; font-weight:600; cursor:pointer; }
+      #fleetView .fl-more-select.active { border-style:solid; border-color:var(--fl-accent); background:var(--fl-accent-soft); color:var(--fl-accent); }
+      #fleetView .fl-toolbar-left { flex-wrap:nowrap; gap:8px; width:100%; }
+      #fleetView #flBrandSeg { flex:0 0 auto; flex-wrap:nowrap; }
+      #fleetView #flBrandSeg button { flex:0 0 auto; white-space:nowrap; }
+      #fleetView #flSearchInput { flex:0 0 270px; width:270px; min-width:0!important; }
+      #fleetView #flStatusFilter { flex:0 0 auto; max-width:155px; }
       @media (max-width:1200px) {
         #flBrandSeg > button:nth-child(n+4) { display:none; }
         #fleetView .fl-more-select { display:inline-block; }
         #fleetView .fl-toolbar-left { flex-wrap:nowrap; gap:6px; width:100%; }
         #fleetView #flBrandSeg { flex:0 0 auto; flex-wrap:nowrap; }
         #fleetView #flBrandSeg button { flex:0 0 auto; white-space:nowrap; }
-        #fleetView #flSearchInput { flex:1 1 140px; width:auto; min-width:90px!important; }
+        #fleetView #flSearchInput { flex:0 0 220px; width:220px; min-width:0!important; }
         #fleetView #flStatusFilter { flex:0 0 auto; max-width:128px; }
       }
-      @media (max-width:560px) {
-        #fleetView .fl-toolbar-left { gap:4px; }
-        #flBrandSeg button { padding:4px 6px; font-size:10px; }
-        #fleetView .fl-more-select { max-width:88px; padding:0 16px 0 6px; font-size:10px; }
-        #fleetView #flSearchInput { flex-basis:60px; min-width:40px!important; padding:6px 6px; font-size:10px; }
-        #fleetView #flStatusFilter { max-width:108px; padding:6px 6px; font-size:10px; }
+      @media (max-width:1020px) {
+        #fleetView .fl-kpi-strip { grid-template-columns:repeat(4,minmax(0,1fr)); }
+        #fleetView .fl-ks-item { padding:10px 10px; }
+        #fleetView .fl-ks-v i { display:none; }
       }
-      @media (max-width:480px) {
-        #fleetView .fl-toolbar-left { flex-wrap:wrap; }
-        #fleetView #flSearchInput { flex:1 1 150px; }
+      @media (max-width:860px) {
+        #fleetView .fl-kpi-strip { grid-template-columns:repeat(4,minmax(0,1fr)); margin-bottom:10px; }
+        #fleetView .fl-ks-item { padding:10px 7px; border-right:1px solid var(--fl-border); border-bottom:0; min-width:0; }
+        #fleetView .fl-ks-l { font-size:9px; gap:2px; justify-content:flex-start; overflow:hidden; }
+        #fleetView .fl-ks-l em { display:none; }
+        #fleetView .fl-ks-l em.fl-ks-red { display:inline; font-size:8.5px; margin-left:auto; flex:none; }
+        #fleetView .fl-ks-full { display:none; }
+        #fleetView .fl-ks-short { display:inline; }
+        #fleetView .fl-ks-v { margin-top:3px; gap:2px; overflow:hidden; }
+        #fleetView .fl-ks-v b { font-size:17px; }
+        #fleetView .fl-ks-v > span:not(.fl-ks-triage):not(.fl-ks-m-sub) { font-size:8.5px; }
+        #fleetView .fl-ks-v i, #fleetView .fl-ks-v .fl-ks-triage { display:none; }
+        #fleetView .fl-ks-v .fl-ks-m-sub { display:inline; font-size:8.5px; color:var(--fl-text-2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+        #fleetView .fl-panel-head { padding:13px 12px 10px; gap:10px; }
+        #fleetView .fl-panel-actions { width:100%; justify-content:flex-start; }
+        #fleetView .fl-panel-actions .fl-btn { font-size:11px; padding:5px 9px; }
+        #fleetView .fl-toolbar { padding:9px 12px; }
+        #fleetView .fl-toolbar-left { flex-wrap:wrap; gap:6px; }
+        #fleetView #flBrandSeg { flex:1 1 100%; overflow-x:auto; scrollbar-width:none; }
+        #fleetView #flBrandSeg::-webkit-scrollbar { display:none; }
+        #fleetView #flSearchInput { flex:1 1 100%; width:auto; min-width:0!important; }
+        #fleetView #flStatusFilter { flex:1 1 100%; max-width:none; }
+        #fleetView .fl-selection-row { padding:9px 12px; }
+        #fleetView .fl-sel-note { display:none; }
+        #fleetView .fl-table-wrap { display:none; }
+        #fleetView .fl-mobile-cards { display:flex; flex-direction:column; gap:8px; padding:10px 12px 4px; }
+        #fleetView .fl-m-group-label { display:flex; align-items:center; gap:6px; margin:4px 2px 0; font-size:11px; font-weight:700; }
+        #fleetView .fl-m-group-label::before { content:""; width:6px; height:6px; border-radius:50%; background:currentColor; }
+        #fleetView .fl-m-group-label.zero { color:var(--fl-err); }
+        #fleetView .fl-m-group-label.warn { color:var(--fl-warn); }
+        #fleetView .fl-m-group-label.ok { color:var(--fl-ok); }
+        #fleetView .fl-m-group-label span { color:var(--fl-muted); font-weight:500; font-size:10px; margin-left:auto; }
+        #fleetView .fl-m-card { border:1px solid var(--fl-border); border-radius:13px; padding:11px 12px; background:var(--fl-surface-2); }
+        #fleetView .fl-m-card.zero { border-color:rgba(255,128,128,.30); background:linear-gradient(135deg, rgba(255,128,128,.12), var(--fl-surface-2) 55%); box-shadow:inset 3px 0 0 var(--fl-err); }
+        #fleetView .fl-m-card.warn { border-color:rgba(246,191,90,.28); background:linear-gradient(135deg, rgba(246,191,90,.10), var(--fl-surface-2) 55%); box-shadow:inset 3px 0 0 var(--fl-warn); }
+        #fleetView .fl-m-card.fl-sel { border-color:var(--fl-accent); }
+        #fleetView .fl-m-top { display:flex; align-items:flex-start; justify-content:space-between; gap:8px; }
+        #fleetView .fl-m-title { display:flex; align-items:center; gap:6px; flex-wrap:wrap; font-size:13px; font-weight:700; }
+        #fleetView .fl-m-meta { display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-top:4px; color:var(--fl-muted); font-size:10.5px; }
+        #fleetView .fl-m-stats { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-top:8px; }
+        #fleetView .fl-m-stat { display:inline-flex; align-items:baseline; gap:4px; font-size:10.5px; color:var(--fl-muted); }
+        #fleetView .fl-m-stat b { font-family:ui-monospace,Consolas,monospace; font-size:12px; color:var(--fl-text); font-weight:650; }
+        #fleetView .fl-m-stat b.red { color:var(--fl-err); }
+        #fleetView .fl-m-stat b.amber { color:var(--fl-warn); }
+        #fleetView .fl-m-card .fl-qa-row { display:flex; justify-content:flex-start; flex-wrap:wrap; margin-top:9px; padding-top:8px; border-top:1px solid var(--fl-border); gap:5px; }
+        #fleetView .fl-m-card .fl-qa { height:27px; padding:0 9px; font-size:11px; border-color:var(--fl-border); background:var(--fl-surface); }
+        #fleetView .fl-footer { padding:10px 12px; }
       }
     `;
     document.head.appendChild(style);
@@ -1275,81 +1371,29 @@
     if (!root) return;
 
     root.innerHTML = `
-      <!-- KPI STRIP -->
-      <section class="fl-kpi-grid">
-        <div class="fl-card fl-kpi">
-          <div class="fl-kpi-top">
-            <span>矿机总数</span>
-            <span class="fl-kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="14" height="14" rx="3"/><rect x="9" y="9" width="6" height="6" rx="1.2"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></svg></span>
-          </div>
-          <div class="fl-kpi-row">
-            <div class="fl-kpi-val">
-              <span class="big" id="flTotal">0</span>
-              <span class="fl-kpi-unit">台</span>
-            </div>
-            <div class="fl-kpi-side"><span class="fl-kpi-trend" id="flOnlineRate">0%</span></div>
-          </div>
-          <div class="fl-ratio-bar">
-            <i id="flBarOk" style="width:0%;background:var(--fl-ok)"></i>
-            <i id="flBarWarn" style="width:0%;background:var(--fl-warn)"></i>
-            <i id="flBarErr" style="width:0%;background:var(--fl-err)"></i>
-          </div>
-          <div class="fl-kpi-foot"><span>在线 <b class="fl-num" style="color:var(--fl-ok)" id="flOnline">0</b> 台</span><span>实时汇总</span></div>
+      <!-- COMPACT 2-ROW KPI STRIP -->
+      <section class="fl-card fl-kpi-strip" id="flKpiStrip">
+        <div class="fl-ks-item">
+          <div class="fl-ks-l"><span>矿机总数</span><em class="fl-ks-ok">在线 <span id="flOnlineRate">0%</span></em></div>
+          <div class="fl-ks-v"><b id="flTotal">0</b><span>台</span><i>· 在线 <span id="flOnline">0</span> · <span id="flOnlineRateSub">0%</span> 在线率</i><span class="fl-ks-m-sub" id="flOnlineMobileSub">在线 0 · 0%</span></div>
         </div>
-
-        <div class="fl-card fl-kpi">
-          <div class="fl-kpi-top">
-            <span>实时总算力</span>
-            <span class="fl-kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m13 2-8 12h6l-1 8 9-13h-6l0-7Z"/></svg></span>
-          </div>
-          <div class="fl-kpi-row">
-            <div class="fl-kpi-val">
-              <span class="big" id="flHashVal">0.00</span>
-              <span class="fl-kpi-unit" id="flHashUnit">TH/s</span>
-            </div>
-            <div class="fl-kpi-side"><span class="fl-kpi-side-main" id="flHashSub">平均 0.00 TH/s</span><span class="fl-kpi-side-sub" id="flScanShort">未扫描</span></div>
-          </div>
+        <div class="fl-ks-item">
+          <div class="fl-ks-l"><span>实时总算力</span><em class="fl-ks-muted" id="flHashUnitTop">TH/s</em></div>
+          <div class="fl-ks-v"><b id="flHashVal">0.00</b><span id="flHashUnit">TH/s</span><i id="flHashSub">· 平均 0.00 TH/s</i><span class="fl-ks-m-sub" id="flHashMobileSub">均 0.00</span></div>
         </div>
-
-        <div class="fl-card fl-kpi">
-          <div class="fl-kpi-top">
-            <span>实时功耗</span>
-            <span class="fl-kpi-icon power"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.3 18a9 9 0 1 1 15.4 0"/><path d="m12 13 4-4"/><circle cx="12" cy="13" r="1.6"/></svg></span>
-          </div>
-          <div class="fl-kpi-row">
-            <div class="fl-kpi-val">
-              <span class="big" id="flPowerVal">0</span>
-              <span class="fl-kpi-unit" id="flPowerUnit">W</span>
-            </div>
-            <div class="fl-kpi-side"><span class="fl-kpi-side-main fl-kpi-note" id="flEfficiency">- J/T</span><span class="fl-kpi-side-sub" id="flCoolingSub">水冷 0 台 · 风冷 0 台</span></div>
-          </div>
+        <div class="fl-ks-item">
+          <div class="fl-ks-l"><span>实时功耗</span><em class="fl-ks-muted" id="flPowerUnitTop">W</em></div>
+          <div class="fl-ks-v"><b id="flPowerVal">0</b><span id="flPowerUnit">W</span><i>· <span id="flCoolingSub">风冷 0 台</span> · <span id="flEfficiency">- J/T</span></i><span class="fl-ks-m-sub" id="flEffMobileSub">- J/T</span></div>
         </div>
-
-        <div class="fl-card fl-kpi fl-triage-card">
-          <div class="fl-kpi-top">
-            <span>需要关注</span>
-            <span class="fl-kpi-icon alert"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 4.2 2.9 17a2 2 0 0 0 1.7 3h14.8a2 2 0 0 0 1.7-3L13.7 4.2a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4.5"/><circle cx="12" cy="17" r=".7" fill="currentColor" stroke="none"/></svg></span>
-          </div>
-          <div class="fl-kpi-row">
-            <div class="fl-kpi-val">
-              <span class="big" id="flAttentionCount">0</span>
-              <span class="fl-kpi-unit">台</span>
-            </div>
-            <div class="fl-kpi-side"><span class="fl-kpi-trend danger">待处理</span></div>
-          </div>
-          <div class="fl-triage-grid">
-            <button type="button" class="fl-triage-btn" data-fl-quick="high_temp" style="background:var(--fl-warn-soft);color:var(--fl-warn)">
-              <span class="tl">高温告警</span><span class="tv" id="flHighTemp">0</span>
-            </button>
-            <button type="button" class="fl-triage-btn" data-fl-quick="zero_hash" style="background:var(--fl-err-soft);color:var(--fl-err)">
-              <span class="tl">零算力</span><span class="tv" id="flZeroHash">0</span>
-            </button>
-            <button type="button" class="fl-triage-btn" data-fl-quick="chain_fault" style="background:var(--fl-warn-soft);color:var(--fl-warn)">
-              <span class="tl">掉板故障</span><span class="tv" id="flChainFault">0</span>
-            </button>
-            <button type="button" class="fl-triage-btn" data-fl-quick="offline" style="background:var(--fl-surface-2);color:var(--fl-text-2)">
-              <span class="tl">离线失联</span><span class="tv" id="flOffline">0</span>
-            </button>
+        <div class="fl-ks-item">
+          <div class="fl-ks-l"><span>需要关注</span><em class="fl-ks-red"><span class="fl-ks-full"><span id="flAttentionCount">0</span> 台</span><span class="fl-ks-short"><span id="flAttentionShort">0</span>台</span></em></div>
+          <div class="fl-ks-v fl-ks-mobile-value"><b id="flAttentionMobileCount">0</b><span>台</span></div>
+          <div class="fl-ks-v fl-ks-triage-row">
+            <button type="button" class="fl-ks-triage red" data-fl-quick="zero_hash">零算力 <b id="flZeroHash">0</b></button>
+            <button type="button" class="fl-ks-triage amber" data-fl-quick="high_temp">高温告警 <b id="flHighTemp">0</b></button>
+            <button type="button" class="fl-ks-triage gray" data-fl-quick="offline">离线 <b id="flOffline">0</b></button>
+            <span class="hidden" id="flChainFault">0</span>
+            <span class="fl-ks-m-sub" id="flAlertMobileSub">零算力 0 · 高温 0</span>
           </div>
         </div>
       </section>
@@ -1381,50 +1425,35 @@
       </div>
 
       <!-- MAIN WIDE TABLE CARD -->
-      <section class="fl-card">
-        <div class="fl-panel-head">
-          <div>
-            <div class="fl-panel-title-row"><span class="fl-panel-title">矿机列表</span><span class="fl-panel-count" id="flPanelCount">0</span></div>
-            <div class="fl-panel-sub">默认按 IP 排序：0 算力 → 高温 → 其余，同组内按 IP 升序</div>
-          </div>
-          <div class="fl-panel-actions">
-            <button type="button" class="fl-btn fl-btn-primary" id="flScanBtn">扫描网段</button>
-            <button type="button" class="fl-btn fl-btn-danger hidden" id="flStopScanBtn">停止扫描</button>
-            <button type="button" class="fl-btn" id="flPwdQuickBtn" title="配置蚂蚁/神马/阿瓦隆/冰河/Auradine 默认密码与免密后台">默认密码</button>
-            <button type="button" class="fl-btn" id="flCfgBtn">网段设置</button>
-            <button type="button" class="fl-btn" id="flColumnsBtn" title="选择要显示的列">列表项设置</button>
-            <button type="button" class="fl-btn" id="flRefreshBtn" title="只刷新当前勾选的矿机">↻ 刷新所选</button>
-            <button type="button" class="fl-btn" id="flExportCsvBtn">↓ CSV</button>
-            <button type="button" class="fl-btn" id="flDensityBtn" title="切换表格行高密度">紧凑</button>
-          </div>
-        </div>
-        <div class="fl-toolbar">
+      <section class="fl-card fl-list-card">
+        <div class="fl-panel-top">
+          <div class="fl-toolbar">
           <div class="fl-toolbar-left">
             <div class="fl-seg" id="flBrandSeg">
-              <button type="button" data-fl-brand="all" class="active">全部 <span class="fl-num" id="flCntAll">0</span></button>
+              <button type="button" data-fl-brand="all" class="active">全部型号 <span class="fl-num" id="flCntAll">0</span></button>
               <button type="button" data-fl-brand="antminer">蚂蚁 <span class="fl-num" id="flCntAnt">0</span></button>
               <button type="button" data-fl-brand="whatsminer">神马 <span class="fl-num" id="flCntWm">0</span></button>
               <button type="button" data-fl-brand="avalon">阿瓦隆 <span class="fl-num" id="flCntAv">0</span></button>
+              <button type="button" data-fl-brand="iceriver">冰河 <span class="fl-num" id="flCntIr">0</span></button>
               <button type="button" data-fl-brand="jasminer">茉莉 <span class="fl-num" id="flCntJas">0</span></button>
               <button type="button" data-fl-brand="goldshell">金贝 <span class="fl-num" id="flCntGold">0</span></button>
               <button type="button" data-fl-brand="ipollo">iPollo <span class="fl-num" id="flCntIpollo">0</span></button>
-              <button type="button" data-fl-brand="iceriver">冰河 <span class="fl-num" id="flCntIr">0</span></button>
               <button type="button" data-fl-brand="bitdeer">Bitdeer <span class="fl-num" id="flCntBitdeer">0</span></button>
               <button type="button" data-fl-brand="auradine">Auradine <span class="fl-num" id="flCntAuradine">0</span></button>
               <button type="button" data-fl-brand="generic">通用 <span class="fl-num" id="flCntGen">0</span></button>
-              <select id="flBrandMore" class="fl-more-select" aria-label="更多品牌筛选">
-                <option value="more">更多品牌</option>
+              <select id="flBrandMore" class="fl-more-select" aria-label="更多型号筛选">
+                <option value="more">更多型号 ▾</option>
                 <option value="avalon" data-count-id="flCntAv" data-label="阿瓦隆">阿瓦隆</option>
+                <option value="iceriver" data-count-id="flCntIr" data-label="冰河">冰河</option>
                 <option value="jasminer" data-count-id="flCntJas" data-label="茉莉">茉莉</option>
                 <option value="goldshell" data-count-id="flCntGold" data-label="金贝">金贝</option>
                 <option value="ipollo" data-count-id="flCntIpollo" data-label="iPollo">iPollo</option>
-                <option value="iceriver" data-count-id="flCntIr" data-label="冰河">冰河</option>
                 <option value="bitdeer" data-count-id="flCntBitdeer" data-label="Bitdeer">Bitdeer</option>
                 <option value="auradine" data-count-id="flCntAuradine" data-label="Auradine">Auradine</option>
                 <option value="generic" data-count-id="flCntGen" data-label="通用">通用</option>
               </select>
             </div>
-            <input id="flSearchInput" class="fl-input" style="min-width:220px" placeholder="搜索 IP / 型号 / 矿工名 / 矿池 / 机位..." />
+            <input id="flSearchInput" class="fl-input" style="min-width:180px" placeholder="搜索 IP / 型号 / 矿工名 / 矿池 / 机位..." />
             <select id="flStatusFilter" class="fl-select">
               <option value="all">状态：全部</option>
               <option value="online">仅正常在线</option>
@@ -1435,6 +1464,55 @@
               <option value="chain_fault">仅掉板</option>
               <option value="ip_mismatch">仅 IP/后缀不一致</option>
             </select>
+            <select id="flMobileBrandSelect" class="fl-mobile-brand-select" aria-label="筛选品牌型号">
+              <option value="all">全部型号</option>
+              <option value="antminer">蚂蚁</option>
+              <option value="whatsminer">神马</option>
+              <option value="avalon">阿瓦隆</option>
+              <option value="iceriver">冰河</option>
+              <option value="jasminer">茉莉</option>
+              <option value="goldshell">金贝</option>
+              <option value="ipollo">iPollo</option>
+              <option value="bitdeer">Bitdeer</option>
+              <option value="auradine">Auradine</option>
+              <option value="generic">通用</option>
+            </select>
+          </div>
+          </div>
+          <div class="fl-panel-actions">
+            <button type="button" class="fl-btn fl-btn-primary" id="flReloadStateBtn" title="立即重新拉取最新矿机状态">↻ 刷新数据</button>
+            <button type="button" class="fl-btn" id="flScanBtn">扫描网段</button>
+            <button type="button" class="fl-btn fl-btn-danger hidden" id="flStopScanBtn">停止扫描</button>
+            <button type="button" class="fl-btn" id="flPwdQuickBtn" title="配置蚂蚁/神马/阿瓦隆/冰河/Auradine 默认密码与免密后台">默认密码</button>
+            <button type="button" class="fl-btn" id="flCfgBtn">网段设置</button>
+            <button type="button" class="fl-btn" id="flColumnsBtn" title="选择要显示的列">列表项设置</button>
+            <button type="button" class="fl-btn" id="flRefreshBtn" title="只刷新当前勾选的矿机">↻ 刷新所选</button>
+            <button type="button" class="fl-btn" id="flExportCsvBtn">↓ CSV</button>
+            <button type="button" class="fl-btn" id="flDensityBtn" title="切换表格行高密度">舒适</button>
+            <div class="fl-mobile-more-wrap">
+              <button type="button" class="fl-btn fl-mobile-more-btn" id="flMobileMoreBtn" aria-haspopup="true" aria-expanded="false">更多 ▾</button>
+              <div class="fl-mobile-more-menu hidden" id="flMobileMoreMenu">
+                <button type="button" data-fl-more-trigger="flPwdQuickBtn">默认密码</button>
+                <button type="button" data-fl-more-trigger="flCfgBtn">网段设置</button>
+                <button type="button" data-fl-more-trigger="flColumnsBtn">列表项设置</button>
+                <button type="button" data-fl-more-trigger="flRefreshBtn">刷新所选</button>
+                <button type="button" data-fl-more-trigger="flExportCsvBtn">导出 CSV</button>
+                <button type="button" data-fl-more-trigger="flDensityBtn">切换紧凑/舒适</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <span id="flPanelCount" class="hidden">0</span>
+
+        <div class="fl-selection-row">
+          <div class="fl-sel-left">
+            <span class="fl-sel-text">已选 <b id="flSelBarCount">0</b> 台</span>
+            <button type="button" class="fl-select-zero" id="flSelectZeroBtn">选择全部 0 算力 <span class="n" id="flZeroBtnCount">0</span></button>
+            <span class="fl-sel-note">一键勾选 0 算力矿机，不改动其他已选项</span>
+          </div>
+          <div class="fl-sel-right">
+            <span class="fl-sync-meta" id="flSyncMeta"><span class="fl-sync-dot"></span>自动刷新 2.5 秒 · 最后更新 <b id="flLastUpdated">--:--:--</b></span>
+            <button type="button" class="fl-btn fl-btn-xs" id="flSelClearBtn">取消选择</button>
           </div>
         </div>
 
@@ -1466,15 +1544,16 @@
                 <th class="fl-col-off" data-fl-col="first_seen">首次发现</th>
                 <th class="fl-col-off" data-fl-col="last_error">最后错误</th>
                 <th class="fl-col-off" data-fl-col="updated_at">最后刷新</th>
-                <th class="fl-r" style="padding-right:14px">操作</th>
+                <th class="fl-r" style="padding-right:14px">快捷操作</th>
               </tr>
             </thead>
             <tbody id="flMinerTbody"></tbody>
           </table>
         </div>
+        <div id="flMobileCards" class="fl-mobile-cards"></div>
 
         <div class="fl-footer">
-          <span id="flTableMeta">显示 0 台矿机 · 勾选任意行弹出底部悬浮批量坞 · 点击行查看右侧详情与诊断</span>
+          <span id="flTableMeta">显示 0 台矿机 · 勾选任意行弹出批量操作栏 · 点击行查看右侧详情与诊断</span>
           <span class="fl-num" id="flScanInfo">尚未扫描</span>
         </div>
       </section>
@@ -1828,7 +1907,10 @@
   function applyDensity() {
     const tbl = document.getElementById('flMainTable');
     const btn = document.getElementById('flDensityBtn');
-    if (tbl) tbl.classList.toggle('is-comfortable', !compactMode);
+    if (tbl) {
+      tbl.classList.toggle('is-compact', compactMode);
+      tbl.classList.toggle('is-comfortable', !compactMode);
+    }
     if (btn) btn.textContent = compactMode ? '紧凑' : '舒适';
     localStorage.setItem('aero_fleet_density', compactMode ? 'compact' : 'comfortable');
   }
@@ -1907,6 +1989,8 @@
     document.querySelectorAll('[data-fl-brand]').forEach(b => {
       b.classList.toggle('active', b.dataset.flBrand === filterBrand);
     });
+    const mobile = document.getElementById('flMobileBrandSelect');
+    if (mobile) mobile.value = filterBrand;
     const more = document.getElementById('flBrandMore');
     if (!more) return;
     const extra = !['all', 'antminer', 'whatsminer'].includes(filterBrand);
@@ -1948,6 +2032,34 @@
       syncQuickButtons();
       renderTable();
     };
+    const mobileBrandSel = document.getElementById('flMobileBrandSelect');
+    if (mobileBrandSel) mobileBrandSel.onchange = e => {
+      filterBrand = e.target.value || 'all';
+      syncBrandTabs();
+      renderTable();
+    };
+    (function bindMobileMoreMenu() {
+      const btn = document.getElementById('flMobileMoreBtn');
+      const menu = document.getElementById('flMobileMoreMenu');
+      if (!btn || !menu) return;
+      const close = () => { menu.classList.add('hidden'); btn.setAttribute('aria-expanded', 'false'); };
+      btn.onclick = e => {
+        e.stopPropagation();
+        const open = menu.classList.contains('hidden');
+        menu.classList.toggle('hidden', !open);
+        btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      };
+      menu.onclick = e => {
+        const item = e.target.closest('[data-fl-more-trigger]');
+        if (!item) return;
+        close();
+        const target = document.getElementById(item.getAttribute('data-fl-more-trigger'));
+        if (target) target.click();
+      };
+      document.addEventListener('click', e => {
+        if (!menu.contains(e.target) && e.target !== btn) close();
+      });
+    })();
     document.getElementById('flSearchInput').oninput = e => {
       filterQuery = e.target.value.trim().toLowerCase();
       renderTable();
@@ -1981,6 +2093,24 @@
       renderTable();
     };
     document.getElementById('flSelNoneBtn').onclick = () => { selectedIPs.clear(); renderTable(); };
+    document.getElementById('flSelClearBtn').onclick = () => { selectedIPs.clear(); renderTable(); };
+    document.getElementById('flSelectZeroBtn').onclick = () => {
+      const zeros = filteredMiners().filter(m => minerIPSortRank(m) === 0);
+      if (!zeros.length) { C.toast('当前列表没有 0 算力矿机', true); return; }
+      zeros.forEach(m => selectedIPs.add(m.ip));
+      renderTable();
+      C.toast(`已勾选 ${zeros.length} 台 0 算力矿机`);
+    };
+    document.getElementById('flReloadStateBtn').onclick = async () => {
+      const btn = document.getElementById('flReloadStateBtn');
+      if (btn) btn.disabled = true;
+      try {
+        await fetchState(true);
+        C.toast('矿机数据已刷新');
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    };
 
     document.getElementById('flScanBtn').onclick = async () => {
       const subnets = (fleetConfig && fleetConfig.subnets) || [];
@@ -3118,40 +3248,77 @@
     const sum = fleetState.summary || {};
     const navBadge = document.getElementById('fleetNavCount');
     if (navBadge) navBadge.textContent = String(sum.total || 0);
+    const bottomFleetBadge = document.getElementById('cliBottomFleetCount');
+    if (bottomFleetBadge) {
+      bottomFleetBadge.textContent = String(sum.total || 0);
+      bottomFleetBadge.classList.toggle('hidden', !(Number(sum.total || 0) > 0));
+    }
     if (!mounted) return;
 
     const total = Number(sum.total || 0);
     const attentionCount = (fleetState.miners || []).filter(m => m.status !== 'online').length;
     const attentionEl = document.getElementById('flAttentionCount');
     if (attentionEl) attentionEl.textContent = String(attentionCount);
+    const attentionShortEl = document.getElementById('flAttentionShort');
+    if (attentionShortEl) attentionShortEl.textContent = String(attentionCount);
+    const attentionMobileEl = document.getElementById('flAttentionMobileCount');
+    if (attentionMobileEl) attentionMobileEl.textContent = String(attentionCount);
     const panelCountEl = document.getElementById('flPanelCount');
     if (panelCountEl) panelCountEl.textContent = String(total);
     const onlineLike = Number(sum.online || 0) + Number(sum.warn || 0) + Number(sum.error || 0);
-    const rate = total > 0 ? ((onlineLike * 100) / total).toFixed(1) + '%' : '0%';
+    const rateNum = total > 0 ? ((onlineLike * 100) / total) : 0;
+    const rate = total > 0 ? rateNum.toFixed(1) + '%' : '0%';
+    const rateShort = total > 0 ? Math.round(rateNum) + '%' : '0%';
     document.getElementById('flTotal').textContent = String(total);
     document.getElementById('flOnline').textContent = String(onlineLike);
     document.getElementById('flOnlineRate').textContent = rate;
-    document.getElementById('flBarOk').style.width = total > 0 ? ((sum.online || 0) * 100 / total) + '%' : '0%';
-    document.getElementById('flBarWarn').style.width = total > 0 ? ((sum.warn || 0) * 100 / total) + '%' : '0%';
-    document.getElementById('flBarErr').style.width = total > 0 ? ((sum.error || 0) * 100 / total) + '%' : '0%';
+    const rateSubEl = document.getElementById('flOnlineRateSub');
+    if (rateSubEl) rateSubEl.textContent = rate;
+    const onlineMobEl = document.getElementById('flOnlineMobileSub');
+    if (onlineMobEl) onlineMobEl.textContent = `在线 ${onlineLike} 台 · 在线率 ${rateShort}`;
+    const barOk = document.getElementById('flBarOk');
+    const barWarn = document.getElementById('flBarWarn');
+    const barErr = document.getElementById('flBarErr');
+    if (barOk) barOk.style.width = total > 0 ? ((sum.online || 0) * 100 / total) + '%' : '0%';
+    if (barWarn) barWarn.style.width = total > 0 ? ((sum.warn || 0) * 100 / total) + '%' : '0%';
+    if (barErr) barErr.style.width = total > 0 ? ((sum.error || 0) * 100 / total) + '%' : '0%';
 
     const h = formatTotalTHS(sum.total_hash_ths || 0);
     const hAvg = formatTotalTHS(sum.total_avg_hash_ths || sum.total_hash_ths || 0);
     document.getElementById('flHashVal').textContent = h.val;
     document.getElementById('flHashUnit').textContent = h.unit;
-    document.getElementById('flHashSub').textContent = `平均 ${hAvg.val} ${hAvg.unit}`;
+    const hUnitTop = document.getElementById('flHashUnitTop');
+    if (hUnitTop) hUnitTop.textContent = h.unit;
+    document.getElementById('flHashSub').textContent = `· 平均 ${hAvg.val} ${hAvg.unit}`;
+    const hMob = document.getElementById('flHashMobileSub');
+    if (hMob) hMob.textContent = `均算力 ${hAvg.val} ${hAvg.unit}`;
 
     const pw = formatPower(sum.total_power_w || 0);
     document.getElementById('flPowerVal').textContent = pw.val;
     document.getElementById('flPowerUnit').textContent = pw.unit;
+    const pUnitTop = document.getElementById('flPowerUnitTop');
+    if (pUnitTop) pUnitTop.textContent = pw.unit;
     const eff = (sum.total_power_w > 0 && sum.total_hash_ths > 0) ? (sum.total_power_w / sum.total_hash_ths).toFixed(1) + ' J/T' : '- J/T';
     document.getElementById('flEfficiency').textContent = eff;
-    document.getElementById('flCoolingSub').textContent = `水冷 ${sum.hydro_count || 0} 台 · 风冷 ${sum.air_count || 0} 台`;
+    const effMob = document.getElementById('flEffMobileSub');
+    if (effMob) effMob.textContent = `平均能效 ${eff}`;
+    const hydro = Number(sum.hydro_count || 0), air = Number(sum.air_count || 0);
+    document.getElementById('flCoolingSub').textContent = hydro > 0 && air > 0
+      ? `水冷 ${hydro} 台 · 风冷 ${air} 台`
+      : (hydro > 0 ? `水冷 ${hydro} 台` : `风冷 ${air} 台`);
 
-    document.getElementById('flHighTemp').textContent = String(sum.high_temp_count || 0);
-    document.getElementById('flZeroHash').textContent = String(sum.zero_hash_count || 0);
-    document.getElementById('flChainFault').textContent = String(sum.chain_fault_count || 0);
-    document.getElementById('flOffline').textContent = String(sum.offline || 0);
+    const highTempCnt = Number(sum.high_temp_count || 0);
+    const zeroHashCnt = Number(sum.zero_hash_count || 0);
+    const offlineCnt = Number(sum.offline || 0);
+    document.getElementById('flHighTemp').textContent = String(highTempCnt);
+    document.getElementById('flZeroHash').textContent = String(zeroHashCnt);
+    const chainEl = document.getElementById('flChainFault');
+    if (chainEl) chainEl.textContent = String(sum.chain_fault_count || 0);
+    document.getElementById('flOffline').textContent = String(offlineCnt);
+    const alertMob = document.getElementById('flAlertMobileSub');
+    if (alertMob) alertMob.textContent = `零算力 ${zeroHashCnt} · 高温 ${highTempCnt}`;
+    const lastUpd = document.getElementById('flLastUpdated');
+    if (lastUpd && lastUpdatedTs) lastUpd.textContent = C.fmtClock(lastUpdatedTs);
     const mismatchOption = document.querySelector('#flStatusFilter option[value="ip_mismatch"]');
     if (mismatchOption) mismatchOption.textContent = `仅 IP/后缀不一致 (${sum.worker_ip_mismatch_count || 0})`;
 
@@ -3171,6 +3338,23 @@
       const c = document.getElementById(opt.dataset.countId);
       if (c) opt.textContent = `${opt.dataset.label} ${c.textContent}`;
     });
+    const mobBrandCounts = {
+      all: total, antminer: byBrand.antminer || 0, whatsminer: byBrand.whatsminer || 0,
+      avalon: byBrand.avalon || 0, iceriver: byBrand.iceriver || 0, jasminer: byBrand.jasminer || 0,
+      goldshell: byBrand.goldshell || 0, ipollo: byBrand.ipollo || 0, bitdeer: byBrand.bitdeer || 0,
+      auradine: byBrand.auradine || 0, generic: byBrand.generic || 0
+    };
+    const mobBrandLabels = {
+      all: '全部型号', antminer: '蚂蚁', whatsminer: '神马', avalon: '阿瓦隆', iceriver: '冰河',
+      jasminer: '茉莉', goldshell: '金贝', ipollo: 'iPollo', bitdeer: 'Bitdeer', auradine: 'Auradine', generic: '通用'
+    };
+    const mobBrandSel = document.getElementById('flMobileBrandSelect');
+    if (mobBrandSel) {
+      Array.from(mobBrandSel.options).forEach(opt => {
+        const v = opt.value;
+        if (mobBrandLabels[v]) opt.textContent = `${mobBrandLabels[v]} (${Number(mobBrandCounts[v] || 0)})`;
+      });
+    }
     syncBrandTabs();
 
     // Scan status
@@ -3182,16 +3366,16 @@
     if (sc.running) {
       const pct = sc.total_ips > 0 ? Math.round((sc.scanned_ips * 100) / sc.total_ips) : 0;
       scanInfo.textContent = `扫描中 ${sc.scanned_ips}/${sc.total_ips} (${pct}%) · 已发现 ${sc.found_count} 台`;
-      scanShort.textContent = `扫描 ${pct}%`;
+      if (scanShort) scanShort.textContent = `扫描 ${pct}%`;
     } else if (sc.ended_at_ts) {
       scanInfo.textContent = `上次扫描 ${C.fmtClock(sc.ended_at_ts)} · 扫 ${sc.total_ips} IP 发现 ${sc.found_count} 台`;
-      scanShort.textContent = C.fmtClock(sc.ended_at_ts);
+      if (scanShort) scanShort.textContent = C.fmtClock(sc.ended_at_ts);
     } else if (fleetConfig && fleetConfig.subnets && fleetConfig.subnets.length) {
       scanInfo.textContent = `网段: ${fleetConfig.subnets.join(', ')}`;
-      scanShort.textContent = '就绪';
+      if (scanShort) scanShort.textContent = '就绪';
     } else {
       scanInfo.textContent = '点击「扫描网段」自动探测本机局域网';
-      scanShort.textContent = '待配置';
+      if (scanShort) scanShort.textContent = '待配置';
     }
 
     // Active batch job
@@ -3245,27 +3429,35 @@
     if (faultPopoverIP && !existingSet.has(faultPopoverIP)) hideFaultPopover();
 
     document.getElementById('flSelCount').textContent = String(selectedIPs.size);
+    const selBarEl = document.getElementById('flSelBarCount');
+    if (selBarEl) selBarEl.textContent = String(selectedIPs.size);
+    const zeroBtnCnt = document.getElementById('flZeroBtnCount');
+    const zeroRowCount = rows.filter(m => minerIPSortRank(m) === 0).length;
+    if (zeroBtnCnt) zeroBtnCnt.textContent = String(zeroRowCount);
     document.getElementById('flBatchDock').classList.toggle('hidden', selectedIPs.size === 0);
     document.getElementById('flCheckAll').checked = rows.length > 0 && rows.every(m => selectedIPs.has(m.ip));
-    const mismatchCount = Number((fleetState.summary || {}).worker_ip_mismatch_count || 0);
-    document.getElementById('flTableMeta').textContent = `显示 ${rows.length} / ${totalAll} 台矿机 · IP/后缀不一致 ${mismatchCount} 台 · 勾选任意行弹出底部批量坞 · 点击行查看详情与诊断`;
+    document.getElementById('flTableMeta').textContent = `显示 ${rows.length} / ${totalAll} 台矿机 · 勾选任意行弹出批量操作栏 · 点击行查看右侧详情与诊断`;
 
     const colCount = visibleColumnKeys.size + 2;
     applyFleetColumnVisibility();
     const tb = document.getElementById('flMinerTbody');
+    const mobileWrap = document.getElementById('flMobileCards');
     if (!rows.length) {
       tb.innerHTML = `<tr><td colspan="${colCount}" style="text-align:center;color:var(--fl-muted);padding:38px">暂无符合条件的矿机，点击上方「扫描网段」自动发现局域网内的蚂蚁 / 神马 / 阿瓦隆矿机。</td></tr>`;
+      if (mobileWrap) mobileWrap.innerHTML = `<div style="text-align:center;color:var(--fl-muted);padding:24px 10px;font-size:12px">暂无符合条件的矿机，点击上方「扫描网段」自动发现局域网矿机。</div>`;
       return;
     }
 
     const rankCounts = [0, 0, 0];
     rows.forEach(m => { rankCounts[minerIPSortRank(m)]++; });
     const rankMeta = [
-      { cls: 'zero', name: '零算力', hint: '优先排查 · 已置顶' },
-      { cls: 'hot', name: '高温告警', hint: '关注散热 · 已提前' },
-      { cls: 'normal', name: '运行正常', hint: '其余设备按 IP 排列' }
+      { cls: 'zero', mobCls: 'zero', name: '0 算力', hint: '置顶高亮' },
+      { cls: 'hot', mobCls: 'warn', name: '异常 / 告警', hint: '优先处理' },
+      { cls: 'normal', mobCls: 'ok', name: '运行正常', hint: '' }
     ];
     let lastRank = -1;
+    let lastMobRank = -1;
+    const mobParts = [];
     tb.innerHTML = rows.map(m => {
       const isSel = selectedIPs.has(m.ip);
       const rank = minerIPSortRank(m);
@@ -3273,7 +3465,7 @@
       if (sortField === 'ip' && rank !== lastRank) {
         lastRank = rank;
         const gm = rankMeta[rank];
-        groupHTML = `<tr class="fl-group-row ${gm.cls}"><td colspan="${colCount}"><div class="fl-group-line"><span class="fl-group-dot"></span><span class="fl-group-name">${gm.name}</span><span class="fl-group-count">${rankCounts[rank]} 台</span><span class="fl-group-hint">${gm.hint}</span></div></td></tr>`;
+        groupHTML = `<tr class="fl-group-row ${gm.cls}"><td colspan="${colCount}"><div class="fl-group-line"><span class="fl-group-dot"></span><span class="fl-group-name">${gm.name}</span><span class="fl-group-count">${rankCounts[rank]} 台${gm.hint ? ' · ' + gm.hint : ''}</span></div></td></tr>`;
       }
       const rowCls = [isSel ? 'fl-sel' : '', rank === 0 ? 'fl-row-zero' : (rank === 1 ? 'fl-row-hot' : '')].filter(Boolean).join(' ');
       const pool0 = (m.pools && m.pools[0]) || {};
@@ -3309,6 +3501,52 @@
             ? `<span title="原厂固件未上报实测功率，按型号标称能效估算">~${m.power_watts} W</span><span class="fl-tag-pill" style="margin-left:3px;padding:0 4px;font-size:10px">估</span>`
             : `<span>${m.power_watts} W</span>`)
         : '-';
+      const qaButtonsHTML = `
+          <div class="fl-act-row fl-qa-row">
+            <button type="button" class="fl-qa restart fl-act-reboot" data-ip="${safeIP}" title="重启矿机">重启</button>
+            <button type="button" class="fl-qa locate fl-act-blink${m.blink_on ? ' is-on' : ''}" data-ip="${safeIP}" data-on="${m.blink_on ? '1' : '0'}" title="${m.blink_on ? '关闭点灯' : '开启定位点灯'}">定位</button>
+            <button type="button" class="fl-qa pool fl-act-pool" data-ip="${safeIP}" title="修改矿池">矿池</button>
+            <button type="button" class="fl-qa ip fl-act-net" data-ip="${safeIP}"${canNet ? '' : ' disabled'} title="${canNet ? '设置 IP / DNS / 网关' : '该品牌暂不支持远程网络配置'}">IP</button>
+            <button type="button" class="fl-qa more fl-act-more" data-ip="${safeIP}" title="更多信息" aria-label="更多信息"><span class="fl-qa-more-dots">⋯</span><span class="fl-qa-more-label">详情</span></button>
+          </div>`;
+
+      if (mobileWrap) {
+        if (sortField === 'ip' && rank !== lastMobRank) {
+          lastMobRank = rank;
+          const gm = rankMeta[rank];
+          mobParts.push(`<div class="fl-m-group-label ${gm.mobCls}">${gm.name}<span>${rankCounts[rank]} 台${gm.hint ? ' · ' + gm.hint : ''}</span></div>`);
+        }
+        const mCardCls = ['fl-m-card', isSel ? 'fl-sel' : '', rank === 0 ? 'zero' : (rank === 1 ? 'warn' : '')].filter(Boolean).join(' ');
+        const rtVal = Number(m.hashrate_rt || 0).toFixed(2) + ' ' + C.esc(m.hash_unit || 'TH/s');
+        const hashCls = rank === 0 ? 'red' : (rank === 1 ? 'amber' : '');
+        const tAvg = Number(m.temp_chip_avg || 0);
+        const tMax = Number(m.temp_chip_max || 0);
+        const tempStr = tAvg > 0 ? `${tAvg.toFixed(0)}° / ${tMax.toFixed(0)}°` : (tMax > 0 ? `${tMax.toFixed(0)}°` : '—');
+        const pwrStr = m.power_watts > 0 ? `${m.power_estimated ? '~' : ''}${m.power_watts} W` : '—';
+        const isOffline = m.status === 'offline';
+        const lastSeenTs = m.updated_at_ts || m.last_seen_at_ts || 0;
+        const lastSeenStr = lastSeenTs > 0 ? C.fmtClock(lastSeenTs) : '—';
+        const stat3 = isOffline ? `<span class="fl-m-stat"><span class="fl-m-stat-k">最后在线</span><b>${C.esc(lastSeenStr)}</b></span>` : `<span class="fl-m-stat"><span class="fl-m-stat-k">功耗</span><b>${pwrStr}</b></span>`;
+        mobParts.push(`<div class="${mCardCls}" data-ip="${safeIP}">
+          <div class="fl-m-top">
+            <div>
+              <div class="fl-m-title" onclick="event.stopPropagation()">
+                <input type="checkbox" class="fl-row-chk" data-ip="${safeIP}" style="width:auto;cursor:pointer"${isSel ? ' checked' : ''} />
+                <a href="${C.esc(webHref)}" target="_blank" rel="noopener" class="fl-num" style="color:var(--fl-accent);font-weight:700;text-decoration:none">${safeIP}</a>${netBadge}${suffixBadge}${blinkDot}
+              </div>
+              <div class="fl-m-meta">${brandBadgeHTML(m.brand)}<span>${C.esc(m.model || '-')}</span>${m.tag ? `<span>· 机位 ${C.esc(m.tag)}</span>` : ''}</div>
+            </div>
+            <div>${statusCell}</div>
+          </div>
+          <div class="fl-m-stats">
+            <span class="fl-m-stat"><span class="fl-m-stat-k">实时算力</span><b class="${hashCls}">${rtVal}</b></span>
+            <span class="fl-m-stat"><span class="fl-m-stat-k">温度</span><b>${tempStr}</b></span>
+            ${stat3}
+          </div>
+          ${hasFault ? `<div class="fl-m-fault">${faultBriefHintHTML(m)}</div>` : ''}
+          <div class="fl-m-qa-wrap" onclick="event.stopPropagation()">${qaButtonsHTML}</div>
+        </div>`);
+      }
 
       return groupHTML + `<tr class="${rowCls}" data-ip="${safeIP}">
         <td style="padding-left:14px" onclick="event.stopPropagation()">
@@ -3342,40 +3580,38 @@
         <td class="fl-col-off" data-fl-col="first_seen"><span class="fl-num" style="color:var(--fl-text-2);white-space:nowrap">${m.first_seen_ts ? C.esc(C.fmtStamp(m.first_seen_ts)) : '-'}</span></td>
         <td class="fl-col-off" data-fl-col="last_error">${lastErrorCellHTML(m)}</td>
         <td class="fl-col-off" data-fl-col="updated_at"><span class="fl-num" style="color:var(--fl-text-2);white-space:nowrap">${m.updated_at_ts ? C.esc(C.fmtStamp(m.updated_at_ts)) : '-'}</span></td>
-        <td class="fl-r" style="padding-right:14px" onclick="event.stopPropagation()">
-          <div class="fl-act-row">
-            <button type="button" class="fl-btn fl-btn-soft fl-btn-xs fl-act-pool" data-ip="${safeIP}">改池</button>
-            ${canNet ? `<button type="button" class="fl-btn fl-btn-xs fl-act-net" data-ip="${safeIP}" title="设置 IP / DNS / 网关">🌐</button>` : ''}
-            <button type="button" class="fl-btn fl-btn-xs fl-act-blink" data-ip="${safeIP}" data-on="${m.blink_on ? '1' : '0'}" title="${m.blink_on ? '关闭点灯' : '开启定位点灯'}">💡</button>
-            <button type="button" class="fl-btn fl-btn-xs fl-act-reboot" data-ip="${safeIP}" title="重启矿机">↻</button>
-            <button type="button" class="fl-btn fl-btn-xs fl-act-more" data-ip="${safeIP}" title="详情与诊断">⋯</button>
-          </div>
-        </td>
+        <td class="fl-r" style="padding-right:14px" onclick="event.stopPropagation()">${qaButtonsHTML}</td>
       </tr>`;
     }).join('');
+    if (mobileWrap) mobileWrap.innerHTML = mobParts.join('');
 
     applyFleetColumnVisibility();
-    tb.querySelectorAll('tr[data-ip]').forEach(tr => {
-      tr.onclick = () => openDrawer(tr.dataset.ip);
-    });
-    tb.querySelectorAll('.fl-row-chk').forEach(chk => {
-      chk.onchange = () => {
-        if (chk.checked) selectedIPs.add(chk.dataset.ip);
-        else selectedIPs.delete(chk.dataset.ip);
-        renderTable();
-      };
-    });
-    tb.querySelectorAll('.fl-fault-trigger').forEach(el => {
-      el.onmouseenter = () => showFaultPopover(el.dataset.faultIp, el);
-      el.onmouseleave = scheduleHideFaultPopover;
-    });
-    tb.querySelectorAll('.fl-act-pool').forEach(btn => { btn.onclick = () => openPoolModal([btn.dataset.ip]); });
-    tb.querySelectorAll('.fl-act-net').forEach(btn => { btn.onclick = () => openNetworkModal(btn.dataset.ip); });
-    tb.querySelectorAll('.fl-act-blink').forEach(btn => {
-      btn.onclick = () => runBatchAction([btn.dataset.ip], btn.dataset.on === '1' ? 'blink_off' : 'blink_on', false);
-    });
-    tb.querySelectorAll('.fl-act-reboot').forEach(btn => { btn.onclick = () => runBatchAction([btn.dataset.ip], 'reboot', true); });
-    tb.querySelectorAll('.fl-act-more').forEach(btn => { btn.onclick = () => openDrawer(btn.dataset.ip); });
+    const bindRowScope = (scope) => {
+      if (!scope) return;
+      scope.querySelectorAll('tr[data-ip], .fl-m-card[data-ip]').forEach(el => {
+        el.onclick = () => openDrawer(el.dataset.ip);
+      });
+      scope.querySelectorAll('.fl-row-chk').forEach(chk => {
+        chk.onchange = () => {
+          if (chk.checked) selectedIPs.add(chk.dataset.ip);
+          else selectedIPs.delete(chk.dataset.ip);
+          renderTable();
+        };
+      });
+      scope.querySelectorAll('.fl-fault-trigger').forEach(el => {
+        el.onmouseenter = () => showFaultPopover(el.dataset.faultIp, el);
+        el.onmouseleave = scheduleHideFaultPopover;
+      });
+      scope.querySelectorAll('.fl-act-pool').forEach(btn => { btn.onclick = () => openPoolModal([btn.dataset.ip]); });
+      scope.querySelectorAll('.fl-act-net').forEach(btn => { btn.onclick = () => { if (!btn.disabled) openNetworkModal(btn.dataset.ip); }; });
+      scope.querySelectorAll('.fl-act-blink').forEach(btn => {
+        btn.onclick = () => runBatchAction([btn.dataset.ip], btn.dataset.on === '1' ? 'blink_off' : 'blink_on', false);
+      });
+      scope.querySelectorAll('.fl-act-reboot').forEach(btn => { btn.onclick = () => runBatchAction([btn.dataset.ip], 'reboot', true); });
+      scope.querySelectorAll('.fl-act-more').forEach(btn => { btn.onclick = () => openDrawer(btn.dataset.ip); });
+    };
+    bindRowScope(tb);
+    bindRowScope(mobileWrap);
   }
 
   async function fetchState() {
@@ -3386,6 +3622,7 @@
       fleetConfig = d.config;
       tunnelMappings = d.mappings || [];
       localLanIP = d.local_lan_ip || '';
+      lastUpdatedTs = Date.now();
       renderAll();
     } catch {}
   }

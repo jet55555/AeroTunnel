@@ -66,6 +66,73 @@ func TestUpdateSourcesDefaultChain(t *testing.T) {
 	}
 }
 
+func TestUpdateSourcesTestChannelIsolation(t *testing.T) {
+	oldManifest, oldFallback, oldMirrors := DefaultManifestURL, DefaultFallbackManifestURL, DefaultPublicMirrors
+	t.Cleanup(func() {
+		DefaultManifestURL = oldManifest
+		DefaultFallbackManifestURL = oldFallback
+		DefaultPublicMirrors = oldMirrors
+	})
+	DefaultManifestURL = "https://45.197.150.11/aerotunnel/test/latest.json"
+	DefaultFallbackManifestURL = "http://45.197.150.11/aerotunnel/test/latest-http.json"
+	DefaultPublicMirrors = "off"
+	t.Setenv("AEROTUNNEL_MIRRORS", "")
+	t.Setenv("AEROTUNNEL_VPS_MANIFEST", "")
+
+	if got := mirrorPrefixes(); len(got) != 0 {
+		t.Fatalf("test channel must disable public mirrors, got %v", got)
+	}
+	fb := fallbackManifestURLs()
+	if len(fb) != 1 || fb[0] != "http://45.197.150.11/aerotunnel/test/latest-http.json" {
+		t.Fatalf("test channel fallback = %v", fb)
+	}
+
+	sources := UpdateSources(DefaultManifestURL, "")
+	if len(sources) != 2 {
+		t.Fatalf("test channel should expose only HTTPS test + HTTP test fallback, got %+v", sources)
+	}
+	if sources[0].Name != "direct" || sources[0].ManifestURL != "https://45.197.150.11/aerotunnel/test/latest.json" {
+		t.Fatalf("unexpected test channel primary: %+v", sources[0])
+	}
+	if sources[1].Name != "vps-fallback" || !sources[1].Fallback || sources[1].ManifestURL != "http://45.197.150.11/aerotunnel/test/latest-http.json" {
+		t.Fatalf("unexpected test channel fallback: %+v", sources[1])
+	}
+	for _, s := range sources {
+		lower := strings.ToLower(s.ManifestURL)
+		if strings.Contains(lower, "github") || strings.Contains(lower, "gh-proxy") || strings.Contains(lower, "ghfast") || strings.Contains(lower, "ghproxy") ||
+			lower == "https://45.197.150.11/aerotunnel/latest.json" || lower == "http://45.197.150.11/aerotunnel/latest-http.json" {
+			t.Fatalf("test channel leaked production source: %+v", s)
+		}
+	}
+}
+
+func TestFetchManifestAutoTestChannelUsesTestFallback(t *testing.T) {
+	oldManifest, oldFallback, oldMirrors := DefaultManifestURL, DefaultFallbackManifestURL, DefaultPublicMirrors
+	t.Cleanup(func() {
+		DefaultManifestURL = oldManifest
+		DefaultFallbackManifestURL = oldFallback
+		DefaultPublicMirrors = oldMirrors
+	})
+	vps := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(Manifest{Version: "2.0.4"})
+	}))
+	defer vps.Close()
+	DefaultManifestURL = "http://127.0.0.1:1/test/latest.json"
+	DefaultFallbackManifestURL = vps.URL + "/test/latest-http.json"
+	DefaultPublicMirrors = "off"
+	t.Setenv("AEROTUNNEL_MIRRORS", "")
+	t.Setenv("AEROTUNNEL_VPS_MANIFEST", "")
+
+	res := FetchManifestAuto(context.Background(), DefaultManifestURL, "2.0.3", "AeroTunnel-Test")
+	if !res.OK || !res.UpdateAvailable || res.LatestVersion != "2.0.4" {
+		t.Fatalf("test channel fallback failed: %+v", res)
+	}
+	if res.Source != "vps-fallback" {
+		t.Fatalf("source = %q, want vps-fallback", res.Source)
+	}
+}
+
 func TestFetchManifestAutoFallsBackToMirror(t *testing.T) {
 	oldDefault := DefaultManifestURL
 	DefaultManifestURL = "http://127.0.0.1:1/latest.json"

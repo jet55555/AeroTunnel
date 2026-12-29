@@ -99,6 +99,57 @@ func TestNormalizeConfigDefaultsAndValidation(t *testing.T) {
 	}
 }
 
+func TestNormalizeConfigWorkDirDefaultsToExeDir(t *testing.T) {
+	dir := t.TempDir()
+	exeDir := filepath.Join(dir, "bin")
+	exePath := filepath.Join(exeDir, "SRBMiner-MULTI.exe")
+
+	cfg := validConfig(dir)
+	cfg.Miners[0].ExePath = exePath
+	cfg.Miners[0].WorkDir = ""
+	cfg.Miners[0].ConfigPath = ""
+	if err := NormalizeConfig(&cfg); err != nil {
+		t.Fatalf("blank work_dir rejected: %v", err)
+	}
+	if cfg.Miners[0].WorkDir != exeDir {
+		t.Fatalf("blank work_dir = %q, want exe dir %q", cfg.Miners[0].WorkDir, exeDir)
+	}
+	if cfg.Miners[0].ConfigPath != filepath.Join(exeDir, "config.json") {
+		t.Fatalf("default config path = %q", cfg.Miners[0].ConfigPath)
+	}
+
+	cfg2 := validConfig(dir)
+	cfg2.Miners[0].ExePath = exePath
+	cfg2.Miners[0].WorkDir = ""
+	cfg2.Miners[0].ConfigPath = filepath.Join(exeDir, "custom.json")
+	if err := NormalizeConfig(&cfg2); err != nil {
+		t.Fatalf("custom config under defaulted exe dir rejected: %v", err)
+	}
+	if cfg2.Miners[0].WorkDir != exeDir || cfg2.Miners[0].ConfigPath != filepath.Join(exeDir, "custom.json") {
+		t.Fatalf("defaulted workdir/custom config mismatch: %+v", cfg2.Miners[0])
+	}
+
+	cfg3 := validConfig(dir)
+	cfg3.Miners[0].ExePath = exePath
+	cfg3.Miners[0].WorkDir = ""
+	cfg3.Miners[0].ConfigPath = filepath.Join(dir, "outside.json")
+	if err := NormalizeConfig(&cfg3); err == nil {
+		t.Fatal("config outside defaulted work_dir accepted")
+	}
+
+	// Explicitly provided work_dir is still honored (multi-instance use case).
+	cfg4 := validConfig(dir)
+	explicit := filepath.Join(dir, "instance-2")
+	cfg4.Miners[0].ExePath = exePath
+	cfg4.Miners[0].WorkDir = explicit
+	if err := NormalizeConfig(&cfg4); err != nil {
+		t.Fatalf("explicit work_dir rejected: %v", err)
+	}
+	if cfg4.Miners[0].WorkDir != explicit || !strings.HasPrefix(cfg4.Miners[0].ConfigPath, explicit+string(filepath.Separator)) {
+		t.Fatalf("explicit work_dir not honored: %+v", cfg4.Miners[0])
+	}
+}
+
 func TestLoadConfigAndNoTokenLeakInErrors(t *testing.T) {
 	dir := t.TempDir()
 	cfg := validConfig(dir)

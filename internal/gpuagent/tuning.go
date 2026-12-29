@@ -39,7 +39,7 @@ func (a *Agent) probeGPUs(ctx context.Context) ([]gpucontrol.GPUDevice, []string
 
 func hasAnyTuningCap(d gpucontrol.GPUDevice) bool {
 	c := d.TuningCaps
-	for _, r := range []*gpucontrol.TuningRange{c.PowerLimit, c.Fan, c.CoreClockOffset, c.MemClockOffset} {
+	for _, r := range []*gpucontrol.TuningRange{c.PowerLimit, c.Fan, c.CoreClockOffset, c.MemClockOffset, c.CoreClockLock, c.MemClockLock} {
 		if r != nil && r.Supported {
 			return true
 		}
@@ -164,6 +164,24 @@ func validateTuningCaps(device gpucontrol.GPUDevice, req gpucontrol.TuningApplyR
 			return "", "out_of_range", fmt.Sprintf("显存频率偏移超出允许范围（%d 到 %d MHz）", r.Min, r.Max)
 		}
 	}
+	if req.CoreClockLockMHz != nil {
+		r := caps.CoreClockLock
+		if !addBackend(r, "核心锁频") {
+			return "", code, message
+		}
+		if *req.CoreClockLockMHz < r.Min || *req.CoreClockLockMHz > r.Max {
+			return "", "out_of_range", fmt.Sprintf("核心锁频超出允许范围（%d 到 %d MHz）", r.Min, r.Max)
+		}
+	}
+	if req.MemClockLockMHz != nil {
+		r := caps.MemClockLock
+		if !addBackend(r, "显存锁频") {
+			return "", code, message
+		}
+		if *req.MemClockLockMHz < r.Min || *req.MemClockLockMHz > r.Max {
+			return "", "out_of_range", fmt.Sprintf("显存锁频超出允许范围（%d 到 %d MHz）", r.Min, r.Max)
+		}
+	}
 	if len(backends) == 0 {
 		return "", "invalid_params", "至少需要一项调参参数"
 	}
@@ -241,16 +259,27 @@ func (a *Agent) applyTuning(ctx context.Context, req gpucontrol.TuningApplyReque
 	if req.MemOffsetMHz != nil && baseline.MemOffsetMHz == nil {
 		return tuneResult(a.hostID, req.DeviceID, gpucontrol.ResultFailed, "baseline_unavailable", "无法读取当前显存频率偏移，已拒绝调参", false)
 	}
+	// Clock locks cannot be read back through the probe CSV. Restoring a lock
+	// baseline issues the backend reset flags (-rgc/-rmc) so the GPU returns
+	// to driver-default clock control instead of keeping the AeroTunnel lock.
+	if req.CoreClockLockMHz != nil {
+		baseline.CoreClockReset = true
+	}
+	if req.MemClockLockMHz != nil {
+		baseline.MemClockReset = true
+	}
 	if err := a.state.SetBaseline(req.DeviceID, baseline); err != nil {
 		return tuneResult(a.hostID, req.DeviceID, gpucontrol.ResultFailed, "state_save_failed", "保存调参基线失败", false)
 	}
 
 	tuneReq := TuningRequest{
-		PowerLimitWatts: req.PowerLimitWatts,
-		FanMode:         req.FanMode,
-		FanPercent:      req.FanPercent,
-		CoreOffsetMHz:   req.CoreOffsetMHz,
-		MemOffsetMHz:    req.MemOffsetMHz,
+		PowerLimitWatts:  req.PowerLimitWatts,
+		FanMode:          req.FanMode,
+		FanPercent:       req.FanPercent,
+		CoreOffsetMHz:    req.CoreOffsetMHz,
+		MemOffsetMHz:     req.MemOffsetMHz,
+		CoreClockLockMHz: req.CoreClockLockMHz,
+		MemClockLockMHz:  req.MemClockLockMHz,
 	}
 	applyCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	err := backend.Apply(applyCtx, req.DeviceID, tuneReq)

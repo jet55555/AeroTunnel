@@ -97,6 +97,11 @@ func (h *GPUControlHub) preflightLocked(now int64, agentID, action string, rawTa
 	if !gpucontrol.IsAllowedAction(action) {
 		return gpuPreflightResult{}, newGPUAPIError(400, "invalid_action", "不支持的 GPU 动作")
 	}
+	resolvedParams, err := gpucontrol.ResolveOperationParams(action, params)
+	if err != nil {
+		return gpuPreflightResult{}, newGPUAPIError(400, "invalid_params", err.Error())
+	}
+	params = resolvedParams
 	targets, err := gpucontrol.NormalizeTargets(action, rawTargets)
 	if err != nil {
 		return gpuPreflightResult{}, newGPUAPIError(400, "invalid_targets", err.Error())
@@ -213,7 +218,7 @@ func (h *GPUControlHub) preflightLocked(now int64, agentID, action string, rawTa
 			} else if !host.Capabilities.MinerControl {
 				return blocked("capability_unsupported", "目标主机不支持矿工进程控制")
 			}
-		case gpucontrol.ActionTunePower, gpucontrol.ActionTuneFan, gpucontrol.ActionTuneClocks, gpucontrol.ActionTuneReset:
+		case gpucontrol.ActionTunePower, gpucontrol.ActionTuneFan, gpucontrol.ActionTuneClocks, gpucontrol.ActionTuneProfile, gpucontrol.ActionTuneReset:
 			var dev *gpucontrol.GPUDevice
 			for i := range host.GPUs {
 				if host.GPUs[i].DeviceID == t.DeviceID {
@@ -273,6 +278,43 @@ func checkDeviceTuningCaps(dev *gpucontrol.GPUDevice, action string, params gpuc
 			}
 		}
 		return "", ""
+	case gpucontrol.ActionTuneProfile:
+		if params.Watts != nil {
+			if code, reason := rangeCheck(caps.PowerLimit, int64(*params.Watts), "功耗墙"); code != "" {
+				return code, reason
+			}
+		}
+		if params.FanMode != "" {
+			if caps.Fan == nil || !caps.Fan.Supported {
+				return "capability_unsupported", "目标 GPU 不支持调整风扇"
+			}
+			if params.FanMode == "manual" && params.FanPercent != nil {
+				if code, reason := rangeCheck(caps.Fan, int64(*params.FanPercent), "风扇转速"); code != "" {
+					return code, reason
+				}
+			}
+		}
+		if params.CoreOffsetMHz != nil {
+			if code, reason := rangeCheck(caps.CoreClockOffset, int64(*params.CoreOffsetMHz), "核心频率偏移"); code != "" {
+				return code, reason
+			}
+		}
+		if params.MemOffsetMHz != nil {
+			if code, reason := rangeCheck(caps.MemClockOffset, int64(*params.MemOffsetMHz), "显存频率偏移"); code != "" {
+				return code, reason
+			}
+		}
+		if params.CoreClockLockMHz != nil {
+			if code, reason := rangeCheck(caps.CoreClockLock, int64(*params.CoreClockLockMHz), "核心锁频"); code != "" {
+				return code, reason
+			}
+		}
+		if params.MemClockLockMHz != nil {
+			if code, reason := rangeCheck(caps.MemClockLock, int64(*params.MemClockLockMHz), "显存锁频"); code != "" {
+				return code, reason
+			}
+		}
+		return "", ""
 	case gpucontrol.ActionTuneReset:
 		return "", ""
 	}
@@ -314,6 +356,11 @@ func (h *GPUControlHub) CreateOperation(actor, agentID, action string, targets [
 	if !gpucontrol.IsAllowedAction(action) {
 		return nil, false, newGPUAPIError(400, "invalid_action", "不支持的 GPU 动作")
 	}
+	resolvedParams, err := gpucontrol.ResolveOperationParams(action, params)
+	if err != nil {
+		return nil, false, newGPUAPIError(400, "invalid_params", err.Error())
+	}
+	params = resolvedParams
 	normTargets, err := gpucontrol.NormalizeTargets(action, targets)
 	if err != nil {
 		return nil, false, newGPUAPIError(400, "invalid_targets", err.Error())

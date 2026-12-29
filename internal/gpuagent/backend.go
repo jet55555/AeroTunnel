@@ -14,11 +14,13 @@ var (
 
 // TuningRequest is the validated change set passed to a TuningBackend.
 type TuningRequest struct {
-	PowerLimitWatts *int64
-	FanMode         string
-	FanPercent      *int64
-	CoreOffsetMHz   *int64
-	MemOffsetMHz    *int64
+	PowerLimitWatts  *int64
+	FanMode          string
+	FanPercent       *int64
+	CoreOffsetMHz    *int64
+	MemOffsetMHz     *int64
+	CoreClockLockMHz *int64
+	MemClockLockMHz  *int64
 }
 
 // TuningBackend abstracts GPU vendor tools. Probe is read-only; Apply/Restore
