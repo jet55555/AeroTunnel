@@ -25,7 +25,7 @@ import (
 )
 
 // AppVersion can be overridden at build time with -ldflags "-X main.AppVersion=x.y.z".
-var AppVersion = "2.0.7"
+var AppVersion = "2.0.8"
 
 func main() {
 	cfgPath := flag.String("config", "data/server-config.json", "服务端配置文件路径")
@@ -193,6 +193,26 @@ func main() {
 
 	renewStopCh := make(chan struct{})
 	defer close(renewStopCh)
+
+	// Periodic fault-history maintenance: rotate/compact retention and close
+	// open episodes left behind by stale or removed agents even when no new
+	// snapshot arrives.
+	go func() {
+		ticker := time.NewTicker(server.FaultMaintenanceInterval)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-renewStopCh:
+				return
+			case <-ticker.C:
+				if hub := ts.FaultHub(); hub != nil {
+					if err := hub.Maintain(time.Now().UnixMilli()); err != nil {
+						logger.Warn("fault", "故障历史定期维护失败: %v", err)
+					}
+				}
+			}
+		}
+	}()
 
 	var httpSrv *http.Server
 	if cfg.Web.Enabled {

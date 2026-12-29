@@ -26,6 +26,9 @@ var ServerGPUControlJS []byte
 //go:embed server_gpu_presets.js
 var ServerGPUPresetsJS []byte
 
+//go:embed server_fault_control.js
+var ServerFaultControlJS []byte
+
 //go:embed server_license.js
 var ServerLicenseJS []byte
 

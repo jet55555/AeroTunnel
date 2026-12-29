@@ -226,6 +226,12 @@ func (p *PanelServer) route(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write(web.ServerFleetControlJS)
 		return
 	}
+	if path == "/assets/server_fault_control.js" {
+		w.Header().Set("Content-Type", "application/javascript; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-store")
+		_, _ = w.Write(web.ServerFaultControlJS)
+		return
+	}
 	if path == "/assets/server_gpu_control.js" {
 		w.Header().Set("Content-Type", "application/javascript; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-store")
@@ -302,6 +308,18 @@ func (p *PanelServer) route(w http.ResponseWriter, r *http.Request) {
 		p.handleFaultOverview(w, r)
 	case path == "/api/faults/detail" && r.Method == http.MethodGet:
 		p.handleFaultDetail(w, r)
+	case path == "/api/faults/history" && r.Method == http.MethodGet:
+		p.handleFaultHistory(w, r)
+	case path == "/api/faults/history/stats" && r.Method == http.MethodGet:
+		p.handleFaultHistoryStats(w, r)
+	case path == "/api/faults/history.csv" && r.Method == http.MethodGet:
+		p.handleFaultHistoryCSV(w, r)
+	case path == "/api/faults/manual" && r.Method == http.MethodPost:
+		p.handleFaultManual(w, r)
+	case path == "/api/faults/manual/update" && r.Method == http.MethodPost:
+		p.handleFaultManualUpdate(w, r)
+	case path == "/api/faults/manual/audit" && r.Method == http.MethodGet:
+		p.handleFaultManualAudit(w, r)
 	case path == "/api/rules" && r.Method == http.MethodGet:
 		p.handleListRules(w, r)
 	case path == "/api/rules" && r.Method == http.MethodPost:

@@ -56,6 +56,7 @@
 - **矿场故障 Webhook 告警（v1.6.17）**：运维告警设置可选开启严重/警告故障通知（默认关闭）；新故障推送一次、持续不重复、恢复/过期发恢复通知、冷却期内防抖；待配置等 info 不告警，只通知不处置设备。
 - **GPU 矿工实例/模板编辑与工作目录简化（v2.0.5）**：本机矿工实例和网关本地模板均支持编辑/取消编辑；模板矿池地址/钱包/密码保持只写不回显、留空保持原值；`work_dir` 改为可选，留空默认取 `exe_path` 所在目录。
 
+- **故障监测改版与故障历史混合存储（v2.0.8）**：服务端新增权威故障历史 `data/fault-history.ndjson`（追加写/0600/崩溃截断尾行恢复/默认 90 天最多 5 万条轮转）与人工登记实际故障（绑定当前/历史事件或独立巡检，记录分类/部件/备注/处置状态/操作人，支持 `POST /api/faults/manual/update` 编辑/追加补录并保留不可变 `manual_edit` 审计、`GET /api/faults/manual/audit` 查询）；服务端每 10 分钟自动维护，关闭过期代理遗留的进行中事件并按保留策略轮转压缩；FaultHub 自动对比快照开启/关闭事件并幂等合并客户端增量事件批次；新增管理员会话接口 `GET /api/faults/history`（筛选/分页/事件/按矿机聚合）、`GET /api/faults/history/stats`、`POST /api/faults/manual`、`GET /api/faults/history.csv`，保留既有故障汇总/详情/客户端回填接口兼容；客户端新增 `data/fault-history.ndjson` 本地近期缓冲（默认 14 天、可配 7–30 天、限长轮转）与离线队列，摘要携带 `events`（≤50/批、`omitempty`）上报并在 ack 后清理，兼容旧服务端/旧客户端，本地控制台新增只读 `GET /api/fleet/faults/history` 与群控页可折叠本地缓冲/上报队列面板；默认「当前故障矿机」只列活跃故障并隐藏正常矿机，行内展开单机历史与最近人工确认，历史视图提供近 30 天高频复发榜、人工确诊实际故障分布、事件明细/按矿机聚合切换与手动登记/编辑补录弹窗。详见 [docs/FAULT-HINTS.md](docs/FAULT-HINTS.md)。
 - **服务端 GPU 主机列表优化（v2.0.7）**：紧凑表格新增型号聚合/最高温功耗、总算力与份额、模板/矿池、相对上报时间等列；默认异常置顶并支持表头排序；展开区改为逐卡遥测微表与矿工明细；同步增强卡片视图并修复桌面 `.gpu-card-metrics` 样式缺失。纯前端改动，不改后端 API/协议/门禁。
 - **GPU 一行参数调参、nvidia-smi 锁频与 hashrate.no 预设（v2.0.6）**：服务端 GPU 工作台新增 `tune_profile` 一行参数调参（支持 lolMiner/Rigel/key=value 写法，实时预览并标记当前驱动支持项，可一键仅提取支持项），单卡与批量均可；`nvidia-smi` 新增 `-lgc/-lmc` 核心/显存锁频与 `-rgc/-rmc` 基线恢复；内置 hashrate.no 离线预设（RTX 3060~5090 × CFX/RVN/ERG/XEL/ETC/NEXA/ALPH）按型号/币种筛选一键填入；主机列表/卡片与批量栏新增启动矿工、重启矿工、重启主机快捷按钮，继续走服务端预检与风险确认。
 - **客户端菜单与 GPU 矿工参数交互（v2.0.4）**：「服务端群控」文案统一为「ASIC群控」（移动端底部导航为「ASIC」）；矿工启动参数支持空格/换行分隔与引号包裹含空格路径，占位示例去除钱包/矿池等敏感内容。
@@ -111,6 +112,7 @@ ATTP-TLS / Mux 多路复用、接入码一键导入、本地监听端口映射�
 
 ## 主要版本与升级记录
 
+- **v2.0.8 故障监测改版与历史混合存储**：服务端 `data/fault-history.ndjson` 权威历史（追加写/0600/截断尾行恢复/90 天与 5 万条轮转）与 `FaultHub` 快照自动开关事件；`GET /api/faults/history`、`/api/faults/history/stats`、`POST /api/faults/manual`、`GET /api/faults/history.csv`；客户端 `data/fault-history.ndjson` 本地缓冲（7–30 天/限长轮转）与离线队列，增量事件批次随摘要上报并幂等去重；前端抽出 `server_fault_control.js`，默认仅列当前故障、单机历史时间线、人工登记弹窗、历史复发榜/确诊分布/聚合与筛选分页；旧服务端/旧客户端与 `fault_outcomes` 保持兼容。
 - **v2.0.0 服务端矿场群控 Stage A**：新增共享 `internal/fleetcontrol` 协议、服务端 `FleetControlHub` 与客户端 `ControlAgent`；一次性接入码（仅哈希）、Ed25519 服务端 challenge 双向验签、默认关闭的本地开关、白名单库存、只读刷新（单任务 100 台/10 分钟/代理串行）、逐台结果、幂等回执、离线过期与审计持久化；新增后台「矿场群控」与客户端本地「服务端群控接入」页签。旧故障上报链路保持兼容。本阶段不部署、不开放任何矿机写动作。
 - **v1.6.17 矿场故障 Webhook 告警**：可选 `fault_notify` 复用现有运维告警 Webhook；仅 error/warn 主要故障，去重/恢复/冷却/失败重试，info 不告警，通知脱敏且不控制设备。
 - **v1.6.16 服务端矿场故障只读汇聚**：客户端 reporter 经加密 Mux 私有控制流上报脱敏摘要（默认 60s；支持 `disable_fault_report`、`fault_report_interval_sec`、`site_id`），PSK/钱包/矿池 URL/日志不上行；服务端 `FaultHub` 校验聚合、5 分钟过期、持久化 `data/fault-hub.json`；管理后台只读故障页签和鉴权 API，人工实际原因幂等汇聚；真实回环端到端模拟与全量回归。

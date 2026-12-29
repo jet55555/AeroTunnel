@@ -41,6 +41,9 @@ type AgentSnapshot struct {
 	Sequence      uint64       `json:"sequence,omitempty"`
 	Miners        []AgentMiner `json:"miners"`
 	Outcomes      []Outcome    `json:"outcomes,omitempty"`
+	// Events is the v2.0.8 incremental event batch (max 50 per snapshot).
+	// It is omitempty so old servers/client snapshots stay compatible.
+	Events []Event `json:"events,omitempty"`
 }
 
 // AgentAck is returned on the same private Mux stream after a snapshot was
@@ -51,4 +54,10 @@ type AgentAck struct {
 	ReceivedAtTs  int64  `json:"received_at_ts,omitempty"`
 	Miners        int    `json:"miners,omitempty"`
 	OutcomesAdded int    `json:"outcomes_added,omitempty"`
+	// EventsAccepted / AcceptedEventIDs acknowledge incremental events so the
+	// client can clear its bounded offline queue. Old servers omit them and
+	// the client keeps events queued for a bounded retry.
+	EventsAccepted   int      `json:"events_accepted,omitempty"`
+	EventsAdded      int      `json:"events_added,omitempty"`
+	AcceptedEventIDs []string `json:"accepted_event_ids,omitempty"`
 }

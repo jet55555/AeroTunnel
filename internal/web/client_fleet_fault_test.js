@@ -95,6 +95,32 @@ assert.ok(healthy.includes('已确认现象'), healthy);
 assert.ok(!healthy.includes('可能原因（按排查优先级）'), healthy);
 assert.ok(!healthy.includes('flFaultOutcomeBtn'), 'healthy report must not ask for actual-failure feedback');
 
+// v2.0.8 local fault history buffer / offline queue read-only panel.
+assert.strictEqual(typeof F._testLocalFaultHistoryHTML, 'function');
+const lfh = F._testLocalFaultHistoryHTML({
+  ok: true, available: true, generated_at_ts: 1798070000000, total: 2, pending: 1, open: 1,
+  policy: { retention_days: 14, max_events: 5000 },
+  status: { Enabled: true, LastError: '<img src=x onerror=alert(1)>', ConsecutiveFailures: 2, LastEventsAccepted: 1 },
+  events: [
+    { miner_ip: '192.0.2.10 ' + evil, status: 'open', synced: false, opened_at_ts: 1798070000001, title: '故障 ' + evil, raw_code: '<b>541</b>', site_id: '<i>site</i>', model: 'M63', category: 'cooling', severity: 'error' },
+    { miner_ip: '192.0.2.11', status: 'recovered', synced: true, opened_at_ts: 1798060000000, recovered_at_ts: 1798060100000, title: '已恢复', code: 'offline' }
+  ]
+});
+for (const raw of ['<img src=x', '<b>541', '<i>site', '<script>', '<b>散热']) {
+  assert.ok(!lfh.html.includes(raw), 'local fault history leaked unescaped API string: ' + raw + '\n' + lfh.html);
+}
+for (const want of ['缓冲 2 条 · 待上报 1 条', 'accepted_event_ids', '保留策略：14 天 / 最多 5000 条',
+  'STAMP:1798070000000', 'STAMP:1798070000001', 'STAMP:1798060100000', 'data/fault-history.ndjson',
+  '待上报', '已上报', '进行中', '已恢复', 'id="flLocalFaultRefreshBtn"', '最近上报失败']) {
+  assert.ok(lfh.summary.includes(want) || lfh.html.includes(want), 'local fault history missing: ' + want + '\n' + JSON.stringify(lfh));
+}
+const lfhEmpty = F._testLocalFaultHistoryHTML({ ok: true, available: false });
+assert.strictEqual(lfhEmpty.summary, '未启用');
+assert.ok(lfhEmpty.html.includes('本地故障上报未启用'));
+const lfhNone = F._testLocalFaultHistoryHTML({ ok: true, available: true, total: 0, pending: 0, open: 0, policy: { retention_days: 21, max_events: 200 }, status: {}, events: [] });
+assert.ok(lfhNone.html.includes('本地近期缓冲暂无故障事件'));
+assert.ok(lfhNone.html.includes('21 天 / 最多 200 条'));
+
 const hint = F._testFaultBriefHintHTML({
   primary_fault: { title: '待配置矿池 ' + evil, severity: 'info', category: 'config', confidence: 'reported' }
 });

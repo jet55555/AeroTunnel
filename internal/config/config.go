@@ -441,6 +441,9 @@ type ClientConfig struct {
 	SiteID                 string `json:"site_id,omitempty"`
 	DisableFaultReport     bool   `json:"disable_fault_report,omitempty"`
 	FaultReportIntervalSec int    `json:"fault_report_interval_sec,omitempty"`
+	// FaultHistoryRetentionDays bounds the local recent fault buffer
+	// (data/fault-history.ndjson), clamped to 7..30 days; default 14.
+	FaultHistoryRetentionDays int `json:"fault_history_retention_days,omitempty"`
 	// RemoteControlEnabled is a site-local opt-in for the v1.7 ControlAgent.
 	// Enrollment cannot enable it by itself; a local operator must opt in.
 	RemoteControlEnabled   bool `json:"remote_control_enabled,omitempty"`
@@ -467,23 +470,24 @@ func LoadOrCreateClientConfig(path string) (*ClientConfig, error) {
 	if err != nil {
 		if os.IsNotExist(err) {
 			cfg := &ClientConfig{
-				path:                   path,
-				Title:                  "AeroTunnel Mining 本地矿池加密客户端",
-				WebBind:                "127.0.0.1",
-				WebPort:                43000,
-				WebBasePath:            "/",
-				JWTSecret:              atcrypto.GenerateRandomHex(32),
-				Cipher:                 "aes-256-gcm",
-				Transport:              "tcp",
-				ObfsPadding:            true,
-				Compress:               true,
-				CompressLevel:          6,
-				MuxEnabled:             true,
-				MuxConns:               4,
-				DialTimeoutSec:         12,
-				ControlPollIntervalSec: 10,
-				GPUPollIntervalSec:     10,
-				Mappings:               []ClientMapping{},
+				path:                      path,
+				Title:                     "AeroTunnel Mining 本地矿池加密客户端",
+				WebBind:                   "127.0.0.1",
+				WebPort:                   43000,
+				WebBasePath:               "/",
+				JWTSecret:                 atcrypto.GenerateRandomHex(32),
+				Cipher:                    "aes-256-gcm",
+				Transport:                 "tcp",
+				ObfsPadding:               true,
+				Compress:                  true,
+				CompressLevel:             6,
+				MuxEnabled:                true,
+				MuxConns:                  4,
+				DialTimeoutSec:            12,
+				ControlPollIntervalSec:    10,
+				GPUPollIntervalSec:        10,
+				FaultHistoryRetentionDays: 14,
+				Mappings:                  []ClientMapping{},
 			}
 			applyClientEnvOverrides(cfg)
 			if saveErr := cfg.Save(); saveErr != nil {
@@ -530,6 +534,13 @@ func LoadOrCreateClientConfig(path string) (*ClientConfig, error) {
 		cfg.FaultReportIntervalSec = 15
 	} else if cfg.FaultReportIntervalSec > 3600 {
 		cfg.FaultReportIntervalSec = 3600
+	}
+	if cfg.FaultHistoryRetentionDays <= 0 {
+		cfg.FaultHistoryRetentionDays = 14
+	} else if cfg.FaultHistoryRetentionDays < 7 {
+		cfg.FaultHistoryRetentionDays = 7
+	} else if cfg.FaultHistoryRetentionDays > 30 {
+		cfg.FaultHistoryRetentionDays = 30
 	}
 	if cfg.ControlPollIntervalSec <= 0 {
 		cfg.ControlPollIntervalSec = 10

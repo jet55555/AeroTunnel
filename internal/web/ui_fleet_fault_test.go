@@ -57,6 +57,24 @@ func TestFleetFaultHintAndDrawerCardContract(t *testing.T) {
 			t.Fatalf("client_fleet.js missing fault hint/detail contract: %s", want)
 		}
 	}
+	// v2.0.8 local fault history buffer / offline queue read-only panel.
+	for _, want := range []string{
+		`id="flLocalFaultCard"`, `id="flLocalFaultSummary"`, `id="flLocalFaultBody"`,
+		`function renderLocalFaultHistory(d)`, `function loadLocalFaultHistory()`,
+		`'/api/fleet/faults/history?limit=10'`,
+		`本地故障历史缓冲与上报队列（只读）`,
+		`accepted_event_ids`,
+		`${C.esc(String(ev.miner_ip || '-'))}`,
+		`${C.esc(String(ev.title || ev.code || '故障线索'))}`,
+		`${C.esc(C.fmtStamp(ev.opened_at_ts, '-'))}`,
+		`${C.esc(String((e && e.message) || e || '请求失败'))}`,
+		`不会自动修改规则或设备`,
+		`data/fault-history.ndjson`,
+	} {
+		if !strings.Contains(js, want) {
+			t.Fatalf("client_fleet.js missing local fault history panel contract: %s", want)
+		}
+	}
 	if strings.Contains(js, `${statusChipHTML(m)}${faultBriefHintHTML(m)}`) {
 		t.Fatal("client_fleet.js must not render inline fault description in the status column anymore")
 	}

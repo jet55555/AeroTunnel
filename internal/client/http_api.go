@@ -24,20 +24,21 @@ import (
 // WebConsole serves the local client management interface (default 127.0.0.1:43000)
 // with optional password authentication and custom hidden path prefix.
 type WebConsole struct {
-	cfg          *config.ClientConfig
-	engine       *Engine
-	fleet        *miner.Manager
-	logger       *proxy.LogBuffer
-	loginLimiter *atcrypto.LoginLimiter
-	version      string
-	updater      *updateChecker
-	updateApply  updateApplyManager
-	updateRun    func(context.Context, updater.Options) (*updater.Result, error)
-	autoStart    autoStartManager
-	installDir   string
-	controlAgent *ControlAgent
-	gpuGateway   *GPUGateway
-	gpuNode      *GPUNode
+	cfg           *config.ClientConfig
+	engine        *Engine
+	fleet         *miner.Manager
+	logger        *proxy.LogBuffer
+	loginLimiter  *atcrypto.LoginLimiter
+	version       string
+	updater       *updateChecker
+	updateApply   updateApplyManager
+	updateRun     func(context.Context, updater.Options) (*updater.Result, error)
+	autoStart     autoStartManager
+	installDir    string
+	controlAgent  *ControlAgent
+	gpuGateway    *GPUGateway
+	gpuNode       *GPUNode
+	faultReporter *FaultReporter
 }
 
 func NewWebConsole(cfg *config.ClientConfig, engine *Engine, logger *proxy.LogBuffer, version string) *WebConsole {

@@ -48,6 +48,9 @@ func TestFaultReporterEncryptedMuxEndToEnd(t *testing.T) {
 	defer mgr.Shutdown()
 	ts := server.NewTunnelServer(srvCfg, mgr, srvLog, cert)
 	defer ts.Shutdown()
+	if err := ts.FaultHub().SetStorePath(filepath.Join(dir, "fault-hub.json")); err != nil {
+		t.Fatalf("enable server fault persistence: %v", err)
+	}
 	if err := ts.Restart(); err != nil {
 		t.Fatalf("start encrypted server: %v", err)
 	}
@@ -97,6 +100,10 @@ func TestFaultReporterEncryptedMuxEndToEnd(t *testing.T) {
 	if st := rep.Status(); !st.Enabled || !st.TransportReady || st.AgentID == "" || st.AgentID == "ag_" || st.SiteID != "line-e2e" {
 		t.Fatalf("unexpected reporter initial status: %+v", st)
 	}
+	clientHistoryPath := filepath.Join(dir, "client-fault-history.ndjson")
+	if err := rep.SetHistoryStore(clientHistoryPath); err != nil {
+		t.Fatalf("enable client fault history buffer: %v", err)
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 	defer cancel()
 	if err := rep.SyncOnce(ctx); err != nil {
@@ -124,11 +131,49 @@ func TestFaultReporterEncryptedMuxEndToEnd(t *testing.T) {
 	if !ok || len(detail.Report.Findings) == 0 || detail.Miner.FindingCount != got.FindingCount {
 		t.Fatalf("hub detail missing: ok=%v detail=%+v", ok, detail)
 	}
+	// v2.0.8: incremental event batch opened a server history episode and the
+	// server ack cleared the client offline queue; the local buffer persists.
+	histNow := time.Now().UnixMilli()
+	hubHistory := hub.QueryHistory(server.FaultHistoryFilter{Days: 30, Status: "open"}, histNow)
+	if hubHistory.Total == 0 || len(hubHistory.Events) == 0 {
+		t.Fatalf("server history missing events after sync: %+v", hubHistory)
+	}
+	foundClientEvent := false
+	for _, ev := range hubHistory.Events {
+		if ev.MinerIP == ip && (ev.Origin == "client" || ev.Origin == "server") && ev.Status == "open" {
+			foundClientEvent = true
+		}
+	}
+	if !foundClientEvent {
+		t.Fatalf("server history missing synced miner event: %+v", hubHistory.Events)
+	}
+	if st := rep.Status(); st.PendingEvents != 0 || st.BufferedEvents == 0 || st.LastEventsAccepted == 0 {
+		t.Fatalf("client history queue not acknowledged/cleared: %+v", st)
+	}
+	if rawHist, err := os.ReadFile(clientHistoryPath); err != nil || !strings.Contains(string(rawHist), "aerotunnel-fault-event-v1") {
+		t.Fatalf("client local fault history file missing/invalid: err=%v", err)
+	}
+	// History NDJSON is append-only and must not contain sensitive pool data.
+	hubHistRaw, err := os.ReadFile(filepath.Join(dir, "fault-history.ndjson"))
+	if err != nil {
+		t.Fatalf("server history file missing: %v", err)
+	}
+	if !strings.Contains(string(hubHistRaw), "aerotunnel-server-fault-history-v1") || !strings.Contains(string(hubHistRaw), "aerotunnel-fault-event-v1") {
+		t.Fatalf("server history NDJSON schema missing: %s", hubHistRaw)
+	}
 	// Client and server wire payloads must not include pool URL/user/password
 	// or raw local logs/config.
 	wire, _ := json.Marshal(ov)
 	detailWire, _ := json.Marshal(detail)
 	expanded := string(wire) + string(detailWire)
+	histWire, _ := json.Marshal(hub.QueryHistory(server.FaultHistoryFilter{Days: 30}, histNow))
+	expanded += string(histWire)
+	if hubHistRaw, err := os.ReadFile(filepath.Join(dir, "fault-history.ndjson")); err == nil {
+		expanded += string(hubHistRaw)
+	}
+	if clientHistRaw, err := os.ReadFile(clientHistoryPath); err == nil {
+		expanded += string(clientHistRaw)
+	}
 	for _, secret := range []string{secretUser, secretPass, "private-pool.example", psk, cliCfg.JWTSecret} {
 		if secret != "" && strings.Contains(expanded, secret) {
 			t.Fatalf("fault aggregation leaked secret %q", secret)

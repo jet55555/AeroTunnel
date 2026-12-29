@@ -1424,6 +1424,15 @@
         </div>
       </div>
 
+      <!-- LOCAL FAULT HISTORY BUFFER / OFFLINE QUEUE (read-only) -->
+      <details class="fl-card" id="flLocalFaultCard" style="margin-bottom:14px;padding:10px 14px">
+        <summary style="cursor:pointer;font-size:12.5px;font-weight:650;color:var(--fl-text-2);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;list-style:none">
+          <span>本地故障历史缓冲与上报队列（只读）</span>
+          <span class="fl-num" id="flLocalFaultSummary" style="font-size:11px;font-weight:500;color:var(--fl-muted)">展开查看</span>
+        </summary>
+        <div id="flLocalFaultBody" style="margin-top:8px;font-size:11.5px;color:var(--fl-text-2);line-height:1.55">正在加载本地故障缓冲状态…</div>
+      </details>
+
       <!-- MAIN WIDE TABLE CARD -->
       <section class="fl-card fl-list-card">
         <div class="fl-panel-top">
@@ -2106,11 +2115,18 @@
       if (btn) btn.disabled = true;
       try {
         await fetchState(true);
+        if (document.getElementById('flLocalFaultCard') && document.getElementById('flLocalFaultCard').open) loadLocalFaultHistory();
         C.toast('矿机数据已刷新');
       } finally {
         if (btn) btn.disabled = false;
       }
     };
+    const localFaultCard = document.getElementById('flLocalFaultCard');
+    if (localFaultCard) {
+      localFaultCard.addEventListener('toggle', () => { if (localFaultCard.open) loadLocalFaultHistory(); });
+      const lfBtn = document.getElementById('flLocalFaultRefreshBtn');
+      if (lfBtn) lfBtn.addEventListener('click', (e) => { e.preventDefault(); loadLocalFaultHistory(); });
+    }
 
     document.getElementById('flScanBtn').onclick = async () => {
       const subnets = (fleetConfig && fleetConfig.subnets) || [];
@@ -3614,6 +3630,69 @@
     bindRowScope(mobileWrap);
   }
 
+  // Read-only client-local fault history buffer and offline queue panel.
+  function localFaultHistoryHTML(d) {
+    if (!d || !d.ok || !d.available) {
+      return { summary: '未启用', html: '<div style="color:var(--fl-muted)">本地故障上报未启用或尚未初始化（需启用 Mux 且未设置 disable_fault_report）。</div>' };
+    }
+    const st = d.status || {};
+    const pol = d.policy || {};
+    const events = Array.isArray(d.events) ? d.events : [];
+    const summary = `缓冲 ${Number(d.total || 0)} 条 · 待上报 ${Number(d.pending || 0)} 条 · 进行中 ${Number(d.open || 0)} 条`;
+    const statusText = st.LastError
+      ? `最近上报失败（连续 ${Number(st.ConsecutiveFailures || 0)} 次）：${C.esc(String(st.LastError))}`
+      : (st.LastSuccessAtTs ? `最近上报成功：${C.esc(C.fmtStamp(st.LastSuccessAtTs, '-'))}` : '尚未完成首次上报');
+    const head = `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px">
+      <span>保留策略：${C.esc(String(Number(pol.retention_days || 14)))} 天 / 最多 ${C.esc(String(Number(pol.max_events || 5000)))} 条 · 已上报确认仅在服务端返回 <span class="fl-num">accepted_event_ids</span> 后清理队列</span>
+      <button type="button" class="fl-btn fl-btn-xs" id="flLocalFaultRefreshBtn">↻ 刷新缓冲状态</button>
+    </div>
+    <div style="margin-bottom:6px;color:${st.LastError ? 'var(--fl-err)' : 'var(--fl-muted)'}">${statusText} · 最近成功 ${Number(st.LastEventsAccepted || 0)} 条 · 本地缓冲 ${C.esc(C.fmtStamp(d.generated_at_ts, '-'))}</div>`;
+    if (!events.length) {
+      return { summary, html: head + '<div style="color:var(--fl-muted)">本地近期缓冲暂无故障事件（仅保存结构化脱敏摘要，不含密码/钱包/原始日志）。</div>' };
+    }
+    const rows = events.map(ev => {
+      const open = ev.status === 'open';
+      const badge = open
+        ? '<span class="fl-status-pill" style="background:var(--fl-warn-soft);color:var(--fl-warn)">进行中</span>'
+        : '<span class="fl-status-pill" style="background:var(--fl-ok-soft,var(--fl-accent-soft));color:var(--fl-ok,var(--fl-accent))">已恢复</span>';
+      const sync = ev.synced
+        ? '<span style="color:var(--fl-ok,var(--fl-accent))">已上报</span>'
+        : '<span style="color:var(--fl-warn)">待上报</span>';
+      return `<tr>
+        <td class="fl-num" style="white-space:nowrap">${C.esc(C.fmtStamp(ev.opened_at_ts, '-'))}</td>
+        <td class="fl-num">${C.esc(String(ev.miner_ip || '-'))}</td>
+        <td>${badge} ${sync}</td>
+        <td><b style="color:var(--fl-text)">${C.esc(String(ev.title || ev.code || '故障线索'))}</b>${ev.raw_code ? ` <span class="fl-num" style="color:var(--fl-muted)">${C.esc(String(ev.raw_code))}</span>` : ''}<div style="color:var(--fl-muted);font-size:11px">${C.esc(String(ev.site_id || '-'))} · ${C.esc(String(ev.model || '-'))} · ${C.esc(String(ev.category || '-'))}/${C.esc(String(ev.severity || '-'))}</div></td>
+        <td class="fl-num" style="white-space:nowrap">${ev.recovered_at_ts ? C.esc(C.fmtStamp(ev.recovered_at_ts, '-')) : '-'}</td>
+      </tr>`;
+    }).join('');
+    const html = head + `<div style="overflow-x:auto"><table class="fl-table" style="min-width:620px"><thead><tr><th>出现时间</th><th>矿机 IP</th><th>状态 / 上报队列</th><th>故障线索</th><th>恢复时间</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <div style="margin-top:6px;color:var(--fl-muted);font-size:11px">只读状态：本地缓冲保存在客户端 data/fault-history.ndjson，离线时保留最近事件并在恢复后按确定性事件 ID 幂等重发；此处不提供下发设备命令。</div>`;
+    return { summary, html };
+  }
+
+  function renderLocalFaultHistory(d) {
+    const body = document.getElementById('flLocalFaultBody');
+    const summary = document.getElementById('flLocalFaultSummary');
+    if (!body) return;
+    const out = localFaultHistoryHTML(d);
+    if (summary) summary.textContent = out.summary;
+    body.innerHTML = out.html;
+    const refreshBtn = document.getElementById('flLocalFaultRefreshBtn');
+    if (refreshBtn) refreshBtn.onclick = (e) => { e.preventDefault(); loadLocalFaultHistory(); };
+  }
+
+  async function loadLocalFaultHistory() {
+    const body = document.getElementById('flLocalFaultBody');
+    if (!body) return;
+    try {
+      const d = await C.api('/api/fleet/faults/history?limit=10');
+      renderLocalFaultHistory(d);
+    } catch (e) {
+      body.innerHTML = `<div style="color:var(--fl-err)">读取本地故障缓冲状态失败：${C.esc(String((e && e.message) || e || '请求失败'))}</div>`;
+    }
+  }
+
   async function fetchState() {
     try {
       const d = await C.api('/api/fleet/state');
@@ -3624,6 +3703,8 @@
       localLanIP = d.local_lan_ip || '';
       lastUpdatedTs = Date.now();
       renderAll();
+      const lfCard = document.getElementById('flLocalFaultCard');
+      if (lfCard && lfCard.open) loadLocalFaultHistory();
     } catch {}
   }
 
@@ -3651,6 +3732,7 @@
     window.AeroFleet._testRenderFaultReportHTML = renderFaultReportHTML;
     window.AeroFleet._testRenderFaultPreviewHTML = renderFaultPreviewHTML;
     window.AeroFleet._testFaultBriefHintHTML = faultBriefHintHTML;
+    window.AeroFleet._testLocalFaultHistoryHTML = localFaultHistoryHTML;
   }
 
   setTimeout(() => {

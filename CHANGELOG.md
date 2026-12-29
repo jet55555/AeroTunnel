@@ -3,6 +3,19 @@
 All notable changes to AeroTunnel are documented here.
 The project uses a unified product version for server and client releases.
 
+## v2.0.8
+- **故障监测改版与故障历史混合存储**：服务端新增权威故障历史 `data/fault-history.ndjson`（追加写、0600、崩溃截断尾行恢复、默认 90 天/最多 5 万条轮转保留）；`data/fault-hub.json` 保持现有最新快照 + `outcomes` 兼容（schema 向后兼容），旧快照无 `events` 字段照常入库并由 FaultHub 自动对比快照开启/关闭事件。
+- **故障事件模型与人工登记（`internal/fault`）**：新增确定性事件 ID、站点/代理/矿机标识、故障键/分类/严重度、出现/恢复时间与持续时长、自动检测线索与关键遥测摘要；人工登记字段含分类/部件/现象备注/处置状态/操作人，支持绑定当前事件、历史事件或独立巡检；只存脱敏结构化摘要，不含钱包/密码/原始日志。
+- **服务端新增管理 API（均需管理员会话）**：`GET /api/faults/history`（搜索/状态/级别/分类/站点/代理/矿机/人工结论/时间范围/事件或按矿机聚合/分页 + 独立巡检记录）、`GET /api/faults/history/stats`（近 30 天高频复发榜、人工确诊实际故障分布、待补录计数）、`POST /api/faults/manual`（严格 JSON 校验与事件关联）、`GET /api/faults/history.csv`（UTF-8 BOM、CSV 公式注入中和）；保留既有 `GET /api/faults`、`GET /api/faults/detail`、`POST /api/fleet/faults/outcome` 兼容。
+- **客户端本地近期缓冲与离线队列**：新增 `data/fault-history.ndjson`（默认 14 天、可配置 7–30 天 `fault_history_retention_days`、默认最多 5000 条限长轮转）与未确认队列；保留 `fleet-state.json` 的 `fault_outcomes`；增量事件批次随既有摘要以 `events`（`omitempty`、每批 ≤50）上报，按确定性事件 ID 幂等去重；仅当服务端 ack 返回 `accepted_event_ids` 后确认/清理队列，旧服务端（无该字段）保留队列做有界重试。
+- **前端抽出 `internal/web/server_fault_control.js` + `server.html` 新样式**（内嵌并路由 `/assets/server_fault_control.js?v=2.0.8`）：默认「当前故障矿机」只列活跃故障并提示隐藏正常台数，行内展开单机 90 天历史时间线、当前遥测事实与最近人工确认；新增「历史故障与人工记录」视图（近 30 天高频复发榜、人工确诊实际故障分布、事件明细/按矿机聚合切换、筛选分页、独立巡检记录）；手动登记实际故障弹窗支持绑定当前/历史事件或独立巡检；兼容三套皮肤 CSS 变量与 390×844 移动端，全部动态文本走 `esc()`、时间走 `fmtStamp`/`fmtClock`。
+- **人工记录编辑/追加补录与审计**：新增 `POST /api/faults/manual/update`（严格 JSON、部分字段更新、`append_note` 追加到备注末尾并保留换行、超 600 字拒绝、`revision` 递增、`updated_by` 记录修改人、原 `operator` 保留）与 `GET /api/faults/manual/audit?id=`；NDJSON 追加 `kind=manual_edit` 不可变审计记录（含修改前后完整快照），加载/压缩/轮转自动保留与裁剪审计记录；前端「编辑 / 补录」入口与弹窗支持回填、整段修改、追加补录与重置，时间线/历史表显示版次与修改人。
+- **服务端后台轮转 + 过期开事件收口**：`FaultHub.Maintain(now)` 由服务端主循环默认每 10 分钟调用（`FaultMaintenanceInterval`），自动关闭过期/已移除代理遗留的 open 事件（写入恢复时间与持续时长）并在无新写入时按 90 天/5 万条/日志行数策略轮转压缩历史；新增相关单测。
+- **客户端本地故障缓冲可见**：客户端本地控制台新增只读接口 `GET /api/fleet/faults/history`（`limit`/`pending`/`ip`/`status` 筛选，返回上报状态、保留策略、缓冲/待上报/进行中计数与事件列表，含 `synced` 标记），矿场群控页新增可折叠「本地故障历史缓冲与上报队列（只读）」小面板；`WebConsole.SetFaultReporter` 由 `cmd/tunnel-client` 启动时绑定，不暴露文件路径或凭据。
+- **细节与测试加强**：当前故障页获取活跃事件改用 `status=open&all=1`，修复超过 30 天的进行中事件持续时间回退；新增真实加密 Mux「旧服务端（忽略 events/无 accepted_event_ids）→ 升级 v2.0.8 服务端」端到端兼容测试，验证旧阶段保留客户端队列、升级后幂等清理及历史落盘；更新 Web UI 契约测试与 `client_fleet_fault_test.js` 本地缓冲面板转义/时间渲染用例，并扩展无头 Chrome 桌面+移动回归覆盖人工记录编辑/追加补录与 `all=1` 活跃事件查询。
+- **版本升级**：`cmd/tunnel-server`、`cmd/tunnel-client`、`cmd/tunnel-gpu-agent` 的 `AppVersion` 统一升至 `2.0.8`；同步更新 README、`docs/FAULT-HINTS.md`。
+- **回归**：新增 `internal/fault/history_test.go`、`internal/server/fault_history_test.go`（快照生命周期/截断恢复/轮转/事件批次幂等/旧版兼容/人工创建与编辑审计/筛选分页聚合/统计/CSV/API 鉴权与校验/定期维护收口）、`internal/client/fault_history_test.go`（本地缓冲轮转/离线队列/重启/旧服务端 ack 兼容/恢复关闭事件/本地只读接口）、扩展回环加密 Mux 端到端测试与旧服务端升级 E2E、更新 Web UI 契约测试，并通过无头 Chrome 桌面 1500×1000 + 移动 390×844 回归（0 运行时/控制台错误、无横向溢出、弹窗适配、手动登记/编辑补录/筛选/聚合/CSV 交互）与完整 `node scripts/verify.js`。
+
 ## v2.0.7
 - **服务端 GPU 主机列表优化（纯前端，不改 API/协议/门禁）**：紧凑表格升级为 9 列——主机/IP 去重并显示运行时间，站点/网关隐藏内部 `agent_id`（移入悬停提示与展开区），状态列附带异常提示，GPU 列按型号聚合计数并展示最高温/总功耗/平均风扇，新增主机总算力/矿工运行数/A-R 份额/算法与当前模板/脱敏矿池列，最近上报改用相对时间；默认异常置顶（离线/过期/报错/停挖或 0 算力 → 高温 ≥80°C → 正常在线），并支持点击表头按主机、状态、最高温、总功耗、算力、最近上报升降序排序。
 - **展开行逐卡遥测微表**：主机展开区改为逐卡微表（GPU、型号/显存、温度、风扇、功耗/上限进度、利用率、核心/显存频率、驱动/状态）并附矿工明细（状态/运行时长/算法、算力/份额、模板/矿池、PID/API/错误码）。

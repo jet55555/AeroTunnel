@@ -51,10 +51,31 @@ type FaultHub struct {
 	outcomeSeen map[string]bool
 	storePath   string
 	lastIngest  int64
+
+	// Authoritative append-only fault history (data/fault-history.ndjson).
+	historyPath          string
+	history              []fault.Event
+	historyIdx           map[string]int
+	keyIdx               map[string][]int
+	manual               []fault.ManualRecord
+	manualIdx            map[string]int
+	manualEdits          []fault.ManualEdit
+	historyLines         int
+	historyRetentionDays int
+	maxHistoryRecords    int
+	pendingRecords       []faultHistoryRecord
+	// legacySnapshotAck is an internal test hook emulating an older server
+	// that ignores incremental events/history so client offline-queue upgrade
+	// compatibility can be exercised end-to-end. Never set in production.
+	legacySnapshotAck bool
 }
 
 func NewFaultHub() *FaultHub {
-	return &FaultHub{agents: make(map[string]storedFaultAgent), outcomeSeen: make(map[string]bool)}
+	return &FaultHub{
+		agents: make(map[string]storedFaultAgent), outcomeSeen: make(map[string]bool),
+		historyIdx: make(map[string]int), keyIdx: make(map[string][]int), manualIdx: make(map[string]int),
+		historyRetentionDays: defaultFaultHistoryDays, maxHistoryRecords: defaultFaultHistoryMax,
+	}
 }
 
 // SetStorePath loads an existing hub file (if present) and enables atomic
@@ -66,8 +87,15 @@ func (h *FaultHub) SetStorePath(path string) error {
 	h.agents = make(map[string]storedFaultAgent)
 	h.outcomes = nil
 	h.outcomeSeen = make(map[string]bool)
+	h.resetHistoryLocked()
+	h.pendingRecords = nil
 	if h.storePath == "" {
+		h.historyPath = ""
 		return nil
+	}
+	h.historyPath = filepath.Join(filepath.Dir(h.storePath), "fault-history.ndjson")
+	if err := h.loadHistoryLocked(); err != nil {
+		return err
 	}
 	data, err := os.ReadFile(h.storePath)
 	if err != nil {
@@ -341,7 +369,11 @@ func (h *FaultHub) Ingest(in fault.AgentSnapshot, now int64) (fault.AgentAck, er
 	if now <= 0 {
 		now = time.Now().UnixMilli()
 	}
-	if len(in.Miners) > 0 && len(snap.Miners) == 0 {
+	events, err := sanitizeAgentEventsForHub(in.Events, snap.AgentID, snap.SiteID)
+	if err != nil {
+		return fault.AgentAck{}, err
+	}
+	if len(in.Miners) > 0 && len(snap.Miners) == 0 && len(events) == 0 {
 		return fault.AgentAck{OK: true, ReceivedAtTs: now, Miners: 0, OutcomesAdded: 0}, nil
 	}
 	h.mu.Lock()
@@ -349,6 +381,7 @@ func (h *FaultHub) Ingest(in fault.AgentSnapshot, now int64) (fault.AgentAck, er
 	if _, exists := h.agents[snap.AgentID]; !exists && len(h.agents) >= MaxFaultHubAgents {
 		return fault.AgentAck{}, fmt.Errorf("接入代理数量超过上限 %d", MaxFaultHubAgents)
 	}
+	prev, hadPrev := h.agents[snap.AgentID]
 	h.agents[snap.AgentID] = storedFaultAgent{Snapshot: snap, ReceivedAtTs: now}
 	h.lastIngest = now
 	added := 0
@@ -368,10 +401,48 @@ func (h *FaultHub) Ingest(in fault.AgentSnapshot, now int64) (fault.AgentAck, er
 		h.outcomes = append([]fault.Outcome(nil), h.outcomes[len(h.outcomes)-MaxFaultHubOutcomes:]...)
 		h.rebuildOutcomeSeenLocked()
 	}
+	if h.legacySnapshotAck {
+		// Old server compatibility mode: ignore incremental events/history and
+		// return a legacy acknowledgement without accepted event IDs.
+		if err := h.persistLocked(); err != nil {
+			return fault.AgentAck{OK: false, Error: "保存故障摘要失败"}, fmt.Errorf("保存故障汇聚数据失败: %w", err)
+		}
+		return fault.AgentAck{OK: true, ReceivedAtTs: now, Miners: len(snap.Miners), OutcomesAdded: added}, nil
+	}
+	// Incremental client events (bounded batch <= 50) are upserted by their
+	// deterministic IDs; they are merged with snapshot-derived episodes.
+	acceptedIDs := make([]string, 0, len(events))
+	eventsAdded := 0
+	for _, ev := range events {
+		canonical, changed, isNew := h.upsertEventLocked(ev, now)
+		acceptedIDs = append(acceptedIDs, ev.ID)
+		if changed {
+			cp := canonical
+			h.appendEventRecordLocked(cp, now)
+		}
+		if isNew {
+			eventsAdded++
+		}
+	}
+	// Automatic snapshot diff opens/updates/closes server episodes even for
+	// legacy clients that do not send the incremental event batch.
+	var prevPtr *fault.AgentSnapshot
+	if hadPrev {
+		p := prev.Snapshot
+		prevPtr = &p
+	}
+	h.diffSnapshotEventsLocked(prevPtr, snap, now)
+	if err := h.flushPendingRecordsLocked(now); err != nil {
+		h.pendingRecords = nil
+		return fault.AgentAck{OK: false, Error: "保存故障历史失败"}, fmt.Errorf("保存故障历史失败: %w", err)
+	}
 	if err := h.persistLocked(); err != nil {
 		return fault.AgentAck{OK: false, Error: "保存故障摘要失败"}, fmt.Errorf("保存故障汇聚数据失败: %w", err)
 	}
-	return fault.AgentAck{OK: true, ReceivedAtTs: now, Miners: len(snap.Miners), OutcomesAdded: added}, nil
+	return fault.AgentAck{
+		OK: true, ReceivedAtTs: now, Miners: len(snap.Miners), OutcomesAdded: added,
+		EventsAccepted: len(acceptedIDs), EventsAdded: eventsAdded, AcceptedEventIDs: acceptedIDs,
+	}, nil
 }
 
 // HandleStream serves one newline-delimited JSON snapshot over a private Mux

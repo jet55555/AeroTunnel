@@ -43,6 +43,12 @@ func (wc *WebConsole) SetFleetManager(fm *miner.Manager) {
 	wc.fleet = fm
 }
 
+// SetFaultReporter attaches the background fault reporter so the local
+// console can expose its read-only local history buffer and queue status.
+func (wc *WebConsole) SetFaultReporter(rep *FaultReporter) {
+	wc.faultReporter = rep
+}
+
 func (wc *WebConsole) routeFleet(w http.ResponseWriter, r *http.Request, path string) bool {
 	if !strings.HasPrefix(path, "/api/fleet") {
 		return false
@@ -100,6 +106,8 @@ func (wc *WebConsole) routeFleet(w http.ResponseWriter, r *http.Request, path st
 		wc.handleFleetFaults(w, r)
 	case path == "/api/fleet/faults/outcome" && r.Method == http.MethodPost:
 		wc.handleFleetFaultOutcome(w, r)
+	case path == "/api/fleet/faults/history" && r.Method == http.MethodGet:
+		wc.handleFleetFaultHistory(w, r)
 	default:
 		writeJSON(w, http.StatusNotFound, map[string]any{"ok": false, "error": "未知群控接口"})
 	}
@@ -155,6 +163,49 @@ func (wc *WebConsole) handleFleetFaultOutcome(w http.ResponseWriter, r *http.Req
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "outcome": outcome})
+}
+
+// handleFleetFaultHistory exposes the client-local fault history buffer and
+// offline upload queue as read-only status for the local operator panel.
+func (wc *WebConsole) handleFleetFaultHistory(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	limit := 20
+	if raw := strings.TrimSpace(q.Get("limit")); raw != "" {
+		var n int
+		if _, err := fmt.Sscanf(raw, "%d", &n); err == nil && n > 0 {
+			limit = n
+		}
+	}
+	if limit > 100 {
+		limit = 100
+	}
+	onlyPending := q.Get("pending") == "1" || q.Get("pending") == "true"
+	ip := strings.TrimSpace(q.Get("ip"))
+	status := strings.ToLower(strings.TrimSpace(q.Get("status")))
+	now := time.Now().UnixMilli()
+	rep := wc.faultReporter
+	if rep == nil || rep.history == nil {
+		writeJSON(w, http.StatusOK, map[string]any{
+			"ok": true, "available": false, "generated_at_ts": now,
+			"events": []FaultHistoryEntry{}, "total": 0, "pending": 0, "open": 0,
+		})
+		return
+	}
+	buf := rep.history
+	days, maxEvents := buf.Policy()
+	entries := buf.Entries(limit, onlyPending, ip, status)
+	if entries == nil {
+		entries = []FaultHistoryEntry{}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok": true, "available": true, "generated_at_ts": now,
+		"status":  rep.Status(),
+		"policy":  map[string]any{"retention_days": days, "max_events": maxEvents},
+		"total":   buf.Len(),
+		"pending": buf.PendingCount(),
+		"open":    buf.OpenCount(),
+		"events":  entries,
+	})
 }
 
 func (wc *WebConsole) handleFleetState(w http.ResponseWriter, _ *http.Request) {

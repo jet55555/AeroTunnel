@@ -28,7 +28,7 @@ import (
 )
 
 // AppVersion can be overridden at build time with -ldflags "-X main.AppVersion=x.y.z".
-var AppVersion = "2.0.7"
+var AppVersion = "2.0.8"
 
 func main() {
 	if isCLIOnlyArgs(os.Args[1:]) {
@@ -274,6 +274,10 @@ func main() {
 	// tunnel. This never touches miner control surfaces.
 	if !*gpuNodeOnly {
 		faultReporter := client.NewFaultReporter(engine, fleetMgr, logger, AppVersion)
+		if err := faultReporter.SetHistoryStore(filepath.Join(dataDir, "fault-history.ndjson")); err != nil {
+			logger.Warn("fault", "加载本地故障历史缓冲失败，将仅使用内存: %v", err)
+		}
+		console.SetFaultReporter(faultReporter)
 		go faultReporter.Run(stopCh)
 		go controlAgent.Run(stopCh)
 		go gpuGateway.Run(stopCh)
