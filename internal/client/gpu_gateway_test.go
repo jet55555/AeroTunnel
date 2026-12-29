@@ -469,6 +469,98 @@ func TestGPUGatewayHostPairingInventoryAndLANAuth(t *testing.T) {
 	_ = cfg
 }
 
+func TestGPUGatewayTelemetryCacheRefreshAPIAndRedaction(t *testing.T) {
+	gw, cfg, _ := newGatewayTestEnv(t)
+	token := "gateway-test-token-0123456789abcdef0123456789"
+	hostID := "gh_0123456789abcdef"
+	fake := newFakeLANAgent(t, token, hostID, "RIG-LAN")
+	f64 := func(v float64) *float64 { return &v }
+	fake.mu.Lock()
+	fake.inv.Hosts[0].GPUs = []gpucontrol.GPUDevice{{
+		DeviceID: "nvidia:0", Vendor: "NVIDIA", Model: "RTX 4070", TempC: f64(82), FanPct: f64(45), PowerW: f64(121), PowerLimitW: f64(160), UtilPct: f64(98),
+	}}
+	fake.inv.Hosts[0].Miners = []gpucontrol.GPUMinerInstance{{
+		MinerID: "xmrig-main", Kind: gpucontrol.MinerKindXMRig, Running: true, APIOK: true, Algorithm: "rx/0", HashrateHS: f64(1420.5),
+	}}
+	fake.mu.Unlock()
+
+	view, err := gw.AddHost(t.Context(), fake.addr(), token, "Rig 1")
+	if err != nil {
+		t.Fatalf("add host: %v", err)
+	}
+	if view.Telemetry == nil || len(view.Telemetry.GPUs) != 1 || view.Telemetry.GPUs[0].Model != "RTX 4070" || len(view.Telemetry.Miners) != 1 {
+		t.Fatalf("pairing did not cache telemetry: %+v", view.Telemetry)
+	}
+	// Status must expose sanitized telemetry summaries and never the host token.
+	st := gw.Status()
+	if len(st.Hosts) != 1 || st.Hosts[0].Telemetry == nil || st.Hosts[0].Telemetry.GPUs[0].TempC == nil || *st.Hosts[0].Telemetry.GPUs[0].TempC != 82 {
+		t.Fatalf("status missing cached telemetry: %+v", st.Hosts)
+	}
+	if st.LastInventoryTs <= 0 {
+		t.Fatalf("last inventory timestamp not recorded: %+v", st)
+	}
+	rawStatus, _ := json.Marshal(st)
+	if strings.Contains(string(rawStatus), token) {
+		t.Fatalf("status telemetry leaked host token: %s", rawStatus)
+	}
+	// Update agent telemetry and force refresh through the local read-only
+	// refresh endpoint (works even before server enrollment).
+	fake.mu.Lock()
+	fake.inv.Hosts[0].GPUs[0].TempC = f64(66)
+	fake.inv.Hosts[0].Miners[0].Running = false
+	fake.mu.Unlock()
+
+	wc := &WebConsole{cfg: cfg, engine: &Engine{cfg: cfg}, logger: proxy.NewLogBuffer(10)}
+	wc.SetGPUGateway(gw)
+	call := func(method, path string) (int, map[string]any) {
+		req := httptest.NewRequest(method, path, bytes.NewBufferString("{}"))
+		rec := httptest.NewRecorder()
+		if !wc.routeGPUGateway(rec, req, path) {
+			t.Fatalf("route not handled: %s", path)
+		}
+		var out map[string]any
+		_ = json.Unmarshal(rec.Body.Bytes(), &out)
+		return rec.Code, out
+	}
+	if code, out := call(http.MethodGet, "/api/gpu-gateway/hosts/refresh"); code != http.StatusMethodNotAllowed || out["ok"] != false {
+		t.Fatalf("GET refresh must be rejected: %d %v", code, out)
+	}
+	code, out := call(http.MethodPost, "/api/gpu-gateway/hosts/refresh")
+	if code != http.StatusOK || out["ok"] != true {
+		t.Fatalf("POST refresh failed: %d %v", code, out)
+	}
+	rawOut, _ := json.Marshal(out)
+	if strings.Contains(string(rawOut), token) {
+		t.Fatalf("refresh response leaked host token: %s", rawOut)
+	}
+	st = gw.Status()
+	if len(st.Hosts) != 1 || st.Hosts[0].Telemetry == nil || st.Hosts[0].Telemetry.GPUs[0].TempC == nil || *st.Hosts[0].Telemetry.GPUs[0].TempC != 66 {
+		t.Fatalf("refresh did not update cached telemetry: %+v", st.Hosts)
+	}
+	if st.Hosts[0].Telemetry.Miners[0].Running {
+		t.Fatalf("refresh did not update miner telemetry: %+v", st.Hosts[0].Telemetry.Miners)
+	}
+	// Offline hosts keep cached telemetry but are projected offline.
+	fake.mu.Lock()
+	fake.failInventory = true
+	fake.mu.Unlock()
+	snap := gw.RefreshHosts(t.Context())
+	if len(snap.Hosts) != 1 || snap.Hosts[0].Online {
+		t.Fatalf("offline refresh snapshot unexpected: %+v", snap.Hosts)
+	}
+	if hView := gw.Status().Hosts[0]; hView.Online || hView.Telemetry == nil || hView.Telemetry.Online {
+		t.Fatalf("offline projection wrong: %+v", hView)
+	}
+	// Deleting the host clears cached telemetry.
+	if err := gw.DeleteHost(hostID); err != nil {
+		t.Fatalf("delete host: %v", err)
+	}
+	if len(gw.Status().Hosts) != 0 {
+		t.Fatal("deleted host status remains")
+	}
+	_ = cfg
+}
+
 func TestGPUGatewayExecuteOperationMapping(t *testing.T) {
 	gw, cfg, _ := newGatewayTestEnv(t)
 	token := "gateway-test-token-0123456789abcdef0123456789"

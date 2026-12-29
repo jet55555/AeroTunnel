@@ -50,14 +50,15 @@ type gpuHostHealth struct {
 }
 
 type GPUGatewayHostView struct {
-	HostID      string `json:"host_id"`
-	Addr        string `json:"addr"`
-	DisplayName string `json:"display_name,omitempty"`
-	Hostname    string `json:"hostname,omitempty"`
-	Online      bool   `json:"online"`
-	LastSeenTs  int64  `json:"last_seen_ts,omitempty"`
-	LastError   string `json:"last_error,omitempty"`
-	Local       bool   `json:"local,omitempty"`
+	HostID      string              `json:"host_id"`
+	Addr        string              `json:"addr"`
+	DisplayName string              `json:"display_name,omitempty"`
+	Hostname    string              `json:"hostname,omitempty"`
+	Online      bool                `json:"online"`
+	LastSeenTs  int64               `json:"last_seen_ts,omitempty"`
+	LastError   string              `json:"last_error,omitempty"`
+	Local       bool                `json:"local,omitempty"`
+	Telemetry   *gpucontrol.GPUHost `json:"telemetry,omitempty"`
 }
 
 type GPUGatewayStatus struct {
@@ -76,6 +77,7 @@ type GPUGatewayStatus struct {
 	Templates        []gpucontrol.TemplateRedactedPreview `json:"templates"`
 	ActiveOperations int                                  `json:"active_operations"`
 	LastSyncTs       int64                                `json:"last_sync_ts,omitempty"`
+	LastInventoryTs  int64                                `json:"last_inventory_ts,omitempty"`
 	LastError        string                               `json:"last_error,omitempty"`
 }
 
@@ -94,15 +96,17 @@ type GPUGateway struct {
 	hostsFile    string
 	templateFile string
 
-	mu         sync.Mutex
-	cred       *gpuGatewayCredential
-	receipts   map[string]*gpuGatewayReceipt
-	hosts      []gpuHostEntry
-	templates  []gpucontrol.MinerTemplate
-	health     map[string]gpuHostHealth
-	initErr    error
-	lastSyncTs int64
-	lastErr    string
+	mu              sync.Mutex
+	cred            *gpuGatewayCredential
+	receipts        map[string]*gpuGatewayReceipt
+	hosts           []gpuHostEntry
+	templates       []gpucontrol.MinerTemplate
+	health          map[string]gpuHostHealth
+	telemetry       map[string]gpucontrol.GPUHost
+	initErr         error
+	lastSyncTs      int64
+	lastInventoryTs int64
+	lastErr         string
 
 	localNode    *GPUNode
 	localSyncMu  sync.Mutex
@@ -131,6 +135,7 @@ func NewGPUGateway(engine *Engine, logger *proxy.LogBuffer, cfg *config.ClientCo
 		templateFile: gpuGatewayDataPath(dataDir, gpuTemplateStoreFileName),
 		receipts:     make(map[string]*gpuGatewayReceipt),
 		health:       make(map[string]gpuHostHealth),
+		telemetry:    make(map[string]gpucontrol.GPUHost),
 		pairSessions: make(map[string]*gpuPairSession),
 		wakeCh:       make(chan struct{}, 1),
 		now:          time.Now,
@@ -259,6 +264,7 @@ func (g *GPUGateway) Status() GPUGatewayStatus {
 		Hosts:           make([]GPUGatewayHostView, 0, len(g.hosts)),
 		Templates:       make([]gpucontrol.TemplateRedactedPreview, 0, len(g.templates)),
 		LastSyncTs:      g.lastSyncTs,
+		LastInventoryTs: g.lastInventoryTs,
 		LastError:       g.lastErr,
 	}
 	if g.cred != nil {
@@ -269,10 +275,19 @@ func (g *GPUGateway) Status() GPUGatewayStatus {
 	}
 	for _, h := range g.hosts {
 		health := g.health[h.HostID]
-		st.Hosts = append(st.Hosts, GPUGatewayHostView{
+		hv := GPUGatewayHostView{
 			HostID: h.HostID, Addr: h.Addr, DisplayName: h.DisplayName, Local: h.Local,
 			Hostname: health.Hostname, Online: health.Online, LastSeenTs: health.LastSeenTs, LastError: health.LastError,
-		})
+		}
+		if tel, ok := g.telemetry[h.HostID]; ok {
+			tc := cloneGPUHostTelemetry(tel)
+			tc.Online = health.Online
+			if health.LastSeenTs > 0 {
+				tc.LastSeenTs = health.LastSeenTs
+			}
+			hv.Telemetry = &tc
+		}
+		st.Hosts = append(st.Hosts, hv)
 	}
 	for _, t := range g.templates {
 		st.Templates = append(st.Templates, t.Redacted())
@@ -934,35 +949,45 @@ func (g *GPUGateway) addHostWithLocal(ctx context.Context, addr, token, displayN
 		entry.DisplayName = gpucontrol.CleanText(resp.Hello.Hostname, 64)
 	}
 	entry.AddedAtTs = g.now().Unix()
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	next := append([]gpuHostEntry(nil), g.hosts...)
-	found := -1
-	for i, h := range g.hosts {
-		if h.HostID == entry.HostID {
-			found = i
-			break
+	if err := func() error {
+		g.mu.Lock()
+		defer g.mu.Unlock()
+		next := append([]gpuHostEntry(nil), g.hosts...)
+		found := -1
+		for i, h := range g.hosts {
+			if h.HostID == entry.HostID {
+				found = i
+				break
+			}
+			if h.Addr == entry.Addr && h.HostID != entry.HostID {
+				return errors.New("该地址已配对到另一台 GPU 主机")
+			}
 		}
-		if h.Addr == entry.Addr && h.HostID != entry.HostID {
-			return view, errors.New("该地址已配对到另一台 GPU 主机")
+		if found >= 0 {
+			next[found] = entry
+		} else {
+			if len(next) >= gpucontrol.MaxInventoryHosts {
+				return errors.New("主机数量超过上限")
+			}
+			next = append(next, entry)
 		}
-	}
-	if found >= 0 {
-		next[found] = entry
-	} else {
-		if len(next) >= gpucontrol.MaxInventoryHosts {
-			return view, errors.New("主机数量超过上限")
+		if err := saveGPUGatewayHosts(g.hostsFile, next); err != nil {
+			return errors.New("保存 GPU 主机配对失败")
 		}
-		next = append(next, entry)
+		g.hosts = next
+		g.health[entry.HostID] = gpuHostHealth{Online: true, LastSeenTs: g.now().Unix(), Hostname: gpucontrol.CleanText(resp.Hello.Hostname, 64)}
+		view = GPUGatewayHostView{
+			HostID: entry.HostID, Addr: entry.Addr, DisplayName: entry.DisplayName, Local: entry.Local,
+			Hostname: gpucontrol.CleanText(resp.Hello.Hostname, 64), Online: true, LastSeenTs: g.now().Unix(),
+		}
+		return nil
+	}(); err != nil {
+		return view, err
 	}
-	if err := saveGPUGatewayHosts(g.hostsFile, next); err != nil {
-		return view, errors.New("保存 GPU 主机配对失败")
-	}
-	g.hosts = next
-	g.health[entry.HostID] = gpuHostHealth{Online: true, LastSeenTs: g.now().Unix(), Hostname: gpucontrol.CleanText(resp.Hello.Hostname, 64)}
-	view = GPUGatewayHostView{
-		HostID: entry.HostID, Addr: entry.Addr, DisplayName: entry.DisplayName, Local: entry.Local,
-		Hostname: gpucontrol.CleanText(resp.Hello.Hostname, 64), Online: true, LastSeenTs: g.now().Unix(),
+	if tel, ok := g.fetchSingleHostInventory(ctx, entry); ok {
+		g.setHostTelemetry(tel)
+		tc := cloneGPUHostTelemetry(tel)
+		view.Telemetry = &tc
 	}
 	g.wake()
 	return view, nil
@@ -991,6 +1016,7 @@ func (g *GPUGateway) DeleteHost(hostID string) error {
 	}
 	g.hosts = next
 	delete(g.health, hostID)
+	delete(g.telemetry, hostID)
 	g.wake()
 	return nil
 }
@@ -1025,7 +1051,84 @@ func (g *GPUGateway) TestHost(ctx context.Context, hostID string) (GPUGatewayHos
 	view = GPUGatewayHostView{
 		HostID: host.HostID, Addr: host.Addr, DisplayName: disp, Local: host.Local, Hostname: hostname, Online: true, LastSeenTs: g.now().Unix(),
 	}
+	if tel, ok := g.fetchSingleHostInventory(ctx, host); ok {
+		g.setHostTelemetry(tel)
+		tc := cloneGPUHostTelemetry(tel)
+		view.Telemetry = &tc
+	}
 	return view, nil
+}
+
+// RefreshHosts syncs the optional embedded local node and polls all paired LAN
+// GPU agents so the local UI can inspect live telemetry even before server
+// enrollment or between sync intervals.
+func (g *GPUGateway) RefreshHosts(ctx context.Context) gpucontrol.InventorySnapshot {
+	g.syncLocalHost(ctx)
+	return g.collectInventory(ctx)
+}
+
+func cloneGPUHostTelemetry(h gpucontrol.GPUHost) gpucontrol.GPUHost {
+	cp := h
+	if len(h.Capabilities.TuningBackends) > 0 {
+		cp.Capabilities.TuningBackends = append([]string(nil), h.Capabilities.TuningBackends...)
+	}
+	if len(h.GPUs) > 0 {
+		cp.GPUs = append([]gpucontrol.GPUDevice(nil), h.GPUs...)
+	}
+	if len(h.Miners) > 0 {
+		cp.Miners = make([]gpucontrol.GPUMinerInstance, len(h.Miners))
+		for i, m := range h.Miners {
+			mc := m
+			if m.PoolSummary != nil {
+				ps := *m.PoolSummary
+				mc.PoolSummary = &ps
+			}
+			cp.Miners[i] = mc
+		}
+	}
+	return cp
+}
+
+func (g *GPUGateway) setHostTelemetry(h gpucontrol.GPUHost) {
+	if !gpucontrol.ValidHostID(h.HostID) {
+		return
+	}
+	norm := gpucontrol.NormalizeInventory(&gpucontrol.InventorySnapshot{
+		CapturedAtTs: g.now().Unix(),
+		Hosts:        []gpucontrol.GPUHost{h},
+	})
+	if norm == nil || len(norm.Hosts) == 0 {
+		return
+	}
+	g.mu.Lock()
+	g.telemetry[h.HostID] = cloneGPUHostTelemetry(norm.Hosts[0])
+	g.lastInventoryTs = g.now().Unix()
+	g.mu.Unlock()
+}
+
+func (g *GPUGateway) fetchSingleHostInventory(ctx context.Context, host gpuHostEntry) (gpucontrol.GPUHost, bool) {
+	var empty gpucontrol.GPUHost
+	resp, err := g.lanCall(ctx, host, http.MethodGet, "/v1/inventory", nil)
+	if err != nil || !resp.OK || resp.Inventory == nil || len(resp.Inventory.Hosts) == 0 {
+		return empty, false
+	}
+	for i := range resp.Inventory.Hosts {
+		if resp.Inventory.Hosts[i].HostID == host.HostID {
+			h := resp.Inventory.Hosts[i]
+			h.Online = true
+			if h.DisplayName == "" {
+				h.DisplayName = host.DisplayName
+			}
+			if h.LANIP == "" {
+				h.LANIP = hostIPFromAddr(host.Addr)
+			}
+			if h.LastSeenTs == 0 {
+				h.LastSeenTs = g.now().Unix()
+			}
+			return h, true
+		}
+	}
+	return empty, false
 }
 
 func (g *GPUGateway) setHostHealth(hostID string, online bool, hostname, errCode string) {
@@ -1105,6 +1208,7 @@ func (g *GPUGateway) collectInventory(ctx context.Context) gpucontrol.InventoryS
 			h.LastSeenTs = now.Unix()
 		}
 		g.setHostHealth(host.HostID, true, h.Hostname, "")
+		g.setHostTelemetry(h)
 		outHosts = append(outHosts, h)
 	}
 	snap := &gpucontrol.InventorySnapshot{CapturedAtTs: now.Unix(), Hosts: outHosts}
@@ -1112,5 +1216,8 @@ func (g *GPUGateway) collectInventory(ctx context.Context) gpucontrol.InventoryS
 	if norm == nil {
 		norm = &gpucontrol.InventorySnapshot{CapturedAtTs: now.Unix()}
 	}
+	g.mu.Lock()
+	g.lastInventoryTs = now.Unix()
+	g.mu.Unlock()
 	return *norm
 }

@@ -3262,16 +3262,21 @@
   function renderAll() {
     if (!fleetState) return;
     const sum = fleetState.summary || {};
+    const total = Number(sum.total || 0);
+    const onlineLike = Number(sum.online || 0) + Number(sum.warn || 0) + Number(sum.error || 0);
     const navBadge = document.getElementById('fleetNavCount');
-    if (navBadge) navBadge.textContent = String(sum.total || 0);
+    if (navBadge) navBadge.textContent = String(total);
     const bottomFleetBadge = document.getElementById('cliBottomFleetCount');
     if (bottomFleetBadge) {
-      bottomFleetBadge.textContent = String(sum.total || 0);
-      bottomFleetBadge.classList.toggle('hidden', !(Number(sum.total || 0) > 0));
+      bottomFleetBadge.textContent = String(total);
+      bottomFleetBadge.classList.toggle('hidden', !(total > 0));
+    }
+    const subMinersChip = document.getElementById('asicSubMinersChip');
+    if (subMinersChip) {
+      subMinersChip.innerHTML = `<span class="sub-desk">${total} 台 · ${onlineLike} 在线</span><span class="sub-mob">${total}</span>`;
     }
     if (!mounted) return;
 
-    const total = Number(sum.total || 0);
     const attentionCount = (fleetState.miners || []).filter(m => m.status !== 'online').length;
     const attentionEl = document.getElementById('flAttentionCount');
     if (attentionEl) attentionEl.textContent = String(attentionCount);
@@ -3281,7 +3286,6 @@
     if (attentionMobileEl) attentionMobileEl.textContent = String(attentionCount);
     const panelCountEl = document.getElementById('flPanelCount');
     if (panelCountEl) panelCountEl.textContent = String(total);
-    const onlineLike = Number(sum.online || 0) + Number(sum.warn || 0) + Number(sum.error || 0);
     const rateNum = total > 0 ? ((onlineLike * 100) / total) : 0;
     const rate = total > 0 ? rateNum.toFixed(1) + '%' : '0%';
     const rateShort = total > 0 ? Math.round(rateNum) + '%' : '0%';
@@ -3714,7 +3718,8 @@
       const loginEl = document.getElementById('cliLoginView');
       if (loginEl && !loginEl.classList.contains('hidden')) return;
       const busy = fleetState && ((fleetState.scan && fleetState.scan.running) || (fleetState.active_job && fleetState.active_job.running));
-      if (C.getActiveView() === 'fleet' || busy) fetchState();
+      const minersVisible = C.getActiveView() === 'fleet' && (!C.getAsicSub || C.getAsicSub() === 'miners');
+      if (minersVisible || busy) fetchState();
     }, 2500);
   }
 

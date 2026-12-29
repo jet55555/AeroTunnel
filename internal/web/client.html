@@ -1028,14 +1028,215 @@ html[data-skin="aluminum"][data-theme="dark"] .seg-pill button.active{background
   #controlAgentMount .ca-actions-row #caUnenrollBtn{background:rgba(224,49,49,.1);border:1px solid rgba(224,49,49,.3);color:#ff9a9a}
   #controlAgentMount .ca-security-note{font-size:11px!important;line-height:1.65;color:var(--muted);margin-top:8px!important;padding:0 2px}
 
-  /* ===== 客户端底部 5 格等宽导航 ===== */
-  .cli-bottom-nav{display:grid!important;position:fixed;left:0;right:0;bottom:0;z-index:85;grid-template-columns:repeat(5,minmax(0,1fr));padding:4px 6px calc(4px + env(safe-area-inset-bottom));min-height:58px;background:var(--sheet,var(--surface-solid));backdrop-filter:blur(20px);border-top:1px solid var(--line-strong);box-shadow:0 -8px 24px rgba(0,0,0,.22)}
+  /* ===== 客户端底部 4 格等宽导航 ===== */
+  .cli-bottom-nav{display:grid!important;position:fixed;left:0;right:0;bottom:0;z-index:85;grid-template-columns:repeat(4,minmax(0,1fr));padding:4px 6px calc(4px + env(safe-area-inset-bottom));min-height:58px;background:var(--sheet,var(--surface-solid));backdrop-filter:blur(20px);border-top:1px solid var(--line-strong);box-shadow:0 -8px 24px rgba(0,0,0,.22)}
   .cli-bottom-nav button{position:relative;border:0;background:transparent;color:var(--muted);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:48px;padding:4px 2px;border-radius:10px;font-size:10px;font-weight:600;white-space:nowrap}
   .cli-bottom-nav button svg{width:19px;height:19px;display:block}
   .cli-bottom-nav button.active{color:var(--accent);font-weight:750}
   .cli-bottom-nav button.active::before{content:"";position:absolute;top:0;width:18px;height:2px;border-radius:999px;background:var(--accent)}
   .cli-bn-badge{position:absolute;top:4px;left:calc(50% + 4px);min-width:16px;height:16px;padding:0 4px;border-radius:999px;background:var(--accent);color:#071318;font-size:9px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;line-height:1}
   .cli-bn-badge.hidden{display:none!important}
+}
+</style>
+
+<style id="clientUnifiedV209">
+/* ===== v2.0.9 统一导航点、页头快捷状态胶囊、ASIC/GPU 同构双子页签 ===== */
+.aero-nav-dot{width:6px;height:6px;border-radius:50%;background:var(--ok,#65dbb8);box-shadow:0 0 8px rgba(101,219,184,.7);margin-left:2px;flex:0 0 auto;display:inline-block}
+.aero-nav-dot.hidden{display:none!important}
+.aero-head-actions{display:flex;align-items:center;gap:8px;flex:0 0 auto}
+.aero-remote-pill{display:inline-flex;align-items:center;gap:7px;height:35px;padding:0 12px;border-radius:10px;background:var(--panel);border:1px solid var(--line-strong);color:var(--text);font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap;transition:border-color .15s,background .15s}
+.aero-remote-pill:hover{border-color:var(--accent);background:var(--panel-2)}
+.aero-remote-pill.is-on{border-color:rgba(99,223,193,.35)}
+.aero-remote-pill .rp-dot{width:7px;height:7px;border-radius:50%;background:var(--muted);flex:0 0 auto}
+.aero-remote-pill.is-on .rp-dot{background:var(--ok,#65dbb8);box-shadow:0 0 8px rgba(101,219,184,.65)}
+.aero-remote-pill.is-warn .rp-dot{background:var(--warn,#ffc56f)}
+.aero-remote-pill b{color:var(--accent);font-weight:700}
+.aero-remote-pill.is-off b{color:var(--muted)}
+.aero-remote-pill.is-warn b{color:var(--warn,#ffc56f)}
+.aero-remote-pill .rp-sep{color:var(--line-strong)}
+.aero-remote-pill .rp-site{color:var(--muted);max-width:130px;overflow:hidden;text-overflow:ellipsis}
+
+/* 统一双子页签栏（ASIC群控 & GPU 管理同构） */
+.aero-subtabs-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:5px;margin-bottom:13px;border-radius:13px;background:var(--panel);border:1px solid var(--line);box-shadow:var(--card-shadow)}
+.aero-subtabs-group{display:flex;align-items:center;gap:5px;flex:1 1 auto;min-width:0}
+.aero-subtab{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:38px;padding:0 15px;border-radius:9px;border:1px solid transparent;background:transparent;color:var(--text-2);font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap;transition:background .15s,border-color .15s,color .15s}
+.aero-subtab:hover{background:var(--panel-2);color:var(--text)}
+.aero-subtab svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.95;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto}
+.aero-subtab.active{background:var(--panel-3);color:var(--text);border-color:var(--line-strong);box-shadow:0 2px 8px rgba(0,0,0,.14)}
+html[data-theme="dark"] .aero-subtab.active{background:linear-gradient(180deg,#234350,#1a333e);color:#effaf7;border-color:rgba(99,223,193,.34);box-shadow:0 2px 10px rgba(0,0,0,.25),inset 0 1px 0 rgba(255,255,255,.08)}
+.aero-subtab.active svg{color:var(--accent)}
+.aero-sub-chip{padding:1.5px 7px;border-radius:999px;font-size:10.5px;font-weight:700;background:var(--panel-2);color:var(--muted);line-height:1.45}
+.aero-subtab.active .aero-sub-chip{background:var(--accent-soft);color:var(--accent)}
+.aero-sub-chip.ok{background:var(--ok-soft);color:var(--ok)}
+.aero-sub-chip.warn{background:var(--warn-soft);color:var(--warn)}
+.aero-subtabs-meta{display:flex;align-items:center;gap:10px;padding-right:10px;font-size:11.5px;color:var(--muted);white-space:nowrap}
+.aero-subtabs-meta b{color:var(--text-2);font-weight:650}
+.sub-mob{display:none}
+
+/* ===== GPU 管理：列表与设置分离（v2.0.9） ===== */
+#gpuGatewayPanel{--gpu-nv:#38a169;--gpu-nv-soft:rgba(56,161,105,.13);--gpu-amd:#e05a47;--gpu-amd-soft:rgba(224,90,71,.13)}
+html[data-theme="dark"] #gpuGatewayPanel{--gpu-nv:#76d96a;--gpu-nv-soft:rgba(118,217,106,.14);--gpu-amd:#ff8a75;--gpu-amd-soft:rgba(255,138,117,.14)}
+#gpuGatewayPanel .gpu-card{background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--card-shadow)}
+#gpuGatewayPanel .gpu-kpi-strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:12px;overflow:hidden}
+#gpuGatewayPanel .gpu-ks-item{padding:13px 16px;border-right:1px solid var(--line);min-width:0}
+#gpuGatewayPanel .gpu-ks-item:last-child{border-right:0}
+#gpuGatewayPanel .gpu-ks-l{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:11.5px;color:var(--muted);font-weight:600;margin-bottom:6px}
+#gpuGatewayPanel .gpu-ks-ok{font-style:normal;color:var(--ok);font-weight:650;font-size:11px;padding:1px 7px;border-radius:999px;background:var(--ok-soft)}
+#gpuGatewayPanel .gpu-ks-muted{font-style:normal;color:var(--muted);font-size:11px}
+#gpuGatewayPanel .gpu-ks-red{font-style:normal;color:var(--red);font-weight:700;font-size:11px;padding:1px 7px;border-radius:999px;background:var(--red-soft)}
+#gpuGatewayPanel .gpu-ks-v{display:flex;align-items:baseline;gap:5px;flex-wrap:wrap}
+#gpuGatewayPanel .gpu-ks-v b{font-size:22px;font-weight:750;letter-spacing:-.4px;line-height:1.1;color:var(--text)}
+#gpuGatewayPanel .gpu-ks-v span{font-size:12px;color:var(--text-2);font-weight:600}
+#gpuGatewayPanel .gpu-ks-v i{font-style:normal;font-size:11.5px;color:var(--muted)}
+#gpuGatewayPanel .gpu-triage-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:2px}
+#gpuGatewayPanel .gpu-triage-pill{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:8px;font-size:11.5px;font-weight:650;border:1px solid transparent;cursor:pointer}
+#gpuGatewayPanel .gpu-triage-pill.red{background:var(--red-soft);color:var(--red);border-color:rgba(255,116,116,.24)}
+#gpuGatewayPanel .gpu-triage-pill.amber{background:var(--warn-soft);color:var(--warn);border-color:rgba(255,197,111,.24)}
+#gpuGatewayPanel .gpu-triage-pill.gray{background:var(--panel-3);color:var(--text-2);border-color:var(--line)}
+
+#gpuGatewayPanel .gpu-status-strip{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:9px 15px;margin-bottom:12px;font-size:12px;color:var(--text-2);line-height:1.55}
+#gpuGatewayPanel .gpu-status-strip b{color:var(--text);font-weight:650}
+#gpuGatewayPanel .gpu-strip-link{border:0;background:transparent;color:var(--accent);font-weight:650;font-size:12px;cursor:pointer;white-space:nowrap;padding:2px 4px}
+#gpuGatewayPanel .gpu-strip-link:hover{text-decoration:underline}
+
+#gpuGatewayPanel .gpu-panel-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:13px 16px 10px;border-bottom:1px solid var(--line)}
+#gpuGatewayPanel .gpu-toolbar-left{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;flex:1 1 auto}
+#gpuGatewayPanel .gpu-seg{display:inline-flex;align-items:center;gap:3px;padding:3px;border-radius:10px;background:var(--panel-2);border:1px solid var(--line)}
+#gpuGatewayPanel .gpu-seg button{border:0;background:transparent;color:var(--text-2);padding:5px 10px;border-radius:7px;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap}
+#gpuGatewayPanel .gpu-seg button.active{background:var(--panel-3);color:var(--accent);box-shadow:0 1px 3px rgba(0,0,0,.18)}
+#gpuGatewayPanel .gpu-seg button span{opacity:.75;margin-left:2px;font-size:11px}
+#gpuGatewayPanel .gpu-input,#gpuGatewayPanel .gpu-select{height:33px;padding:0 11px;border-radius:9px;background:var(--panel-2);border:1px solid var(--line-strong);color:var(--text);font-size:12px}
+#gpuGatewayPanel .gpu-input{width:240px;max-width:100%}
+#gpuGatewayPanel .gpu-mob-kind-sel{display:none}
+#gpuGatewayPanel .gpu-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+#gpuGatewayPanel .gpu-sel-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 16px;background:var(--panel-2);border-bottom:1px solid var(--line);font-size:12px;color:var(--muted)}
+#gpuGatewayPanel .gpu-scan-panel{padding:10px 16px;border-bottom:1px solid var(--line);background:var(--panel-2)}
+#gpuGatewayPanel .gpu-table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+#gpuGatewayPanel .gpu-host-table{width:100%;border-collapse:collapse;font-size:12.5px}
+#gpuGatewayPanel .gpu-host-table th{text-align:left;padding:9px 10px;font-size:11px;color:var(--muted);font-weight:650;border-bottom:1px solid var(--line);background:var(--panel-2);white-space:nowrap}
+#gpuGatewayPanel .gpu-host-table td{padding:10px 10px;border-bottom:1px solid var(--line);vertical-align:middle;white-space:nowrap}
+#gpuGatewayPanel .gpu-host-table tbody tr:last-child td{border-bottom:0}
+#gpuGatewayPanel .gpu-host-table tr.row-err{background:var(--red-soft)}
+#gpuGatewayPanel .gpu-host-table tr.row-warn{background:var(--warn-soft)}
+#gpuGatewayPanel .gpu-host-table .gpu-col-off{display:none!important}
+#gpuGatewayPanel .gpu-vendor-pill{display:inline-flex;padding:2px 6px;border-radius:6px;font-size:10.5px;font-weight:750;margin-right:6px}
+#gpuGatewayPanel .gpu-vendor-pill.vp-nv{background:var(--gpu-nv-soft);color:var(--gpu-nv)}
+#gpuGatewayPanel .gpu-vendor-pill.vp-amd{background:var(--gpu-amd-soft);color:var(--gpu-amd)}
+#gpuGatewayPanel .gpu-vendor-pill.vp-other{background:var(--panel-3);color:var(--text-2)}
+#gpuGatewayPanel .gpu-local-tag{display:inline-flex;align-items:center;padding:1px 6px;border-radius:5px;font-size:10px;font-weight:700;background:var(--cyan-soft);color:var(--cyan);margin-left:5px;vertical-align:1px}
+#gpuGatewayPanel .gpu-sw-tag{display:inline-flex;padding:1.5px 6px;border-radius:5px;font-size:10.5px;font-weight:650;background:var(--panel-3);color:var(--text-2);margin-right:5px}
+#gpuGatewayPanel .gpu-st-pill{display:inline-flex;align-items:center;gap:5px;padding:2.5px 8px;border-radius:999px;font-size:11px;font-weight:700}
+#gpuGatewayPanel .gpu-st-pill.st-ok{background:var(--ok-soft);color:var(--ok)}
+#gpuGatewayPanel .gpu-st-pill.st-err{background:var(--red-soft);color:var(--red)}
+#gpuGatewayPanel .gpu-st-pill.st-warn{background:var(--warn-soft);color:var(--warn)}
+#gpuGatewayPanel .gpu-st-pill.st-off{background:var(--panel-3);color:var(--muted)}
+#gpuGatewayPanel .gpu-hash-bar{width:68px;height:4px;border-radius:999px;background:var(--panel-3);margin-top:4px;overflow:hidden}
+#gpuGatewayPanel .gpu-hash-bar i{display:block;height:100%;border-radius:999px;background:var(--accent)}
+#gpuGatewayPanel .gpu-hash-bar.err i{background:var(--red)}
+#gpuGatewayPanel .gpu-hash-bar.warn i{background:var(--warn)}
+#gpuGatewayPanel .gpu-qa-group{display:inline-flex;gap:4px;align-items:center}
+#gpuGatewayPanel .gpu-qa{padding:3px 8px;border-radius:6px;font-size:11px;font-weight:600;border:1px solid var(--line);background:var(--panel-2);color:var(--text-2);cursor:pointer;line-height:1.4}
+#gpuGatewayPanel .gpu-qa:hover{border-color:var(--accent);color:var(--text)}
+#gpuGatewayPanel .gpu-qa.test{color:var(--accent);background:var(--accent-soft);border-color:rgba(99,223,193,.24)}
+#gpuGatewayPanel .gpu-qa.del{color:var(--red);background:var(--red-soft);border-color:rgba(255,116,116,.24)}
+#gpuGatewayPanel .gpu-qa.muted{opacity:.55;cursor:default}
+
+/* Mobile GPU Cards */
+#gpuGatewayPanel .gpu-mob-cards{display:none;flex-direction:column;gap:9px;padding:10px}
+#gpuGatewayPanel .gpu-mob-card{padding:12px;border-radius:13px;background:var(--panel-2);border:1px solid var(--line)}
+#gpuGatewayPanel .gpu-mob-card.err{border-color:rgba(255,116,116,.34);box-shadow:inset 3px 0 0 var(--red)}
+#gpuGatewayPanel .gpu-mob-card.warn{border-color:rgba(255,197,111,.34);box-shadow:inset 3px 0 0 var(--warn)}
+#gpuGatewayPanel .gpu-mob-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:5px}
+#gpuGatewayPanel .gpu-mob-sub{font-size:11.5px;color:var(--muted);overflow-wrap:anywhere}
+#gpuGatewayPanel .gpu-mob-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}
+#gpuGatewayPanel .gpu-mob-grid span{display:block;font-size:10px;color:var(--muted)}
+#gpuGatewayPanel .gpu-mob-grid b{font-size:12.5px;color:var(--text);display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#gpuGatewayPanel .gpu-mob-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:9px}
+#gpuGatewayPanel .gpu-mob-actions button{height:33px;border-radius:8px;font-size:12px;font-weight:650}
+
+/* Tab 2: GPU Settings Stack */
+#gpuGatewayPanel .gpu-settings-stack{display:flex;flex-direction:column;gap:14px}
+#gpuGatewayPanel .gpu-ca-card{padding:18px 20px}
+#gpuGatewayPanel .gpu-ca-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:13px}
+#gpuGatewayPanel .gpu-ca-title{font-size:15.5px;font-weight:750;display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:var(--text)}
+#gpuGatewayPanel .gpu-ca-desc{font-size:12px;color:var(--muted);margin-top:4px;max-width:860px;line-height:1.55}
+#gpuGatewayPanel .gpu-ca-info-strip{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;padding:12px 14px;border-radius:11px;background:var(--panel-2);border:1px solid var(--line);margin-bottom:13px}
+#gpuGatewayPanel .gpu-ca-info-k{font-size:11px;color:var(--muted);margin-bottom:3px}
+#gpuGatewayPanel .gpu-ca-info-v{font-size:12.5px;font-weight:650;color:var(--text);overflow-wrap:anywhere}
+#gpuGatewayPanel .gpu-inline-num{width:58px;height:26px;padding:0 6px;border-radius:7px;background:var(--panel);border:1px solid var(--line-strong);color:var(--text);font-size:12px;font-weight:700;text-align:center}
+#gpuGatewayPanel .gpu-toggles-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:14px}
+#gpuGatewayPanel .gpu-toggle-card{position:relative;display:flex;align-items:flex-start;gap:11px;padding:12px 13px;border-radius:12px;background:var(--panel-2);border:1px solid var(--line);cursor:pointer}
+#gpuGatewayPanel .gpu-toggle-card.is-on{border-color:rgba(99,223,193,.34)}
+#gpuGatewayPanel .gpu-toggle-card.risk{border-color:rgba(217,119,6,.32);background:linear-gradient(150deg,rgba(217,119,6,.07),var(--panel-2) 70%)}
+#gpuGatewayPanel .gpu-toggle-card input[type=checkbox]{position:absolute;opacity:0;width:0;height:0;pointer-events:none}
+#gpuGatewayPanel .gpu-toggle-sw{position:relative;flex:0 0 auto;width:40px;height:22px;border-radius:999px;background:var(--panel-3);border:1px solid var(--line);margin-top:2px;transition:background .15s}
+#gpuGatewayPanel .gpu-toggle-sw i{position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.28);transition:transform .15s}
+#gpuGatewayPanel .gpu-toggle-card input:checked ~ .gpu-toggle-sw{background:var(--ok,#2dd4bf);border-color:transparent}
+#gpuGatewayPanel .gpu-toggle-card input:checked ~ .gpu-toggle-sw i{transform:translateX(18px)}
+#gpuGatewayPanel .gpu-tg-title{font-size:13px;font-weight:700;color:var(--text);display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+#gpuGatewayPanel .gpu-tg-desc{font-size:11.5px;color:var(--muted);margin-top:4px;line-height:1.5}
+#gpuGatewayPanel .gpu-chip{padding:1px 6px;border-radius:6px;font-size:10px;font-weight:650;background:var(--panel-3);color:var(--text-2)}
+#gpuGatewayPanel .gpu-chip.warn{background:var(--warn-soft);color:var(--warn)}
+#gpuGatewayPanel .gpu-tpl-panel{padding:14px 16px;border-radius:12px;background:var(--panel-2);border:1px solid var(--line);margin-bottom:13px}
+#gpuGatewayPanel .gpu-tpl-grid-5{display:grid;grid-template-columns:1.35fr 1fr .7fr .85fr .9fr;gap:10px;margin:10px 0 8px}
+#gpuGatewayPanel .gpu-tpl-grid-3{display:grid;grid-template-columns:1.35fr 1fr 1fr;gap:10px;margin:0 0 12px}
+#gpuGatewayPanel .gpu-field label{display:block;font-size:11.5px;font-weight:650;margin-bottom:4px;color:var(--text-2)}
+#gpuGatewayPanel .gpu-field input,#gpuGatewayPanel .gpu-field select{width:100%;height:34px;padding:0 10px;border-radius:8px;background:var(--panel);border:1px solid var(--line-strong);color:var(--text);font-size:12px;min-width:0;box-sizing:border-box}
+#gpuGatewayPanel .gpu-tpl-card{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:11px 13px;border-radius:11px;background:var(--panel);border:1px solid var(--line);margin-top:8px}
+#gpuGatewayPanel .gpu-tpl-name{font-size:13.5px;font-weight:700;color:var(--text);display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+#gpuGatewayPanel .gpu-tpl-meta{display:flex;gap:6px 16px;flex-wrap:wrap;font-size:11.5px;color:var(--muted);margin-top:5px}
+#gpuGatewayPanel .gpu-tpl-meta b{color:var(--text-2);font-weight:600}
+#gpuGatewayPanel .gpu-node-config-bar{display:grid;grid-template-columns:1.1fr 1.1fr auto auto auto;gap:10px;align-items:end;padding:12px 14px;border-radius:11px;background:var(--panel-2);border:1px solid var(--line);margin-bottom:13px}
+#gpuGatewayPanel .gpu-inline-check{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 10px;border-radius:8px;background:var(--panel);border:1px solid var(--line);font-size:12px;color:var(--text-2);white-space:nowrap;cursor:pointer}
+#gpuGatewayPanel .gpu-inline-check input{width:15px;height:15px;margin:0;accent-color:var(--accent)}
+#gpuGatewayPanel .gpu-mini-table-wrap{border:1px solid var(--line);border-radius:11px;overflow:hidden;background:var(--panel-2)}
+#gpuGatewayPanel .gpu-mini-table-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid var(--line);font-size:13px;font-weight:700;color:var(--text)}
+#gpuGatewayPanel .gpu-detail-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
+#gpuGatewayPanel .gpu-detail-kv{padding:8px 10px;border-radius:9px;background:var(--panel-2);border:1px solid var(--line)}
+#gpuGatewayPanel .gpu-detail-kv span{display:block;font-size:10.5px;color:var(--muted)}
+#gpuGatewayPanel .gpu-detail-kv b{font-size:12.5px;color:var(--text);overflow-wrap:anywhere}
+
+@media (max-width:1180px){
+  #gpuGatewayPanel .gpu-ca-info-strip{grid-template-columns:repeat(3,minmax(0,1fr))}
+  #gpuGatewayPanel .gpu-toggles-3{grid-template-columns:1fr}
+  #gpuGatewayPanel .gpu-tpl-grid-5,#gpuGatewayPanel .gpu-tpl-grid-3{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #gpuGatewayPanel .gpu-node-config-bar{grid-template-columns:1fr 1fr}
+}
+@media (max-width:720px){
+  .sub-desk{display:none!important}
+  .sub-mob{display:inline!important}
+  .aero-subtabs-bar{padding:4px;margin-bottom:10px}
+  .aero-subtabs-group{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:4px}
+  .aero-subtab{height:35px;padding:0 8px;font-size:12px;gap:5px}
+  .aero-subtabs-meta{display:none!important}
+  .aero-remote-pill{height:30px!important;padding:0 9px!important;font-size:11px!important;gap:5px}
+  .aero-remote-pill .rp-sep,.aero-remote-pill .rp-site{display:none!important}
+  body.view-gpu #cliMobileRefreshBtn{display:inline-flex!important}
+  body.view-gpu .aero-page-head{display:flex!important;align-items:center!important;justify-content:space-between!important;flex-wrap:nowrap!important;gap:8px!important;margin-bottom:10px!important}
+  body.view-gpu .aero-page-head>div:first-child{display:flex!important;align-items:center!important;gap:8px!important;min-width:0;flex:1 1 auto}
+  body.view-gpu .aero-title-row h1{font-size:21px!important;white-space:nowrap}
+  body.view-gpu .aero-live-badge{font-size:9px!important;padding:2px 6px!important}
+  #gpuGatewayPanel .gpu-kpi-strip{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;background:transparent;border:0;box-shadow:none}
+  #gpuGatewayPanel .gpu-ks-item{background:var(--panel);border:1px solid var(--line)!important;border-radius:13px;padding:11px 12px}
+  #gpuGatewayPanel .gpu-ks-v b{font-size:20px}
+  #gpuGatewayPanel .gpu-ks-v i{display:none}
+  #gpuGatewayPanel .gpu-status-strip{padding:10px 12px;font-size:11.5px}
+  #gpuGatewayPanel .gpu-panel-top{padding:11px;gap:8px}
+  #gpuGatewayPanel .gpu-toolbar-left{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  #gpuGatewayPanel .gpu-seg{display:none}
+  #gpuGatewayPanel .gpu-mob-kind-sel{display:block;width:100%}
+  #gpuGatewayPanel .gpu-input{grid-column:1/-1;width:100%!important;height:36px}
+  #gpuGatewayPanel .gpu-select{width:100%;height:36px}
+  #gpuGatewayPanel .gpu-actions{width:100%;display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}
+  #gpuGatewayPanel .gpu-actions button{justify-content:center;padding:0 6px;font-size:11.5px}
+  #gpuGatewayPanel .gpu-actions .mob-hide{display:none!important}
+  #gpuGatewayPanel .gpu-sel-row{padding:8px 11px;font-size:11px}
+  #gpuGatewayPanel .gpu-table-wrap.gpu-desktop-only{display:none}
+  #gpuGatewayPanel .gpu-mob-cards{display:flex}
+  #gpuGatewayPanel .gpu-ca-card{padding:13px}
+  #gpuGatewayPanel .gpu-ca-info-strip{grid-template-columns:1fr 1fr;gap:8px;padding:10px 12px}
+  #gpuGatewayPanel .gpu-tpl-grid-5,#gpuGatewayPanel .gpu-tpl-grid-3,#gpuGatewayPanel .gpu-node-config-bar{grid-template-columns:1fr}
+  #gpuGatewayPanel .gpu-detail-grid{grid-template-columns:1fr 1fr}
 }
 </style>
 </head>
@@ -1047,7 +1248,7 @@ html[data-skin="aluminum"][data-theme="dark"] .seg-pill button.active{background
       <div class="brand-mark brand-mark-client" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg></div>
       <div class="aero-brand-text"><div class="aero-brand-name">AeroTunnel</div><span class="aero-brand-sub">MINING CONTROL</span></div>
     </div>
-    <span id="cliMobileVer" class="aero-mobile-ver">v2.0.3</span>
+    <span id="cliMobileVer" class="aero-mobile-ver">v2.0.9</span>
     <div class="aero-mobile-head-actions">
       <button type="button" class="aero-mobile-icon-btn" id="cliMobileRefreshBtn" aria-label="刷新状态">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
@@ -1066,9 +1267,8 @@ html[data-skin="aluminum"][data-theme="dark"] .seg-pill button.active{background
     <div class="aero-nav-label">工作台</div>
     <div class="seg-pill aero-view-switch" id="cliViewSwitch">
       <button type="button" data-view-set="tunnel" class="active"><svg class="aero-ic" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="5" rx="2.5"/><rect x="3.5" y="14" width="17" height="5" rx="2.5"/><circle cx="7" cy="7.5" r=".75" fill="currentColor" stroke="none"/><circle cx="7" cy="16.5" r=".75" fill="currentColor" stroke="none"/></svg><span>加密隧道</span></button>
-      <button type="button" data-view-set="fleet"><svg class="aero-ic" viewBox="0 0 24 24"><path d="M4.5 10.5a6.5 6.5 0 0 1 15 0v3.8a2.2 2.2 0 0 1-2.2 2.2H6.7a2.2 2.2 0 0 1-2.2-2.2v-3.8Z"/><path d="M4.5 14h15"/><circle cx="12" cy="16.2" r=".75" fill="currentColor" stroke="none"/></svg><span>矿机群控</span><em class="aero-nav-count" id="fleetNavCount">0</em></button>
-      <button type="button" data-view-set="control" class="aero-nav-control"><svg class="aero-ic" viewBox="0 0 24 24"><path d="M7 16V4m0 0L3 8m4-4 4 4M17 8v12m0 0 4-4m-4 4-4-4"/></svg><span>ASIC群控</span><em class="aero-nav-count aero-nav-state" id="controlNavBadge">未纳管</em></button>
-      <button type="button" data-view-set="gpu"><svg class="aero-ic" viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="2.5"/><rect x="8.5" y="10" width="7" height="4" rx="1"/><path d="M8 6V4M16 6V4M8 20v-2M16 20v-2"/></svg><span>GPU 管理</span></button>
+      <button type="button" data-view-set="fleet"><svg class="aero-ic" viewBox="0 0 24 24"><path d="M4.5 10.5a6.5 6.5 0 0 1 15 0v3.8a2.2 2.2 0 0 1-2.2 2.2H6.7a2.2 2.2 0 0 1-2.2-2.2v-3.8Z"/><path d="M4.5 14h15"/><circle cx="12" cy="16.2" r=".75" fill="currentColor" stroke="none"/></svg><span>ASIC群控</span><i class="aero-nav-dot hidden" id="asicNavRemoteDot" title="服务端远控已启用"></i><em class="aero-nav-count" id="fleetNavCount">0</em></button>
+      <button type="button" data-view-set="gpu"><svg class="aero-ic" viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="2.5"/><rect x="8.5" y="10" width="7" height="4" rx="1"/><path d="M8 6V4M16 6V4M8 20v-2M16 20v-2"/></svg><span>GPU 管理</span><i class="aero-nav-dot hidden" id="gpuNavGatewayDot" title="GPU 网关已启用"></i><em class="aero-nav-count" id="gpuNavCount">0</em></button>
     </div>
     <button type="button" class="aero-mobile-more-btn" id="cliMobileMoreBtn" aria-label="更多系统功能" aria-controls="cliMobileMoreSheet">更多</button>
     <div class="aero-side-links">
@@ -1090,7 +1290,7 @@ html[data-skin="aluminum"][data-theme="dark"] .seg-pill button.active{background
   <div class="aero-side-user">
     <div class="aero-user-avatar">A</div>
     <div class="aero-user-text"><div class="aero-user-name">管理员</div><div class="aero-user-role">本地控制台</div></div>
-    <span id="verTag" class="badge b-blue aero-ver">v2.0.3</span>
+    <span id="verTag" class="badge b-blue aero-ver">v2.0.9</span>
   </div>
 </aside>
 
@@ -1123,13 +1323,26 @@ html[data-skin="aluminum"][data-theme="dark"] .seg-pill button.active{background
 <main class="container">
   <header class="aero-page-head" id="aeroPageHead">
     <div>
-      <div class="aero-eyebrow"><span class="aero-eyebrow-mark"></span><span id="aeroEyebrowEn">FLEET OVERVIEW</span><span class="aero-eyebrow-sep">/</span><span id="aeroEyebrowCn">实时总览</span></div>
-      <div class="aero-title-row"><h1 id="aeroPageTitle">矿机群控</h1><span class="aero-live-badge"><i class="aero-live-dot"></i>LIVE</span></div>
-      <p class="aero-page-sub" id="aeroPageSub">统一观测全网矿机，优先处理异常与高温设备。</p>
+      <div class="aero-eyebrow"><span class="aero-eyebrow-mark"></span><span id="aeroEyebrowEn">ASIC FLEET</span><span class="aero-eyebrow-sep">/</span><span id="aeroEyebrowCn">统一群控</span></div>
+      <div class="aero-title-row"><h1 id="aeroPageTitle">ASIC群控</h1><span class="aero-live-badge"><i class="aero-live-dot"></i>LIVE</span></div>
+      <p class="aero-page-sub" id="aeroPageSub">统一管理本地局域网 ASIC 矿机，并按需开启服务端远控接入与本地矿池模板。</p>
     </div>
     <div class="aero-head-actions">
       <span id="caHeadStatus" class="ca-head-status hidden"></span>
-      <button type="button" class="btn-soft aero-fleet-control-btn hidden" id="flControlEntryBtn" title="打开ASIC群控接入页面"><span class="aero-full">⇄ ASIC群控 · <b id="flControlEntryState">未纳管</b></span><span class="aero-short">ASIC群控</span></button>
+      <button type="button" class="aero-remote-pill is-off hidden" id="flControlEntryBtn" title="点击快速切换至服务端接入与模板">
+        <span class="rp-dot"></span>
+        <span>服务端远控</span>
+        <b id="flControlEntryState">未纳管</b>
+        <span class="rp-sep hidden" id="flControlSiteSep">|</span>
+        <span class="rp-site hidden" id="flControlSiteName"></span>
+      </button>
+      <button type="button" class="aero-remote-pill is-off hidden" id="gpuSettingsEntryBtn" title="点击快速切换至 GPU 网关与节点设置">
+        <span class="rp-dot"></span>
+        <span>GPU 网关</span>
+        <b id="gpuGatewayEntryState">未纳管</b>
+        <span class="rp-sep hidden" id="gpuGatewaySiteSep">|</span>
+        <span class="rp-site hidden" id="gpuGatewaySiteName"></span>
+      </button>
       <button type="button" class="aero-theme-corner" id="aeroThemeToggle" title="切换为浅色配色" aria-label="切换为浅色配色">
         <svg class="aero-ic aero-theme-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
         <svg class="aero-ic aero-theme-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
@@ -1245,9 +1458,28 @@ html[data-skin="aluminum"][data-theme="dark"] .seg-pill button.active{background
   </div>
   </div><!-- /#tunnelView -->
 
+  <div id="asicSubtabsBar" class="aero-subtabs-bar asic-subtabs-bar hidden" role="tablist" aria-label="ASIC群控子视图">
+    <div class="aero-subtabs-group">
+      <button type="button" class="aero-subtab active" id="asicSubtabMiners" data-asic-sub="miners" role="tab" aria-selected="true">
+        <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><circle cx="7" cy="7" r=".8" fill="currentColor" stroke="none"/><circle cx="7" cy="17" r=".8" fill="currentColor" stroke="none"/></svg>
+        <span>本地矿机</span>
+        <span class="aero-sub-chip nums" id="asicSubMinersChip"><span class="sub-desk">0 台 · 0 在线</span><span class="sub-mob">0</span></span>
+      </button>
+      <button type="button" class="aero-subtab" id="asicSubtabRemote" data-asic-sub="remote" role="tab" aria-selected="false">
+        <svg viewBox="0 0 24 24"><path d="M7 16V4m0 0L3 8m4-4 4 4M17 8v12m0 0 4-4m-4 4-4-4"/></svg>
+        <span><span class="sub-desk">服务端接入与模板</span><span class="sub-mob">服务端接入</span></span>
+        <span class="aero-sub-chip" id="asicSubRemoteChip"><span class="sub-desk">未纳管</span><span class="sub-mob">未纳管</span></span>
+      </button>
+    </div>
+    <div class="aero-subtabs-meta">
+      <span>本地控制通道：<b>CGMiner 4028 / HTTP</b></span>
+      <span>·</span>
+      <span>远控通道：<b>加密 Mux Target 0</b></span>
+    </div>
+  </div>
   <div id="fleetView" class="hidden"></div>
   <div id="controlAgentMount" class="hidden"></div>
-  <div id="gpuGatewayMount" class="hidden"><div class="card"><div class="card-head"><div><div class="card-title">GPU 群控</div><div class="stat-label" style="margin-top:3px">同一客户端可分别作为「站点网关（管理端）」和「GPU 主机（本机显卡）」，按角色页签分别配置；单机可以两个角色都启用。实际启停矿工、切换模板、调参和重启主机在服务端后台「矿场管理 → Windows GPU 主机」操作。</div></div></div><div id="gpuGatewayPanel"></div></div></div>
+  <div id="gpuGatewayMount" class="hidden"><div id="gpuGatewayPanel"></div></div>
 
   <div class="aero-footnote stat-label" style="text-align:center;margin-top:18px;padding-bottom:6px">
     AeroTunnel Mining · 本地矿池加密中转 & 全品牌矿机群控客户端 · 技术支持 / 商用授权联系 QQ：<b class="mono">3440413</b>
@@ -1262,15 +1494,12 @@ html[data-skin="aluminum"][data-theme="dark"] .seg-pill button.active{background
   <button type="button" data-view-set="fleet">
     <span class="cli-bn-badge hidden" id="cliBottomFleetCount">0</span>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 10.5a6.5 6.5 0 0 1 15 0v3.8a2.2 2.2 0 0 1-2.2 2.2H6.7a2.2 2.2 0 0 1-2.2-2.2v-3.8Z"/><path d="M4.5 14h15"/><circle cx="12" cy="16.2" r=".75" fill="currentColor" stroke="none"/></svg>
-    <span>群控</span>
-  </button>
-  <button type="button" data-view-set="control">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 10l5-5 5 5"/><path d="M17 14l-5 5-5-5"/></svg>
-    <span>ASIC</span>
+    <span>ASIC群控</span>
   </button>
   <button type="button" data-view-set="gpu">
+    <span class="cli-bn-badge hidden" id="cliBottomGpuCount">0</span>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="6" width="16" height="12" rx="2.5"/><rect x="8.5" y="10" width="7" height="4" rx="1"/><path d="M8 6V4M16 6V4M8 20v-2M16 20v-2"/></svg>
-    <span>GPU</span>
+    <span>GPU管理</span>
   </button>
   <button type="button" data-cli-bottom-more="1" aria-label="打开设置与系统功能">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
@@ -2374,16 +2603,20 @@ document.getElementById('cliCopyUpdBtn').onclick = () => copyText(document.getEl
 document.getElementById('cliCopyRemoteBtn').onclick = () => copyText(document.getElementById('cliUpdRemoteCmd').textContent.trim());
 document.getElementById('cliCopyRollbackBtn').onclick = () => copyText(document.getElementById('cliUpdRollbackCmd').textContent.trim());
 
-let activeCliView = localStorage.getItem('aero_client_view') || 'tunnel';
-const CLI_VIEWS = { tunnel: true, fleet: true, control: true, gpu: true };
+let rawSavedCliView = localStorage.getItem('aero_client_view') || 'tunnel';
+let activeAsicSub = localStorage.getItem('aero_client_asic_sub') === 'remote' ? 'remote' : 'miners';
+if (rawSavedCliView === 'control') {
+  rawSavedCliView = 'fleet';
+  activeAsicSub = 'remote';
+}
+let activeCliView = rawSavedCliView;
+const CLI_VIEWS = { tunnel: true, fleet: true, gpu: true };
 function updateAeroViewHeader() {
   const info = activeCliView === 'fleet'
-    ? { en: 'FLEET OVERVIEW', cn: '实时总览', title: '矿机群控', sub: '统一视图全网矿机，优先处理异常与高温设备。' }
-    : activeCliView === 'control'
-      ? { en: 'REMOTE CONTROL', cn: '站点代理', title: '服务端群控接入', sub: '通过既有加密 Mux 私有控制流与矿场服务端通信；默认关闭，仅可在本地完成纳管后显式开启。' }
-      : activeCliView === 'gpu'
-        ? { en: 'GPU MANAGEMENT', cn: 'GPU 网关', title: 'GPU 群控', sub: '经加密隧道管理 Windows GPU 主机、矿工进程与本地模板。' }
-        : { en: 'TUNNEL OVERVIEW', cn: '加密链路', title: '加密隧道', sub: '本地矿池加密中转、多路复用收敛与实时链路健康。' };
+    ? { en: 'ASIC FLEET', cn: '统一群控', title: 'ASIC群控', sub: '统一管理本地局域网 ASIC 矿机，并按需开启服务端远控接入与本地矿池模板。' }
+    : activeCliView === 'gpu'
+      ? { en: 'GPU MANAGEMENT', cn: '显卡群控', title: 'GPU 管理', sub: '集中查看本机与局域网 Windows GPU 矿机，并将网关接入、本地模板与本机显卡节点统一归入设置页。' }
+      : { en: 'TUNNEL OVERVIEW', cn: '加密链路', title: '加密隧道', sub: '本地矿池加密中转、多路复用收敛与实时链路健康。' };
   const en = document.getElementById('aeroEyebrowEn');
   const cn = document.getElementById('aeroEyebrowCn');
   const title = document.getElementById('aeroPageTitle');
@@ -2393,36 +2626,91 @@ function updateAeroViewHeader() {
   if (title) title.textContent = info.title;
   if (sub) sub.textContent = info.sub;
 }
+function setAsicSub(sub) {
+  activeAsicSub = sub === 'remote' ? 'remote' : 'miners';
+  try { localStorage.setItem('aero_client_asic_sub', activeAsicSub); } catch (e) {}
+  document.querySelectorAll('[data-asic-sub]').forEach(b => {
+    const on = b.dataset.asicSub === activeAsicSub;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
+  if (activeCliView === 'fleet') {
+    const isRemote = activeAsicSub === 'remote';
+    document.body.classList.toggle('view-control', isRemote);
+    document.getElementById('fleetView').classList.toggle('hidden', isRemote);
+    const controlMount = document.getElementById('controlAgentMount');
+    if (controlMount) controlMount.classList.toggle('hidden', !isRemote);
+    if (!isRemote && window.AeroFleet && typeof window.AeroFleet.onShow === 'function') {
+      window.AeroFleet.onShow();
+    }
+    if (isRemote && window.AeroControlPanel && typeof window.AeroControlPanel.onShow === 'function') {
+      window.AeroControlPanel.onShow();
+    }
+  }
+}
 function setCliView(v) {
+  if (v === 'control') {
+    activeAsicSub = 'remote';
+    try { localStorage.setItem('aero_client_asic_sub', 'remote'); } catch (e) {}
+    v = 'fleet';
+  }
   activeCliView = CLI_VIEWS[v] ? v : 'tunnel';
-  localStorage.setItem('aero_client_view', activeCliView);
-  document.body.classList.toggle('view-fleet', activeCliView === 'fleet');
-  document.body.classList.toggle('view-control', activeCliView === 'control');
+  try { localStorage.setItem('aero_client_view', activeCliView); } catch (e) {}
+  const isFleet = activeCliView === 'fleet';
+  const isRemote = isFleet && activeAsicSub === 'remote';
+  document.body.classList.toggle('view-fleet', isFleet);
+  document.body.classList.toggle('view-control', isRemote);
   document.body.classList.toggle('view-gpu', activeCliView === 'gpu');
   document.getElementById('tunnelView').classList.toggle('hidden', activeCliView !== 'tunnel');
-  document.getElementById('fleetView').classList.toggle('hidden', activeCliView !== 'fleet');
+  const asicBar = document.getElementById('asicSubtabsBar');
+  if (asicBar) asicBar.classList.toggle('hidden', !isFleet);
+  document.getElementById('fleetView').classList.toggle('hidden', !(isFleet && !isRemote));
   const controlMount = document.getElementById('controlAgentMount');
-  if (controlMount) controlMount.classList.toggle('hidden', activeCliView !== 'control');
+  if (controlMount) controlMount.classList.toggle('hidden', !isRemote);
   const ctrlEntryBtn = document.getElementById('flControlEntryBtn');
-  if (ctrlEntryBtn) ctrlEntryBtn.classList.toggle('hidden', activeCliView !== 'fleet');
+  if (ctrlEntryBtn) ctrlEntryBtn.classList.toggle('hidden', !isFleet);
+  const gpuEntryBtn = document.getElementById('gpuSettingsEntryBtn');
+  if (gpuEntryBtn) gpuEntryBtn.classList.toggle('hidden', activeCliView !== 'gpu');
   const gpuMount = document.getElementById('gpuGatewayMount');
   if (gpuMount) gpuMount.classList.toggle('hidden', activeCliView !== 'gpu');
-  if (activeCliView === 'gpu' && window.AeroGPUGateway) window.AeroGPUGateway.refresh();
+  if (activeCliView === 'gpu' && window.AeroGPUGateway) {
+    if (typeof window.AeroGPUGateway.onShow === 'function') window.AeroGPUGateway.onShow();
+    else window.AeroGPUGateway.refresh();
+  }
   document.querySelectorAll('[data-view-set]').forEach(b => b.classList.toggle('active', b.dataset.viewSet === activeCliView));
+  document.querySelectorAll('[data-asic-sub]').forEach(b => {
+    const on = b.dataset.asicSub === activeAsicSub;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
   updateAeroViewHeader();
-  if (activeCliView === 'fleet' && window.AeroFleet && typeof window.AeroFleet.onShow === 'function') {
+  if (isFleet && !isRemote && window.AeroFleet && typeof window.AeroFleet.onShow === 'function') {
     window.AeroFleet.onShow();
   }
-  if (activeCliView === 'control' && window.AeroControlPanel) window.AeroControlPanel.onShow();
+  if (isRemote && window.AeroControlPanel) window.AeroControlPanel.onShow();
 }
 document.querySelectorAll('[data-view-set]').forEach(b => b.onclick = () => setCliView(b.dataset.viewSet));
+document.querySelectorAll('[data-asic-sub]').forEach(b => b.onclick = () => {
+  if (activeCliView !== 'fleet') setCliView('fleet');
+  setAsicSub(b.dataset.asicSub);
+});
 const flCtrlBtn = document.getElementById('flControlEntryBtn');
-if (flCtrlBtn) flCtrlBtn.onclick = () => setCliView('control');
+if (flCtrlBtn) flCtrlBtn.onclick = () => {
+  if (activeCliView !== 'fleet') setCliView('fleet');
+  setAsicSub('remote');
+};
+const gpuSetBtn = document.getElementById('gpuSettingsEntryBtn');
+if (gpuSetBtn) gpuSetBtn.onclick = () => {
+  if (activeCliView !== 'gpu') setCliView('gpu');
+  if (window.AeroGPUGateway && typeof window.AeroGPUGateway.setSubTab === 'function') {
+    window.AeroGPUGateway.setSubTab('settings');
+  }
+};
 setCliView(activeCliView);
-window.AeroClient = { api, apiURL, toast, esc, fmtClock, fmtStamp, fmtDur, parseIPv4Num, getToken: () => cliToken, getActiveView: () => activeCliView, setActiveView: setCliView };
+window.AeroClient = { api, apiURL, toast, esc, fmtClock, fmtStamp, fmtDur, parseIPv4Num, getToken: () => cliToken, getActiveView: () => activeCliView, setActiveView: setCliView, getAsicSub: () => activeAsicSub, setAsicSub };
 (function loadFleetModule() {
   const s = document.createElement('script');
-  s.src = apiURL('/assets/client_fleet.js?v=2.0.2');
+  s.src = apiURL('/assets/client_fleet.js?v=2.0.9');
   s.defer = true;
   s.onload = () => setCliView(activeCliView);
   document.body.appendChild(s);
@@ -2479,21 +2767,22 @@ setInterval(() => {
   const btn = document.getElementById('cliMobileRefreshBtn');
   if (!btn) return;
   btn.addEventListener('click', () => {
-    if (activeCliView === 'control' && window.AeroControlPanel && window.AeroControlPanel.refresh) {
+    if (activeCliView === 'fleet' && activeAsicSub === 'remote' && window.AeroControlPanel && window.AeroControlPanel.refresh) {
       window.AeroControlPanel.refresh();
       toast('正在刷新服务端群控状态');
     } else if (activeCliView === 'fleet') {
       const r = document.getElementById('flReloadStateBtn');
       if (r) r.click(); else refresh(true);
     } else if (activeCliView === 'gpu' && window.AeroGPUGateway) {
-      window.AeroGPUGateway.refresh();
+      if (typeof window.AeroGPUGateway.refreshHosts === 'function') window.AeroGPUGateway.refreshHosts();
+      else window.AeroGPUGateway.refresh(true);
     } else {
       refresh(true);
     }
   });
 })();
 </script>
-<script src="assets/client_control.js?v=2.0.2"></script>
-<script src="assets/client_gpu_gateway.js?v=2.0.0-gpu4"></script>
+<script src="assets/client_control.js?v=2.0.9"></script>
+<script src="assets/client_gpu_gateway.js?v=2.0.9"></script>
 </body>
 </html>

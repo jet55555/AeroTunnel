@@ -7,6 +7,7 @@
   let mounted = false;
   let busy = false;
   let status = null;
+  let templateCount = 0;
   let editingID = "";
   let editingExtraPools = [];
 
@@ -337,8 +338,31 @@
       navBadge.classList.toggle("is-on", enrolled && enabled);
       navBadge.classList.toggle("is-warn", enrolled && !enabled);
     }
+    const navDot = $("asicNavRemoteDot");
+    if (navDot) navDot.classList.toggle("hidden", !(enrolled && enabled));
+    const entryBtn = $("flControlEntryBtn");
+    if (entryBtn) {
+      entryBtn.classList.toggle("is-on", enrolled && enabled);
+      entryBtn.classList.toggle("is-warn", enrolled && !enabled);
+      entryBtn.classList.toggle("is-off", !enrolled);
+    }
     const entryState = $("flControlEntryState");
     if (entryState) entryState.textContent = label;
+    const siteName = (s && s.site_name) ? String(s.site_name).trim() : "";
+    const siteSep = $("flControlSiteSep");
+    const siteEl = $("flControlSiteName");
+    if (siteSep) siteSep.classList.toggle("hidden", !(enrolled && siteName));
+    if (siteEl) {
+      siteEl.textContent = siteName;
+      siteEl.classList.toggle("hidden", !(enrolled && siteName));
+    }
+    const subChip = $("asicSubRemoteChip");
+    if (subChip) {
+      const deskTxt = label + (templateCount > 0 ? " · " + templateCount + " 模板" : "");
+      subChip.innerHTML = '<span class="sub-desk">' + C.esc(deskTxt) + '</span><span class="sub-mob">' + C.esc(label) + '</span>';
+      subChip.classList.toggle("ok", enrolled && enabled);
+      subChip.classList.toggle("warn", enrolled && !enabled);
+    }
   }
 
   function renderStatus() {
@@ -405,8 +429,10 @@
 
   function renderTemplates(items) {
     const root = $("caTplList");
-    if (!root) return;
     const list = Array.isArray(items) ? items : [];
+    templateCount = list.length;
+    updateNavEntryBadges(status || {});
+    if (!root) return;
     const panelCount = $("caTplPanelCount");
     if (panelCount) panelCount.textContent = "（" + list.length + "）";
     if (editingID && !list.some(function (t) { return t && t.id === editingID; })) {
@@ -525,21 +551,32 @@
     } catch {}
   }
 
+  function isRemoteViewActive() {
+    return C.getActiveView() === "control" || (C.getActiveView() === "fleet" && C.getAsicSub && C.getAsicSub() === "remote");
+  }
   function onShow() {
     skeleton();
     renderVersionTitle();
     refresh(false);
   }
   window.AeroControlPanel = { onShow, refresh, syncBadge };
-  if (C.getActiveView() === "control") onShow();
+  if (isRemoteViewActive()) onShow();
   else {
     setTimeout(() => {
       const login = $("cliLoginView");
-      if (!login || login.classList.contains("hidden")) syncBadge();
+      if (!login || login.classList.contains("hidden")) {
+        syncBadge();
+        C.api("/api/control-agent/pool-templates").then(d => {
+          if (d && d.ok && Array.isArray(d.templates)) {
+            templateCount = d.templates.length;
+            updateNavEntryBadges(status || {});
+          }
+        }).catch(() => {});
+      }
     }, 600);
   }
   setInterval(() => {
     const login = $("cliLoginView");
-    if (C.getActiveView() === "control" && login && login.classList.contains("hidden")) refresh(false);
+    if (isRemoteViewActive() && login && login.classList.contains("hidden")) refresh(false);
   }, 5000);
 })();

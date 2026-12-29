@@ -170,7 +170,7 @@ func (wc *WebConsole) routeGPUGateway(w http.ResponseWriter, r *http.Request, pa
 			DisplayName string `json:"display_name"`
 		}
 		if err := decodeJSON(r, &req); err != nil {
-			writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "??????"})
+			writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "请求格式错误"})
 			return true
 		}
 		pair, err := g.StartPairing(req.Addr, req.DisplayName)
@@ -192,7 +192,7 @@ func (wc *WebConsole) routeGPUGateway(w http.ResponseWriter, r *http.Request, pa
 			}
 			requestID = strings.TrimSpace(req.RequestID)
 		} else if r.Method != http.MethodGet {
-			writeJSON(w, http.StatusMethodNotAllowed, map[string]any{"ok": false, "error": "???????"})
+			writeJSON(w, http.StatusMethodNotAllowed, map[string]any{"ok": false, "error": "请求方法不允许"})
 			return true
 		}
 		pair, err := g.PairStatus(requestID)
@@ -243,6 +243,15 @@ func (wc *WebConsole) routeGPUGateway(w http.ResponseWriter, r *http.Request, pa
 			badRet(err, http.StatusBadRequest)
 			return true
 		}
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "status": g.Status()})
+		return true
+	case "/api/gpu-gateway/hosts/refresh":
+		if !needPost() {
+			return true
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), 25*time.Second)
+		g.RefreshHosts(ctx)
+		cancel()
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "status": g.Status()})
 		return true
 	case "/api/gpu-gateway/hosts/test":

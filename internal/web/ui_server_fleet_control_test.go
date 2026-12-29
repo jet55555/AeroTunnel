@@ -79,7 +79,7 @@ func TestClientControlPanelStaticContract(t *testing.T) {
 	html := string(ClientHTML)
 	js := string(ClientControlJS)
 	for _, want := range []string{
-		`id="controlAgentMount"`, `assets/client_control.js?v=2.0.2`,
+		`id="controlAgentMount"`, `assets/client_control.js?v=2.0.9`,
 		`window.AeroControlPanel`, `window.AeroControlPanel.onShow()`,
 	} {
 		if !strings.Contains(html, want) {
