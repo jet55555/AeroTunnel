@@ -17,7 +17,7 @@ func TestServerFaultHubReadOnlyViewContractAndEscaping(t *testing.T) {
 		`id="afcRepeatList"`, `id="afcDistGrid"`, `id="afcHistTbody"`, `id="afcHistThead"`, `id="afcHistPager"`,
 		`id="afcExportBtn"`, `id="afcManualTopBtn"`, `id="faultsTbody"`, `id="faultsOutcomes"`,
 		`id="alertFaultNotify"`, `d.alert.fault_notify`, `fault_notify: document.getElementById('alertFaultNotify').checked`,
-		`<script src="assets/server_fault_control.js?v=2.0.8"></script>`,
+		`<script src="assets/server_fault_control.js?v=2.1.11"></script>`,
 		`else if (activeTab === 'fleet-management') { if (window.AeroFleetControl) window.AeroFleetControl.onShow(); }`,
 	} {
 		if !strings.Contains(html, want) {
@@ -82,7 +82,8 @@ func TestServerFaultHubReadOnlyViewContractAndEscaping(t *testing.T) {
 		}
 	}
 	// Three-skin CSS variables only (no hard-coded dark-only palette in the panel CSS).
-	for _, cssWant := range []string{`.afc-root{`, `var(--surface-solid)`, `var(--red)`, `var(--blue)`, `@media (max-width:860px)`} {
+	for _, cssWant := range []string{`.afc-root{`, `var(--surface-solid)`, `var(--red)`, `var(--blue)`, `@media (max-width:860px)`,
+		`.afc-outcomes{`, `#afcCurrentTable .afc-row-error td:first-child`, `.afc-badge{`} {
 		if !strings.Contains(html, cssWant) {
 			t.Fatalf("server.html missing fault CSS contract: %s", cssWant)
 		}

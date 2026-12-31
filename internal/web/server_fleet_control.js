@@ -61,6 +61,8 @@
     moreMiner: null,
     busy: false,
     visibleCols: loadVisibleCols(),
+    pinMismatch: localStorage.getItem("aero_server_fleet_mismatch_pin") !== "0",
+    collapsedGroups: new Set(),
     compact: localStorage.getItem("aero_server_fleet_density") === "compact",
     settings: null,
     catalog: null,
@@ -221,6 +223,33 @@
     if (st === "warn") return { label: "告警", cls: "warn" };
     return { label: m.status ? String(m.status) : "未上报", cls: "off" };
   }
+  function syncMismatchPinUI() {
+    const btn = $("fcMismatchPinBtn");
+    if (btn) {
+      btn.setAttribute("aria-pressed", S.pinMismatch ? "true" : "false");
+      btn.textContent = S.pinMismatch ? "后缀≠IP：置顶中" : "后缀≠IP：不使用";
+    }
+    const chk = $("fcMismatchPinChk");
+    if (chk) chk.checked = !!S.pinMismatch;
+    const opt = document.querySelector('#fcMinerStatus option[value="ip_mismatch"]');
+    if (opt) {
+      opt.hidden = !S.pinMismatch;
+      opt.disabled = !S.pinMismatch;
+    }
+  }
+
+  function setMismatchPin(on) {
+    S.pinMismatch = !!on;
+    try { localStorage.setItem("aero_server_fleet_mismatch_pin", S.pinMismatch ? "1" : "0"); } catch (e) {}
+    if (!S.pinMismatch && $("fcMinerStatus") && $("fcMinerStatus").value === "ip_mismatch") {
+      $("fcMinerStatus").value = "";
+    }
+    S.page = 1;
+    S.selected.clear();
+    syncMismatchPinUI();
+    if (S.sub === "miners") loadMiners().catch((e) => toast(e.message || "加载失败", true));
+  }
+
   function applyServerColumnVisibility() {
     const table = $("fcMinersTable");
     if (!table) return;
@@ -440,10 +469,12 @@
     const rows = filteredMiners();
     const zeroRows = [];
     const warnRows = [];
+    const mismatchRows = [];
     const okRows = [];
     for (const m of rows) {
       if (isZeroHashMiner(m)) zeroRows.push(m);
       else if (isWarnMiner(m)) warnRows.push(m);
+      else if (S.pinMismatch && m.worker_ip_mismatch) mismatchRows.push(m);
       else okRows.push(m);
     }
     const byKey = new Map(S.miners.map((m) => [minerKey(m), m]));
@@ -504,13 +535,16 @@
         else faultTags += `<span class="fc-fault-tag amber">${esc(st.label)}</span>`;
       }
       const pool = m.pool || {};
+      const mismatchBadge = (S.pinMismatch && m.worker_ip_mismatch)
+        ? `<span class="fc-mini-tag mismatch" title="主矿池矿工名后缀与本机 IP 尾段不一致（仅本地比对，不上传原始后缀）">后缀≠IP</span>`
+        : "";
       const rowCls = ["fc-miner-row", tier, isSel ? "sel" : ""].filter(Boolean).join(" ");
       return `<tr class="${rowCls}" data-fc-miner-row="${esc(key)}" data-fc-miner-key="${esc(key)}">
         <td onclick="event.stopPropagation()"><input type="checkbox" data-fc-miner="${esc(m.ip)}" data-fc-miner-key="${esc(key)}"${checked}${disabled} aria-label="选择 ${esc(siteName)} / ${esc(m.ip)}" /></td>
         <td data-fc-col="ip" title="MAC ${esc(m.mac || "—")} · 固件 ${esc(m.firmware || "—")}">
           <div class="fc-cell-line">
             <span class="fc-site-prefix" title="${esc(siteName + " · " + agentFull)}">${esc(siteName)} · ${esc(agentName)}</span>${agentBadge}
-            <span class="sep">·</span><span class="fc-ip-main">${esc(m.ip)}</span>${netTag}${tagHTML}
+            <span class="sep">·</span><span class="fc-ip-main">${esc(m.ip)}</span>${netTag}${mismatchBadge}${tagHTML}
           </div>
         </td>
         <td data-fc-col="model"><div class="fc-cell-line">${brandChipHtml(m.brand)}<span class="fc-model-name">${esc(m.model || m.brand || "—")}</span>${coin ? `<span class="fc-coin">${esc(coin)}</span>` : ""}</div></td>
@@ -565,13 +599,16 @@
         const tmax = Number(m.temp_chip_max || 0);
         faultLine = `<div class="fc-m-fault warn"><span class="fc-fault-tag amber">${esc(st.label)}${tmax > 0 ? ` · ${Math.round(tmax)}°` : ""}</span><span>优先排查</span></div>`;
       }
-      const mCls = ["fc-m-card", tier === "zero" ? "zero" : (tier === "warn" ? "warn" : ""), isSel ? "sel" : ""].filter(Boolean).join(" ");
+      const mismatchBadge = (S.pinMismatch && m.worker_ip_mismatch)
+        ? `<span class="fc-mini-tag mismatch" title="主矿池矿工名后缀与本机 IP 尾段不一致">后缀≠IP</span>`
+        : "";
+      const mCls = ["fc-m-card", tier === "zero" ? "zero" : (tier === "warn" ? "warn" : (tier === "mismatch" ? "mismatch" : "")), isSel ? "sel" : ""].filter(Boolean).join(" ");
       return `<div class="${mCls}" data-fc-miner-row="${esc(key)}" data-fc-miner-key="${esc(key)}">
         <div class="fc-m-top">
           <div>
             <div class="fc-m-title">
               <input type="checkbox" data-fc-miner="${esc(m.ip)}" data-fc-miner-key="${esc(key)}"${checked}${disabled} onclick="event.stopPropagation()" aria-label="选择 ${esc(siteName)} / ${esc(m.ip)}" />
-              <span class="fc-ip-main">${esc(m.ip)}</span>${netTag}${agentBadge}
+              <span class="fc-ip-main">${esc(m.ip)}</span>${netTag}${mismatchBadge}${agentBadge}
             </div>
             <div class="fc-m-meta">${brandChipHtml(m.brand)}<span>${esc(m.model || m.brand || "—")}</span><span>· ${esc(siteName)}${m.tag ? " · 机位 " + esc(m.tag) : ""}</span></div>
           </div>
@@ -590,22 +627,31 @@
       const parts = [];
       const cardParts = [];
       const groups = [
-        { tier: "zero", rows: zeroRows, cls: "zero", label: "0 算力", hint: "优先排查 · 已置顶", mobHint: "置顶高亮" },
-        { tier: "warn", rows: warnRows, cls: "warn", label: "异常 / 告警", hint: "优先处理 · 已置顶", mobHint: "优先处理" },
-        { tier: "ok", rows: okRows, cls: "ok", label: "运行正常", hint: "其余设备按 IP 排列", mobHint: "" }
+        { key: "zero", tier: "zero", rows: zeroRows, cls: "zero", label: "0 算力", hint: "优先排查 · 已置顶", mobHint: "置顶高亮" },
+        { key: "warn", tier: "warn", rows: warnRows, cls: "warn", label: "异常 / 告警", hint: "优先处理 · 已置顶", mobHint: "优先处理" }
       ];
+      if (S.pinMismatch) {
+        groups.push({ key: "mismatch", tier: "mismatch", rows: mismatchRows, cls: "mismatch", label: "IP 与矿工后缀不一致", hint: "建议核对主矿工名后缀", mobHint: "建议核对后缀" });
+      }
+      groups.push({ key: "ok", tier: "ok", rows: okRows, cls: "ok", label: "运行正常", hint: "其余设备按 IP 排列", mobHint: "" });
       for (const g of groups) {
         if (!g.rows.length) continue;
-        parts.push(`<tr class="fc-group-row ${g.cls}"><td colspan="${colCount}"><span class="fc-gdot"></span>${esc(g.label)}<span class="fc-gsub">${num(g.rows.length)} 台 · ${esc(g.hint)}</span></td></tr>`);
-        for (const m of g.rows) parts.push(renderRow(m, g.tier));
+        const collapsed = S.collapsedGroups.has(g.key);
+        parts.push(`<tr class="fc-group-row ${g.cls}" data-fc-group="${g.key}" title="点击折叠/展开"><td colspan="${colCount}"><span class="fc-gdot"></span>${collapsed ? "▸" : "▾"} ${esc(g.label)}<span class="fc-gsub">${num(g.rows.length)} 台 · ${esc(g.hint)}</span></td></tr>`);
+        if (!collapsed) {
+          for (const m of g.rows) parts.push(renderRow(m, g.tier));
+        }
         if (cards) {
-          cardParts.push(`<div class="fc-m-group-label ${g.cls}">${esc(g.label)}<span>${num(g.rows.length)} 台${g.mobHint ? " · " + esc(g.mobHint) : ""}</span></div>`);
-          for (const m of g.rows) cardParts.push(renderCard(m, g.tier));
+          cardParts.push(`<div class="fc-m-group-label ${g.cls}" data-fc-group="${g.key}" title="点击折叠/展开">${collapsed ? "▸" : "▾"} ${esc(g.label)}<span>${num(g.rows.length)} 台${g.mobHint ? " · " + esc(g.mobHint) : ""}</span></div>`);
+          if (!collapsed) {
+            for (const m of g.rows) cardParts.push(renderCard(m, g.tier));
+          }
         }
       }
       if (body) body.innerHTML = parts.join("");
       if (cards) cards.innerHTML = cardParts.join("");
     }
+    syncMismatchPinUI();
 
     const selCount = S.selected.size;
     if ($("fcBulkSelInfo")) $("fcBulkSelInfo").textContent = String(selCount);
@@ -724,7 +770,11 @@
     const netModeLabel = net.mode === "dhcp" ? "DHCP 自动获取" : net.mode === "static" ? "静态固定 IP" : (net.mode || "—");
     $("fcMinerMoreTitle").textContent = `${m.ip || "矿机"} · ${[m.brand, m.model].filter(Boolean).join(" ") || "详细信息"}`;
     $("fcMinerMoreMeta").textContent = `${m.site_name || "未命名矿场"} / ${m.agent_name || m.agent_id || "—"} · ${m.agent_online ? "代理在线" : "代理离线（缓存）"}${m.stale ? " · 数据缓存" : ""}`;
+    const mismatchWarn = (S.pinMismatch && m.worker_ip_mismatch)
+      ? `<div class="fc-more-kv full" style="border-color:var(--purple,#6f5bd6);background:rgba(111,91,214,.08)"><span>IP 与矿工后缀不一致</span><b>主矿池矿工名后缀与本机 IP 尾段不一致；建议核对矿工名模板或使用 {ip4} / {ip3}x{ip4}（仅本地比对，不上传原始后缀）</b></div>`
+      : "";
     $("fcMinerMoreBody").innerHTML = `<div class="fc-more-grid">
+      ${mismatchWarn}
       <div class="fc-more-kv"><span>管理 IP / 机位</span><b class="mono">${esc(m.ip || "—")} · ${esc(m.tag || "未设置机位")}</b></div>
       <div class="fc-more-kv"><span>状态 / 功耗模式</span><b>${esc(stLabel)}${m.power_mode ? " · " + esc(m.power_mode) : ""}</b></div>
       <div class="fc-more-kv"><span>实时算力 / 平均算力</span><b class="mono">${esc(serverHashText(m.hashrate_ghs))} · ${esc(serverAvgHashText(m.hashrate_avg_ghs))}</b></div>
@@ -887,6 +937,7 @@
     q.set("page_size", String(S.pageSize));
     q.set("sort", $("fcMinerSort").value);
     q.set("order", $("fcMinerOrder").value);
+    q.set("pin_mismatch", S.pinMismatch ? "1" : "0");
     if ($("fcMinerStatus").value) q.set("status", $("fcMinerStatus").value);
     if ($("fcMinerWritable").value) q.set("writable", $("fcMinerWritable").value);
     if ($("fcMinerAgent").value) q.set("agent", $("fcMinerAgent").value);
@@ -1119,10 +1170,18 @@
     };
     if ($("fcColumnsBtn")) {
       $("fcColumnsBtn").addEventListener("click", () => {
+        syncMismatchPinUI();
         renderColsModal();
         $("fcColumnsModal").classList.remove("hidden");
       });
     }
+    if ($("fcMismatchPinBtn")) {
+      $("fcMismatchPinBtn").addEventListener("click", () => setMismatchPin(!S.pinMismatch));
+    }
+    if ($("fcMismatchPinChk")) {
+      $("fcMismatchPinChk").addEventListener("change", (e) => setMismatchPin(!!e.target.checked));
+    }
+    syncMismatchPinUI();
     if ($("fcColumnsClose")) $("fcColumnsClose").addEventListener("click", () => $("fcColumnsModal").classList.add("hidden"));
     if ($("fcColsDone")) $("fcColsDone").addEventListener("click", () => $("fcColumnsModal").classList.add("hidden"));
     if ($("fcColumnsModal")) {
@@ -1304,6 +1363,16 @@
       renderMiners();
     };
     const handleMinerClick = (e) => {
+      const grp = e.target.closest("[data-fc-group]");
+      if (grp) {
+        const key = grp.dataset.fcGroup;
+        if (key) {
+          if (S.collapsedGroups.has(key)) S.collapsedGroups.delete(key);
+          else S.collapsedGroups.add(key);
+          renderMiners();
+        }
+        return;
+      }
       const br = e.target.closest("[data-fc-row-reboot]");
       if (br) {
         const m = S.miners.find((x) => minerKey(x) === br.dataset.fcRowReboot);

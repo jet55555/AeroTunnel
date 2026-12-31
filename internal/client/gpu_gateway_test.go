@@ -2,6 +2,7 @@ package client
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -744,5 +745,74 @@ func TestGPUGatewayReceiptRecoveryAndLocalAPI(t *testing.T) {
 	}
 	if code, out := call(http.MethodGet, "/api/gpu-gateway/nope", ""); code != 404 || out["ok"] != false {
 		t.Fatalf("unknown route: %d %v", code, out)
+	}
+}
+
+func TestGPUGatewayLocalActionAPI(t *testing.T) {
+	dir := t.TempDir()
+	cfg, err := config.LoadOrCreateClientConfig(filepath.Join(dir, "client-config.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.MuxEnabled = true
+	gw := NewGPUGateway(&Engine{cfg: cfg}, proxy.NewLogBuffer(10), cfg, "2.1.0-test", filepath.Join(dir, "data"))
+
+	hostID := "gh_2222333344445555"
+	token := strings.Repeat("b", 40)
+	fake := newFakeLANAgent(t, token, hostID, "RIG-LOCAL")
+
+	// Use a local embedded-style host to verify local console actions still
+	// respect the gateway tuning/reboot safety switches.
+	if _, err := gw.addHostWithLocal(context.Background(), fake.addr(), token, "RIG-LOCAL", true); err != nil {
+		t.Fatalf("add local host: %v", err)
+	}
+
+	wc := &WebConsole{cfg: cfg, engine: &Engine{cfg: cfg}, logger: proxy.NewLogBuffer(10)}
+	wc.SetGPUGateway(gw)
+	call := func(body string) (int, map[string]any) {
+		req := httptest.NewRequest(http.MethodPost, "/api/gpu-gateway/action", bytes.NewBufferString(body))
+		rec := httptest.NewRecorder()
+		wc.routeGPUGateway(rec, req, "/api/gpu-gateway/action")
+		var out map[string]any
+		_ = json.Unmarshal(rec.Body.Bytes(), &out)
+		return rec.Code, out
+	}
+
+	// Miner start succeeds over LAN HMAC channel.
+	code, out := call(`{"action":"miner_start","targets":[{"host_id":"gh_2222333344445555","miner_id":"xmrig-main"}]}`)
+	if code != 200 || out["ok"] != true {
+		t.Fatalf("miner_start local action failed: %d %v", code, out)
+	}
+	rep := out["report"].(map[string]any)
+	if rep["state"] != gpucontrol.StateSucceeded {
+		t.Fatalf("miner_start state=%v", rep)
+	}
+
+	// High-risk tuning requires acknowledge_risk.
+	code, out = call(`{"action":"tune_power_limit","targets":[{"host_id":"gh_2222333344445555","device_id":"nvidia:0"}],"params":{"watts":200}}`)
+	if code != 400 || out["ok"] != false {
+		t.Fatalf("tune without risk ack should fail: %d %v", code, out)
+	}
+
+	// Remote host tuning blocked when gateway allow_tuning=false.
+	code, out = call(`{"action":"tune_power_limit","targets":[{"host_id":"gh_2222333344445555","device_id":"nvidia:0"}],"params":{"watts":200},"acknowledge_risk":true}`)
+	if code != 200 || out["ok"] != true {
+		t.Fatalf("tune blocked call code=%d out=%v", code, out)
+	}
+	if out["report"].(map[string]any)["state"] != gpucontrol.StateFailed {
+		t.Fatalf("remote tune should fail when gateway tuning gate off: %v", out["report"])
+	}
+
+	// Enable gateway allow_tuning and verify tune_profile succeeds.
+	if err := gw.SetAllowTuning(true); err != nil {
+		t.Fatal(err)
+	}
+	code, out = call(`{"action":"tune_profile","targets":[{"host_id":"gh_2222333344445555","device_id":"nvidia:0"}],"params":{"profile_text":"--pl 210 --cclk 1500"},"acknowledge_risk":true}`)
+	if code != 200 || out["ok"] != true || out["report"].(map[string]any)["state"] != gpucontrol.StateSucceeded {
+		t.Fatalf("tune_profile local action failed: %d %v", code, out)
+	}
+	raw, _ := json.Marshal(out)
+	if strings.Contains(string(raw), token) {
+		t.Fatalf("local action response leaked host token")
 	}
 }

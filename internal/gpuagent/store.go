@@ -26,6 +26,7 @@ type TemplateRef struct {
 type TuningBaseline struct {
 	Backend         string `json:"backend,omitempty"`
 	PowerLimitWatts *int64 `json:"power_limit_watts,omitempty"`
+	FanMode         string `json:"fan_mode,omitempty"`
 	FanPct          *int64 `json:"fan_pct,omitempty"`
 	CoreOffsetMHz   *int64 `json:"core_offset_mhz,omitempty"`
 	MemOffsetMHz    *int64 `json:"mem_offset_mhz,omitempty"`
@@ -39,12 +40,21 @@ type TuningLast struct {
 	AppliedAt int64  `json:"applied_at_ts,omitempty"`
 }
 
+// PersistedMinerProcess records the PID of a miner started by this Agent so a
+// client/Agent restart (for example during an online update) can re-adopt the
+// still-running child instead of treating it as an untracked external process.
+type PersistedMinerProcess struct {
+	PID         int   `json:"pid,omitempty"`
+	StartedAtTs int64 `json:"started_at_ts,omitempty"`
+}
+
 type agentStateFile struct {
-	SchemaVersion   string                    `json:"schema_version"`
-	HostID          string                    `json:"host_id"`
-	ActiveTemplates map[string]TemplateRef    `json:"active_templates,omitempty"`
-	TuningBaselines map[string]TuningBaseline `json:"tuning_baselines,omitempty"`
-	TuningLast      map[string]TuningLast     `json:"tuning_last,omitempty"`
+	SchemaVersion    string                           `json:"schema_version"`
+	HostID           string                           `json:"host_id"`
+	ActiveTemplates  map[string]TemplateRef           `json:"active_templates,omitempty"`
+	TuningBaselines  map[string]TuningBaseline        `json:"tuning_baselines,omitempty"`
+	TuningLast       map[string]TuningLast            `json:"tuning_last,omitempty"`
+	ManagedProcesses map[string]PersistedMinerProcess `json:"managed_processes,omitempty"`
 }
 
 type stateStore struct {
@@ -102,6 +112,9 @@ func loadStateStore(dir, configuredHostID string) (*stateStore, error) {
 	}
 	if s.data.TuningLast == nil {
 		s.data.TuningLast = make(map[string]TuningLast)
+	}
+	if s.data.ManagedProcesses == nil {
+		s.data.ManagedProcesses = make(map[string]PersistedMinerProcess)
 	}
 	if err := s.saveLocked(); err != nil {
 		return nil, err
@@ -166,6 +179,47 @@ func (s *stateStore) AllBaselines() map[string]TuningBaseline {
 		out[k] = v
 	}
 	return out
+}
+
+func (s *stateStore) ManagedProcess(minerID string) (PersistedMinerProcess, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	p, ok := s.data.ManagedProcesses[minerID]
+	return p, ok
+}
+
+func (s *stateStore) SetManagedProcess(minerID string, p PersistedMinerProcess) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.data.ManagedProcesses == nil {
+		s.data.ManagedProcesses = make(map[string]PersistedMinerProcess)
+	}
+	s.data.ManagedProcesses[minerID] = p
+	return s.saveLocked()
+}
+
+func (s *stateStore) DeleteManagedProcess(minerID string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, ok := s.data.ManagedProcesses[minerID]; !ok {
+		return nil
+	}
+	delete(s.data.ManagedProcesses, minerID)
+	return s.saveLocked()
+}
+
+func (s *stateStore) Last(deviceID string) (TuningLast, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	last, ok := s.data.TuningLast[deviceID]
+	return last, ok
+}
+
+func (s *stateStore) BaselineExists(deviceID string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_, ok := s.data.TuningBaselines[deviceID]
+	return ok
 }
 
 func (s *stateStore) SetLast(deviceID string, last TuningLast) error {

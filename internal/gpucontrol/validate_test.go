@@ -253,6 +253,31 @@ func TestSummarizeResults(t *testing.T) {
 	}
 }
 
+func TestIsPureGatewayHostAndLocalPreserved(t *testing.T) {
+	pure := GPUHost{HostID: "gh_00112233445566", Local: true}
+	if !IsPureGatewayHost(pure) {
+		t.Fatal("local host with no GPU/miner should be pure gateway")
+	}
+	withGpu := pure
+	withGpu.GPUs = []GPUDevice{{DeviceID: "nvidia:0"}}
+	if IsPureGatewayHost(withGpu) {
+		t.Fatal("local host with GPU must not be pure gateway")
+	}
+	withMiner := pure
+	withMiner.Miners = []GPUMinerInstance{{MinerID: "xmrig-1", Kind: MinerKindXMRig}}
+	if IsPureGatewayHost(withMiner) {
+		t.Fatal("local host with CPU miner must not be pure gateway")
+	}
+	remoteEmpty := GPUHost{HostID: "gh_00112233445577"}
+	if IsPureGatewayHost(remoteEmpty) {
+		t.Fatal("remote empty host must not be classified as local pure gateway")
+	}
+	norm := NormalizeInventory(&InventorySnapshot{Hosts: []GPUHost{{HostID: "gh_00112233445566", Local: true, Online: true}}})
+	if norm == nil || len(norm.Hosts) != 1 || !norm.Hosts[0].Local {
+		t.Fatalf("local marker not preserved through normalization: %+v", norm)
+	}
+}
+
 func TestNormalizeInventory(t *testing.T) {
 	host := GPUHost{
 		HostID:       testHost,

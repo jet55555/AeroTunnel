@@ -260,6 +260,29 @@ func TestTuningValidationAndGuards(t *testing.T) {
 	}
 }
 
+func TestTuningEmptyAllowedDevicesAllowsProbedDevice(t *testing.T) {
+	fake := &fakeNvidiaRunner{watts: 200, minW: 100, maxW: 250}
+	env := newTuningEnv(t, fake, func(c *AgentConfig) {
+		c.TuningGuards.AllowedDevices = nil
+	})
+	res := doSignedRequest(t, env.server.URL, env.token, http.MethodPost, "/v1/tuning/apply", tuningBody(t, gpucontrol.TuningApplyRequest{DeviceID: "nvidia:0", PowerLimitWatts: i64(180)}), testNow)
+	if res.resp.Result == nil || res.resp.Result.Status != gpucontrol.ResultOK || res.resp.Result.Code != "applied" {
+		t.Fatalf("empty allowed_devices should allow probed device: %+v", res)
+	}
+	if fake.watts != 180 {
+		t.Fatalf("power limit not applied: %d", fake.watts)
+	}
+
+	// A non-empty whitelist remains strict.
+	env2 := newTuningEnv(t, fake, func(c *AgentConfig) {
+		c.TuningGuards.AllowedDevices = []string{"nvidia:1"}
+	})
+	res2 := doSignedRequest(t, env2.server.URL, env2.token, http.MethodPost, "/v1/tuning/apply", tuningBody(t, gpucontrol.TuningApplyRequest{DeviceID: "nvidia:0", PowerLimitWatts: i64(170)}), testNow)
+	if res2.resp.Result == nil || res2.resp.Result.Code != "device_not_allowed" {
+		t.Fatalf("explicit whitelist should still reject: %+v", res2)
+	}
+}
+
 func TestTuningApplySuccessAndReset(t *testing.T) {
 	fake := &fakeNvidiaRunner{watts: 200, minW: 100, maxW: 250}
 	env := newTuningEnv(t, fake, nil)

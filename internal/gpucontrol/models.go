@@ -70,9 +70,38 @@ const (
 )
 
 const (
-	MinerKindXMRig = "xmrig"
-	MinerKindSRB   = "srb"
+	MinerKindXMRig        = "xmrig"
+	MinerKindSRB          = "srb"
+	MinerKindLolMiner     = "lolminer"
+	MinerKindGMiner       = "gminer"
+	MinerKindTRex         = "trex"
+	MinerKindRigel        = "rigel"
+	MinerKindBzMiner      = "bzminer"
+	MinerKindTeamRedMiner = "teamredminer"
+	MinerKindOneZeroMiner = "onezerominer"
+	MinerKindWildRig      = "wildrig"
+	MinerKindCustom       = "custom"
 )
+
+// IsSupportedMinerKind reports whether kind is a known GPU/CPU mining software
+// identifier supported by the agent and control plane.
+func IsSupportedMinerKind(kind string) bool {
+	switch kind {
+	case MinerKindXMRig, MinerKindSRB, MinerKindLolMiner, MinerKindGMiner,
+		MinerKindTRex, MinerKindRigel, MinerKindBzMiner, MinerKindTeamRedMiner,
+		MinerKindOneZeroMiner, MinerKindWildRig, MinerKindCustom:
+		return true
+	default:
+		return false
+	}
+}
+
+// SupportsManagedTemplate reports whether a miner kind has a verified config
+// renderer for managed local pool templates. Other miners are supported for
+// process control/telemetry through their own CLI args and custom config files.
+func SupportsManagedTemplate(kind string) bool {
+	return kind == MinerKindXMRig || kind == MinerKindSRB
+}
 
 func IsAllowedAction(action string) bool {
 	switch action {
@@ -178,9 +207,17 @@ type GPUHost struct {
 	MemUsedMB    int64              `json:"mem_used_mb,omitempty"`
 	LastSeenTs   int64              `json:"last_seen_ts,omitempty"`
 	Online       bool               `json:"online"`
+	Local        bool               `json:"local,omitempty"`
 	Capabilities HostCapabilities   `json:"capabilities"`
 	GPUs         []GPUDevice        `json:"gpus"`
 	Miners       []GPUMinerInstance `json:"miners"`
+}
+
+// IsPureGatewayHost reports whether h is the gateway machine itself with no
+// independent GPU and no configured miner. Such hosts should not occupy a GPU
+// host row or inflate host KPI counts on the gateway UI or server.
+func IsPureGatewayHost(h GPUHost) bool {
+	return h.Local && len(h.GPUs) == 0 && len(h.Miners) == 0
 }
 
 type HostCapabilities struct {
@@ -206,6 +243,13 @@ type GPUDevice struct {
 	UtilPct       *float64           `json:"util_pct,omitempty"`
 	CoreClockMHz  *float64           `json:"core_clock_mhz,omitempty"`
 	MemClockMHz   *float64           `json:"mem_clock_mhz,omitempty"`
+	HashrateHS    *float64           `json:"hashrate_hs,omitempty"`
+	CoreOffsetMHz *float64           `json:"core_offset_mhz,omitempty"`
+	MemOffsetMHz  *float64           `json:"mem_offset_mhz,omitempty"`
+	FanMode       string             `json:"fan_mode,omitempty"`
+	OCState       string             `json:"oc_state,omitempty"`
+	OCError       string             `json:"oc_error,omitempty"`
+	OCUpdatedAt   int64              `json:"oc_updated_ts,omitempty"`
 	TuningCaps    TuningCapabilities `json:"tuning_caps"`
 }
 
@@ -228,21 +272,23 @@ type TuningRange struct {
 }
 
 type GPUMinerInstance struct {
-	MinerID            string       `json:"miner_id"`
-	Kind               string       `json:"kind"`
-	Name               string       `json:"name,omitempty"`
-	Running            bool         `json:"running"`
-	PID                int          `json:"pid,omitempty"`
-	UptimeSec          int64        `json:"uptime_sec,omitempty"`
-	Algorithm          string       `json:"algorithm,omitempty"`
-	HashrateHS         *float64     `json:"hashrate_hs,omitempty"`
-	AcceptedShares     *int64       `json:"accepted_shares,omitempty"`
-	RejectedShares     *int64       `json:"rejected_shares,omitempty"`
-	PoolSummary        *PoolSummary `json:"pool_summary,omitempty"`
-	ActiveTemplateID   string       `json:"active_template_id,omitempty"`
-	ActiveTemplateName string       `json:"active_template_name,omitempty"`
-	APIOK              bool         `json:"api_ok"`
-	LastErrorCode      string       `json:"last_error_code,omitempty"`
+	MinerID            string             `json:"miner_id"`
+	Kind               string             `json:"kind"`
+	Name               string             `json:"name,omitempty"`
+	Running            bool               `json:"running"`
+	PID                int                `json:"pid,omitempty"`
+	UptimeSec          int64              `json:"uptime_sec,omitempty"`
+	Algorithm          string             `json:"algorithm,omitempty"`
+	HashrateHS         *float64           `json:"hashrate_hs,omitempty"`
+	PerGPUHashrateHS   map[string]float64 `json:"per_gpu_hashrate_hs,omitempty"`
+	AcceptedShares     *int64             `json:"accepted_shares,omitempty"`
+	RejectedShares     *int64             `json:"rejected_shares,omitempty"`
+	PoolSummary        *PoolSummary       `json:"pool_summary,omitempty"`
+	ActiveTemplateID   string             `json:"active_template_id,omitempty"`
+	ActiveTemplateName string             `json:"active_template_name,omitempty"`
+	APIOK              bool               `json:"api_ok"`
+	EffectiveAPIURL    string             `json:"effective_api_url,omitempty"`
+	LastErrorCode      string             `json:"last_error_code,omitempty"`
 }
 
 type PoolSummary struct {

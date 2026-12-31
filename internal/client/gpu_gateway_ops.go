@@ -204,6 +204,64 @@ func (g *GPUGateway) executeOperation(ctx context.Context, op gpucontrol.Operati
 	return results
 }
 
+type GPULocalActionRequest struct {
+	Action          string                     `json:"action"`
+	Targets         []gpucontrol.Target        `json:"targets,omitempty"`
+	Params          gpucontrol.OperationParams `json:"params"`
+	AcknowledgeRisk bool                       `json:"acknowledge_risk,omitempty"`
+}
+
+type GPULocalActionReport struct {
+	Action  string                       `json:"action"`
+	State   string                       `json:"state"`
+	Summary gpucontrol.OperationSummary  `json:"summary"`
+	Results []gpucontrol.OperationResult `json:"results"`
+}
+
+// ExecuteLocalAction runs a GPU control action directly from the authenticated
+// local client console over the existing HMAC+AES-GCM LAN channel.
+func (g *GPUGateway) ExecuteLocalAction(ctx context.Context, req GPULocalActionRequest) (GPULocalActionReport, error) {
+	var rep GPULocalActionReport
+	if !gpucontrol.IsAllowedAction(req.Action) {
+		return rep, errors.New("不支持的 GPU 动作")
+	}
+	if gpucontrol.RequiresRiskAck(req.Action) && !req.AcknowledgeRisk {
+		return rep, errors.New("该高风险动作需要确认风险（acknowledge_risk）")
+	}
+	targets, err := gpucontrol.NormalizeTargets(req.Action, req.Targets)
+	if err != nil {
+		return rep, fmt.Errorf("GPU 动作目标无效: %w", err)
+	}
+	resolvedParams, err := gpucontrol.ResolveOperationParams(req.Action, req.Params)
+	if err != nil {
+		return rep, fmt.Errorf("GPU 动作参数无效: %w", err)
+	}
+	if err := gpucontrol.ValidateParams(req.Action, resolvedParams); err != nil {
+		return rep, fmt.Errorf("GPU 动作参数无效: %w", err)
+	}
+	g.opMu.Lock()
+	op := gpucontrol.OperationDispatch{
+		Action:  req.Action,
+		Targets: targets,
+		Params:  resolvedParams,
+	}
+	results := g.executeOperation(ctx, op, targets)
+	g.opMu.Unlock()
+
+	sum, state, sumErr := gpucontrol.SummarizeResults(targets, results)
+	if sumErr != nil {
+		state = gpucontrol.StateFailed
+	}
+	// Best-effort telemetry refresh so the UI sees the updated host/miner state.
+	g.RefreshHosts(ctx)
+	return GPULocalActionReport{
+		Action:  req.Action,
+		State:   state,
+		Summary: sum,
+		Results: results,
+	}, nil
+}
+
 func (g *GPUGateway) executeRefresh(ctx context.Context, targets []gpucontrol.Target) []gpucontrol.OperationResult {
 	if len(targets) == 0 {
 		hosts := g.allHosts()

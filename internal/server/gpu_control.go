@@ -508,6 +508,7 @@ type gpuGatewayView struct {
 	OnlineHostCount  int                          `json:"online_host_count"`
 	GPUCount         int                          `json:"gpu_count"`
 	MinerCount       int                          `json:"miner_count"`
+	PureGateway      bool                         `json:"pure_gateway,omitempty"`
 	ActiveOperations int                          `json:"active_operations"`
 }
 
@@ -562,7 +563,12 @@ func (h *GPUControlHub) gatewayViewLocked(a *gpuAgent, now int64) gpuGatewayView
 	}
 	if inv := h.inventories[a.AgentID]; inv != nil {
 		stale := now-inv.ReportedAtTs > gpucontrol.OfflineAfterMs/1000
+		pureOnly := len(inv.Snapshot.Hosts) > 0
 		for _, host := range inv.Snapshot.Hosts {
+			if gpucontrol.IsPureGatewayHost(host) {
+				continue
+			}
+			pureOnly = false
 			v.HostCount++
 			v.GPUCount += len(host.GPUs)
 			v.MinerCount += len(host.Miners)
@@ -570,6 +576,7 @@ func (h *GPUControlHub) gatewayViewLocked(a *gpuAgent, now int64) gpuGatewayView
 				v.OnlineHostCount++
 			}
 		}
+		v.PureGateway = pureOnly
 	}
 	return v
 }
@@ -624,6 +631,9 @@ func (h *GPUControlHub) ListHosts(now int64, agentID string) []gpuHostView {
 		}
 		stale := now-inv.ReportedAtTs > gpucontrol.OfflineAfterMs/1000
 		for _, host := range inv.Snapshot.Hosts {
+			if gpucontrol.IsPureGatewayHost(host) {
+				continue
+			}
 			v := gpuHostView{
 				GPUHost: host, AgentID: a.AgentID, SiteID: a.SiteID, SiteName: siteName, AgentName: a.Name,
 				AgentOnline: h.agentOnlineLocked(a, now), AgentRevoked: a.RevokedAtTs != 0,
@@ -680,7 +690,7 @@ func (h *GPUControlHub) Overview(now int64) gpuOverview {
 			continue
 		}
 		for _, host := range inv.Snapshot.Hosts {
-			if !host.Online {
+			if !host.Online || gpucontrol.IsPureGatewayHost(host) {
 				continue
 			}
 			for _, m := range host.Miners {

@@ -80,13 +80,14 @@ func NewAgent(cfg AgentConfig, stateDir, version string, opts Options) (*Agent, 
 		a.runner = ExecRunner{}
 	}
 	if a.procs == nil {
-		a.procs = NewProcessManager()
+		a.procs = newProcessManagerWithState(a.state)
 	}
 	if a.system == nil {
 		a.system = NewSystemInfoProvider()
 	}
 	if a.backends == nil {
 		a.backends = []TuningBackend{
+			&NVMLBackend{Runner: a.runner},
 			&NVIDIASMIBackend{Runner: a.runner},
 			&AMDSMIBackend{Runner: a.runner},
 		}
@@ -285,6 +286,24 @@ func (a *Agent) handleHello(ctx context.Context) gpucontrol.LANResponse {
 func (a *Agent) collectInventory(ctx context.Context) gpucontrol.InventorySnapshot {
 	now := a.now()
 	devices, backendNames := a.probeGPUs(ctx)
+	for i := range devices {
+		last, hasLast := a.state.Last(devices[i].DeviceID)
+		hasBaseline := a.state.BaselineExists(devices[i].DeviceID)
+		switch {
+		case hasLast && last.Code == "applied":
+			devices[i].OCState = "applied"
+			devices[i].OCError = ""
+			devices[i].OCUpdatedAt = last.AppliedAt
+		case hasLast && last.Code != "":
+			devices[i].OCState = "failed"
+			devices[i].OCError = gpucontrol.CleanText(last.Code, 200)
+			devices[i].OCUpdatedAt = last.AppliedAt
+		case hasBaseline:
+			devices[i].OCState = "applied"
+		default:
+			devices[i].OCState = "baseline"
+		}
+	}
 	info := a.system.HostInfo(ctx)
 	host := gpucontrol.GPUHost{
 		HostID:       a.hostID,
@@ -300,6 +319,8 @@ func (a *Agent) collectInventory(ctx context.Context) gpucontrol.InventorySnapsh
 		Capabilities: a.hostCapabilities(devices, backendNames, true),
 		GPUs:         devices,
 	}
+	perGPUSum := make(map[int]float64)
+	perGPUHas := make(map[int]bool)
 	for _, mc := range a.cfg.Miners {
 		ps := a.procs.Status(mc)
 		api := a.apiFor(mc, a.cfg.apiTimeout)
@@ -307,6 +328,17 @@ func (a *Agent) collectInventory(ctx context.Context) gpucontrol.InventorySnapsh
 		tel := api.Probe(actx)
 		cancel()
 		ref := a.state.ActiveTemplate(mc.MinerID)
+		var perGPUMap map[string]float64
+		if len(tel.PerGPUHashrate) > 0 {
+			perGPUMap = make(map[string]float64, len(tel.PerGPUHashrate))
+			for idx, hs := range tel.PerGPUHashrate {
+				if hs >= 0 {
+					perGPUMap[strconv.Itoa(idx)] = hs
+					perGPUSum[idx] += hs
+					perGPUHas[idx] = true
+				}
+			}
+		}
 		inst := gpucontrol.GPUMinerInstance{
 			MinerID:            mc.MinerID,
 			Kind:               mc.Kind,
@@ -315,12 +347,14 @@ func (a *Agent) collectInventory(ctx context.Context) gpucontrol.InventorySnapsh
 			PID:                ps.PID,
 			Algorithm:          tel.Algorithm,
 			HashrateHS:         tel.HashrateHS,
+			PerGPUHashrateHS:   perGPUMap,
 			AcceptedShares:     tel.AcceptedShares,
 			RejectedShares:     tel.RejectedShares,
 			PoolSummary:        tel.PoolSummary,
 			ActiveTemplateID:   ref.TemplateID,
 			ActiveTemplateName: ref.Name,
 			APIOK:              tel.APIOK,
+			EffectiveAPIURL:    tel.EffectiveAPIURL,
 			LastErrorCode:      tel.ErrorCode,
 		}
 		if ps.Running && ps.StartedAtTs > 0 && now.Unix() > ps.StartedAtTs {
@@ -330,7 +364,48 @@ func (a *Agent) collectInventory(ctx context.Context) gpucontrol.InventorySnapsh
 		}
 		host.Miners = append(host.Miners, inst)
 	}
+	if len(perGPUHas) > 0 && len(host.GPUs) > 0 {
+		for i := range host.GPUs {
+			idx := gpuIndexFromDeviceID(host.GPUs[i].DeviceID, i)
+			if perGPUHas[idx] {
+				hs := perGPUSum[idx]
+				host.GPUs[i].HashrateHS = &hs
+			} else if perGPUHas[i] {
+				hs := perGPUSum[i]
+				host.GPUs[i].HashrateHS = &hs
+			}
+		}
+	}
 	return gpucontrol.InventorySnapshot{CapturedAtTs: now.Unix(), Hosts: []gpucontrol.GPUHost{host}}
+}
+
+func gpuIndexFromDeviceID(deviceID string, fallback int) int {
+	if i := strings.LastIndex(deviceID, ":"); i >= 0 {
+		if n, err := strconv.Atoi(strings.TrimSpace(deviceID[i+1:])); err == nil && n >= 0 {
+			return n
+		}
+	}
+	if i := strings.LastIndex(deviceID, "-"); i >= 0 {
+		if n, err := strconv.Atoi(strings.TrimSpace(deviceID[i+1:])); err == nil && n >= 0 {
+			return n
+		}
+	}
+	return fallback
+}
+
+func minerStartFailureMessage(err error) string {
+	msg := "启动矿工进程失败"
+	if err == nil {
+		return msg
+	}
+	detail := strings.TrimSpace(err.Error())
+	detail = strings.TrimPrefix(detail, "启动矿工进程失败: ")
+	detail = strings.TrimPrefix(detail, "启动矿工进程失败：")
+	detail = gpucontrol.CleanText(detail, 240)
+	if detail != "" {
+		msg += "：" + detail
+	}
+	return msg
 }
 
 func (a *Agent) handleMinerAction(ctx context.Context, minerID, action string) gpucontrol.LANResponse {
@@ -353,7 +428,10 @@ func (a *Agent) handleMinerAction(ctx context.Context, minerID, action string) g
 			if errors.Is(err, ErrProcessRunning) {
 				return failed("already_running", "矿工进程已在运行")
 			}
-			return failed("start_failed", "启动矿工进程失败")
+			if a.logf != nil {
+				a.logf("启动矿工失败 miner=%s: %v", minerID, err)
+			}
+			return failed("start_failed", minerStartFailureMessage(err))
 		}
 		return okRes("started", "矿工进程已启动")
 	case "stop":
@@ -362,7 +440,7 @@ func (a *Agent) handleMinerAction(ctx context.Context, minerID, action string) g
 		}
 		if err := a.procs.Stop(mc); err != nil {
 			if errors.Is(err, ErrExternalProcess) {
-				return failed("external_process", "矿工由外部启动，Agent 无法安全停止")
+				return failed("external_process", "矿工由外部启动，Agent 无法安全停止；请先在主机手动结束该进程后再从本页启动")
 			}
 			if errors.Is(err, ErrProcessNotRunning) {
 				return failed("not_running", "矿工进程未运行")
@@ -374,7 +452,7 @@ func (a *Agent) handleMinerAction(ctx context.Context, minerID, action string) g
 		if a.procs.Status(mc).Running {
 			if err := a.procs.Stop(mc); err != nil {
 				if errors.Is(err, ErrExternalProcess) {
-					return failed("external_process", "矿工由外部启动，Agent 无法安全重启")
+					return failed("external_process", "矿工由外部启动，Agent 无法安全重启；请先在主机手动结束该进程后再从本页启动")
 				}
 				if !errors.Is(err, ErrProcessNotRunning) {
 					return failed("stop_failed", "停止矿工进程失败")
@@ -382,7 +460,10 @@ func (a *Agent) handleMinerAction(ctx context.Context, minerID, action string) g
 			}
 		}
 		if err := a.procs.Start(mc); err != nil {
-			return failed("start_failed", "启动矿工进程失败")
+			if a.logf != nil {
+				a.logf("重启矿工失败 miner=%s: %v", minerID, err)
+			}
+			return failed("start_failed", minerStartFailureMessage(err))
 		}
 		return okRes("restarted", "矿工进程已重启")
 	}

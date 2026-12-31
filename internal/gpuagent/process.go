@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -38,7 +39,25 @@ type managedProc struct {
 	startedAt time.Time
 	done      chan struct{}
 	exited    bool
+	adopted   bool
 }
+
+// pidProbeState is the tri-state result of checking a persisted miner PID.
+// A transient query failure must return pidProbeUnknown instead of pidProbeGone
+// so the Agent never drops ownership of a still-running miner process.
+type pidProbeState int
+
+const (
+	pidProbeGone pidProbeState = iota
+	pidProbeRunning
+	pidProbeUnknown
+)
+
+// processStatePID is overridable in tests.
+var processStatePID = detectProcessStatePID
+
+// adoptedPollInterval is overridable in tests.
+var adoptedPollInterval = time.Second
 
 type extCacheEntry struct {
 	running bool
@@ -51,13 +70,84 @@ type execProcessManager struct {
 	procs    map[string]*managedProc
 	extCache map[string]extCacheEntry
 	now      func() time.Time
+	state    *stateStore
 }
 
 func NewProcessManager() ProcessManager {
+	return newProcessManagerWithState(nil)
+}
+
+func newProcessManagerWithState(state *stateStore) ProcessManager {
 	return &execProcessManager{
 		procs:    make(map[string]*managedProc),
 		extCache: make(map[string]extCacheEntry),
 		now:      time.Now,
+		state:    state,
+	}
+}
+
+// persistedLocked re-adopts a miner process that was started by a previous
+// Agent instance (for example before an online client update restarted the
+// client). Caller must hold m.mu.
+func (m *execProcessManager) persistedLocked(cfg MinerConfig) *managedProc {
+	if m.state == nil {
+		return nil
+	}
+	rec, ok := m.state.ManagedProcess(cfg.MinerID)
+	if !ok || rec.PID <= 0 {
+		return nil
+	}
+	exePath := strings.TrimSpace(cfg.ExePath)
+	if exePath == "" {
+		_ = m.state.DeleteManagedProcess(cfg.MinerID)
+		return nil
+	}
+	switch processStatePID(rec.PID, exePath) {
+	case pidProbeRunning:
+		// Continue below to adopt the still-running process.
+	case pidProbeUnknown:
+		// Transient probe failure: keep the persisted record for a later retry
+		// instead of permanently turning the miner into an external process.
+		return nil
+	default:
+		_ = m.state.DeleteManagedProcess(cfg.MinerID)
+		return nil
+	}
+	started := m.now()
+	if rec.StartedAtTs > 0 {
+		started = time.Unix(rec.StartedAtTs, 0)
+	}
+	p := &managedProc{pid: rec.PID, startedAt: started, adopted: true, done: make(chan struct{})}
+	m.procs[cfg.MinerID] = p
+	go m.watchAdopted(cfg.MinerID, p, exePath)
+	return p
+}
+
+func (m *execProcessManager) watchAdopted(minerID string, p *managedProc, exePath string) {
+	interval := adoptedPollInterval
+	if interval <= 0 {
+		interval = time.Second
+	}
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+	for range ticker.C {
+		switch processStatePID(p.pid, exePath) {
+		case pidProbeRunning, pidProbeUnknown:
+			// Running, or a transient probe failure: keep ownership and retry.
+			// Only a confirmed exit/mismatch clears the persisted record.
+			continue
+		}
+		m.mu.Lock()
+		if cur, ok := m.procs[minerID]; ok && cur == p {
+			p.exited = true
+			delete(m.procs, minerID)
+			if m.state != nil {
+				_ = m.state.DeleteManagedProcess(minerID)
+			}
+		}
+		m.mu.Unlock()
+		close(p.done)
+		return
 	}
 }
 
@@ -72,11 +162,32 @@ func (m *execProcessManager) Start(cfg MinerConfig) error {
 		}
 		delete(m.procs, cfg.MinerID)
 	}
+	if p := m.persistedLocked(cfg); p != nil {
+		m.mu.Unlock()
+		return ErrProcessRunning
+	}
 	m.mu.Unlock()
 
-	cmd := exec.Command(cfg.ExePath, cfg.Args...)
+	exePath := strings.TrimSpace(cfg.ExePath)
+	if exePath == "" {
+		return fmt.Errorf("启动矿工进程失败: 未配置可执行程序路径")
+	}
+	if info, err := os.Stat(exePath); err != nil {
+		return fmt.Errorf("启动矿工进程失败: 程序文件不存在或无法访问（%s）: %w", exePath, err)
+	} else if info.IsDir() {
+		return fmt.Errorf("启动矿工进程失败: 可执行程序路径指向了目录（%s）", exePath)
+	}
+	workDir := strings.TrimSpace(cfg.WorkDir)
+	if workDir != "" {
+		if info, err := os.Stat(workDir); err != nil {
+			return fmt.Errorf("启动矿工进程失败: 工作目录不存在或无法访问（%s）: %w", workDir, err)
+		} else if !info.IsDir() {
+			return fmt.Errorf("启动矿工进程失败: 工作目录路径不是目录（%s）", workDir)
+		}
+	}
+	cmd := exec.Command(exePath, cfg.Args...)
 	hideCommandWindow(cmd)
-	cmd.Dir = cfg.WorkDir
+	cmd.Dir = workDir
 	// Miner stdout/stderr may contain pool credentials or wallet addresses, so
 	// it is intentionally discarded rather than logged.
 	cmd.Stdout = io.Discard
@@ -92,11 +203,20 @@ func (m *execProcessManager) Start(cfg MinerConfig) error {
 	}
 	m.mu.Lock()
 	m.procs[cfg.MinerID] = p
+	if m.state != nil {
+		_ = m.state.SetManagedProcess(cfg.MinerID, PersistedMinerProcess{PID: p.pid, StartedAtTs: p.startedAt.Unix()})
+	}
 	m.mu.Unlock()
 	go func() {
 		_ = cmd.Wait()
 		m.mu.Lock()
 		p.exited = true
+		if cur, ok := m.procs[cfg.MinerID]; ok && cur == p {
+			delete(m.procs, cfg.MinerID)
+			if m.state != nil {
+				_ = m.state.DeleteManagedProcess(cfg.MinerID)
+			}
+		}
 		m.mu.Unlock()
 		close(p.done)
 	}()
@@ -112,6 +232,10 @@ func (m *execProcessManager) Stop(cfg MinerConfig) error {
 		delete(m.procs, cfg.MinerID)
 		p, ok = nil, false
 	}
+	if !ok {
+		p = m.persistedLocked(cfg)
+		ok = p != nil
+	}
 	m.mu.Unlock()
 	if !ok {
 		if m.externalRunning(cfg) {
@@ -123,7 +247,9 @@ func (m *execProcessManager) Stop(cfg MinerConfig) error {
 	select {
 	case <-p.done:
 	case <-time.After(5 * time.Second):
-		_ = p.cmd.Process.Kill()
+		if p.cmd != nil && p.cmd.Process != nil {
+			_ = p.cmd.Process.Kill()
+		}
 		select {
 		case <-p.done:
 		case <-time.After(2 * time.Second):
@@ -131,7 +257,12 @@ func (m *execProcessManager) Stop(cfg MinerConfig) error {
 		}
 	}
 	m.mu.Lock()
-	delete(m.procs, cfg.MinerID)
+	if cur, exists := m.procs[cfg.MinerID]; exists && cur == p {
+		delete(m.procs, cfg.MinerID)
+	}
+	if m.state != nil {
+		_ = m.state.DeleteManagedProcess(cfg.MinerID)
+	}
 	m.mu.Unlock()
 	return nil
 }
@@ -145,6 +276,11 @@ func (m *execProcessManager) Status(cfg MinerConfig) ProcessStatus {
 			return st
 		}
 		delete(m.procs, cfg.MinerID)
+	}
+	if p := m.persistedLocked(cfg); p != nil {
+		st := ProcessStatus{Running: true, PID: p.pid, StartedAtTs: p.startedAt.Unix()}
+		m.mu.Unlock()
+		return st
 	}
 	m.mu.Unlock()
 	if m.externalRunning(cfg) {

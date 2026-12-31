@@ -90,7 +90,7 @@ func TestClientEmbeddedGPUNodeAndDiscoveryContract(t *testing.T) {
 		".gpu-gw-scanrow{",
 		".gpu-gw-pairbox{",
 		".gpu-node-enable input[type=checkbox]",
-		"client_gpu_gateway.js?v=2.0.9",
+		"client_gpu_gateway.js?v=2.1.11",
 	} {
 		if !strings.Contains(html, want) {
 			t.Errorf("client.html missing embedded GPU node UI contract %q", want)

@@ -146,7 +146,31 @@
     gpu_gateway_unenrolled: '网关解除纳管'
   };
 
-  var KIND_LABEL = { xmrig: 'XMRig', srb: 'SRBMiner-MULTI' };
+  var KIND_LABEL = {
+    srb: 'SRBMiner-MULTI',
+    xmrig: 'XMRig',
+    lolminer: 'lolMiner',
+    gminer: 'GMiner',
+    trex: 'T-Rex',
+    rigel: 'Rigel',
+    bzminer: 'BzMiner',
+    teamredminer: 'TeamRedMiner',
+    onezerominer: 'OneZeroMiner',
+    wildrig: 'WildRig Multi',
+    custom: '自定义'
+  };
+
+  function apiErrorLabel(code) {
+    var map = {
+      api_not_configured: '未配置算力 API（可填 API URL 或在启动参数加端口）',
+      api_timeout: '算力 API 超时',
+      api_request_failed: '算力 API 不可达',
+      api_http_status: '算力 API HTTP 异常',
+      api_decode_failed: '算力 API 响应解析失败',
+      miner_kind_unsupported: '挖矿软件类型不支持'
+    };
+    return map[code] || code || '';
+  }
 
   var GPU_OPS_BASE = '/api/gpu-control/operations?page_size=30';
 
@@ -218,6 +242,10 @@
 
   function hostDisplayName(h) {
     return h.display_name || h.hostname || h.host_id || 'GPU 主机';
+  }
+
+  function isPureGatewayHost(h) {
+    return !!(h && h.local && !(h.gpus || []).length && !(h.miners || []).length);
   }
 
   function hostStatusMeta(h) {
@@ -806,6 +834,9 @@
     var onlineHosts = Number(s.online_hosts || 0);
     var totalPower = 0;
     var totalMinerInstances = 0;
+    var totalHashHS = 0;
+    var apiOkMiners = 0;
+    var runningMiners = 0;
     var maxTemp = null;
     var minerKinds = [];
     state.hosts.forEach(function (h) {
@@ -818,6 +849,10 @@
       (h.miners || []).forEach(function (m) {
         var kl = KIND_LABEL[m.kind] || m.kind || '';
         if (kl && minerKinds.indexOf(kl) < 0) minerKinds.push(kl);
+        if (m.running) runningMiners++;
+        if (m.api_ok) apiOkMiners++;
+        var hv = Number(m.hashrate_hs);
+        if (m.running && isFinite(hv) && hv > 0) totalHashHS += hv;
       });
     });
     setText('gpuKpiGateways', onlineGateways);
@@ -835,7 +870,9 @@
     setText('gpuKpiGpus', Number(s.gpus || 0));
     setText('gpuKpiGpusSub', '最高 ' + (maxTemp !== null ? Math.round(maxTemp) + '°C' : '—') + ' · ' + fmtInt(totalPower) + ' W');
     setText('gpuKpiMiners', Number(s.miners_running || 0));
-    setText('gpuKpiMinersSub', '· 共 ' + totalMinerInstances + ' 个实例');
+    setText('gpuKpiMinersSub', '· 共 ' + totalMinerInstances + ' 实例 · API ' + apiOkMiners + '/' + totalMinerInstances);
+    setText('gpuKpiHashrate', totalHashHS > 0 ? fmtHashHs(totalHashHS) : '0 H/s');
+    setText('gpuKpiHashrateSub', runningMiners > 0 ? ('API 正常 ' + apiOkMiners + '/' + totalMinerInstances + (minerKinds.length ? ' · ' + minerKinds.slice(0, 2).join('/') : '')) : '暂无运行矿工');
     setText('gpuKpiOps', Number(s.active_operations || 0));
     var rate = Number(s.success_rate || 0);
     if (!isFinite(rate)) rate = 0;
@@ -1040,6 +1077,7 @@
   function filteredHosts() {
     var q = String(state.hostSearch || '').trim().toLowerCase();
     var rows = state.hosts.filter(function (h) {
+      if (isPureGatewayHost(h)) return false;
       if (state.hostGateway && h.agent_id !== state.hostGateway) return false;
       if (state.hostStatus && hostStatusMeta(h).key !== state.hostStatus) return false;
       var caps = capsOf(h);
@@ -1123,15 +1161,19 @@
     var c = hostMinerCounts(h);
     var total = hostTotalHash(h);
     var shares = hostTotalShares(h);
-    var head = '<div class="gpu-hash-main">' + esc(total > 0 ? fmtHashHs(total) : '—') + '</div>';
-    var sub = '矿工 ' + c.running + ' / ' + c.total + ' 运行';
+    var apiOk = miners.filter(function (m) { return !!m.api_ok; }).length;
+    var head = '<div class="gpu-hash-main">' + esc(total > 0 ? fmtHashHs(total) : (c.running > 0 ? '0 H/s' : '—')) + '</div>';
+    var sub = '矿工 ' + c.running + ' / ' + c.total + ' 运行 · API ' + apiOk + '/' + c.total;
     if (shares) sub += ' · A ' + shares.a + ' / R ' + shares.r;
     var algos = [];
-    miners.forEach(function (m) { if (m.algorithm && algos.indexOf(m.algorithm) < 0) algos.push(m.algorithm); });
+    miners.forEach(function (m) {
+      var piece = (m.algorithm ? m.algorithm + ' · ' : '') + (KIND_LABEL[m.kind] || m.kind || '');
+      if (piece && algos.indexOf(piece) < 0) algos.push(piece);
+    });
     var errs = hostErrorCodes(h);
     return head + '<div class="gpu-cell-sub">' + esc(sub) + '</div>' +
-      (algos.length ? '<div class="gpu-cell-sub gpu-muted-note">' + esc(algos.slice(0, 2).join(' · ')) + (algos.length > 2 ? ' 等' : '') + '</div>' : '') +
-      (errs.length ? '<div class="gpu-cell-sub gpu-err-text">' + esc(errs[0]) + '</div>' : '');
+      (algos.length ? '<div class="gpu-cell-sub gpu-muted-note">' + esc(algos.slice(0, 2).join(' | ')) + (algos.length > 2 ? ' 等' : '') + '</div>' : '') +
+      (errs.length ? '<div class="gpu-cell-sub gpu-err-text" title="' + esc(apiErrorLabel(errs[0])) + '">' + esc(apiErrorLabel(errs[0])) + '</div>' : '');
   }
 
   function templatePoolCellHtml(h) {
@@ -1188,9 +1230,11 @@
         var coreTxt = d.core_clock_mhz != null ? Math.round(Number(d.core_clock_mhz)) + ' MHz' : '—';
         var memTxt = d.mem_clock_mhz != null ? Math.round(Number(d.mem_clock_mhz)) + ' MHz' : '—';
         var vram = d.vram_mb ? ' · ' + fmtMem(d.vram_mb) : '';
+        var hashTxt = (d.hashrate_hs != null && isFinite(Number(d.hashrate_hs)) && Number(d.hashrate_hs) > 0) ? fmtHashHs(d.hashrate_hs) : '—';
         return '<tr>' +
           '<td class="mono">' + esc(d.device_id || ('GPU ' + idx)) + '</td>' +
           '<td>' + esc(gpuModelShort(d.model, d.device_id)) + esc(vram) + '</td>' +
+          '<td class="mono ok">' + esc(hashTxt) + '</td>' +
           '<td class="' + tempCls + '">' + esc(d.temp_c != null ? Math.round(t) + '°C' : '—') + '</td>' +
           '<td>' + esc(fanTxt) + '</td>' +
           '<td>' + esc(powerTxt) + (pct !== null ? '<div class="gpu-mini-bar"><i style="width:' + pct + '%"></i></div>' : '') + '</td>' +
@@ -1200,7 +1244,7 @@
           '</tr>';
       }).join('');
       parts.push('<div class="gpu-micro-wrap" data-gpu-gpu-micro="1"><div class="gpu-micro-head"><b>逐卡遥测 · ' + esc(hostDisplayName(h)) + '</b><span>' + esc(h.gpus.length + ' 张 GPU · 驱动 ' + ((gpus[0] && gpus[0].driver_version) || '—')) + '</span></div>' +
-        '<table class="gpu-micro-table gpu-gpu-micro-table"><thead><tr><th>GPU</th><th>型号 / 显存</th><th>温度</th><th>风扇</th><th>功耗 / 上限</th><th>利用率</th><th>核心 / 显存频率</th><th>驱动 / 状态</th></tr></thead><tbody>' + microRows + '</tbody></table></div>');
+        '<table class="gpu-micro-table gpu-gpu-micro-table"><thead><tr><th>GPU</th><th>型号 / 显存</th><th>单卡算力</th><th>温度</th><th>风扇</th><th>功耗 / 上限</th><th>利用率</th><th>核心 / 显存频率</th><th>驱动 / 状态</th></tr></thead><tbody>' + microRows + '</tbody></table></div>');
     } else {
       parts.push('<span class="gpu-muted-note">未识别到 GPU 显卡。</span>');
     }
@@ -1217,7 +1261,8 @@
         var noteBits = [];
         if (m.pid) noteBits.push('PID ' + m.pid);
         if (m.api_ok != null) noteBits.push('API ' + (m.api_ok ? '正常' : '异常'));
-        if (m.last_error_code) noteBits.push('错误 ' + m.last_error_code);
+        if (m.effective_api_url) noteBits.push(m.effective_api_url);
+        if (m.last_error_code) noteBits.push(apiErrorLabel(m.last_error_code));
         return '<tr>' +
           '<td><b>' + esc(m.name || m.miner_id || '矿工') + '</b><div class="gpu-micro-sub mono">' + esc(m.miner_id || '') + '</div></td>' +
           '<td>' + esc(KIND_LABEL[m.kind] || m.kind || '—') + '</td>' +
@@ -1273,7 +1318,7 @@
     var poolText = pool.hosts.length ? pool.hosts[0] + (pool.poolCount > 0 ? ' · ' + pool.poolCount + ' 池' : '') : '矿池未知';
     var statusSub = hostStatusSubHtml(h);
     var metaBits = [];
-    metaBits.push('<span class="gpu-chip-tag">' + esc(h.site_name || '未命名站点') + '</span>');
+    if (h.local) metaBits.push('<span class="gpu-chip-tag">网关本机</span>');
     metaBits.push('<span class="mono">' + esc(h.lan_ip || h.hostname || '—') + '</span>');
     metaBits.push('<span class="gpu-card-meta-sep">·</span>');
     if (st.key === 'online') {
@@ -1326,8 +1371,7 @@
     var rowCls = 'gpu-row' + (st.key === 'online' ? '' : ' gpu-row-offline') + (hostIsAnomaly(h) ? ' gpu-row-anomaly' : (hostIsHot(h) ? ' gpu-row-hot' : ''));
     var row = '<tr class="' + rowCls + '">' +
       '<td class="gpu-host-cb"><input type="checkbox" data-gpu-host-check="' + esc(key) + '"' + (selected ? ' checked' : '') + ' aria-label="选择主机 ' + esc(hostName) + '" /></td>' +
-      '<td data-label="主机"><div class="gpu-host-main"><button type="button" class="gpu-expand-btn" data-gpu-host-expand="' + esc(key) + '" aria-expanded="' + (expanded ? 'true' : 'false') + '" title="展开/收起 GPU 遥测">' + (expanded ? '▾' : '▸') + '</button><div class="gpu-host-info"><div class="gpu-host-name" title="' + esc(hostName) + '">' + esc(hostName) + '</div><div class="gpu-host-sub" title="' + esc([h.hostname || '', h.lan_ip || '', h.os_version || ''].filter(Boolean).join(' · ')) + '">' + esc(hostSub) + '</div></div></div></td>' +
-      '<td data-label="站点 / 网关"><div class="gpu-v" title="' + esc([h.site_name || '未命名站点', h.agent_name || h.agent_id || '—', h.agent_id || ''].join(' · ')) + '"><div class="gpu-site-name">' + esc(h.site_name || '未命名站点') + '</div><div class="gpu-site-gw">' + esc(gwName) + '</div></div></td>' +
+      '<td data-label="主机"><div class="gpu-host-main"><button type="button" class="gpu-expand-btn" data-gpu-host-expand="' + esc(key) + '" aria-expanded="' + (expanded ? 'true' : 'false') + '" title="展开/收起 GPU 遥测">' + (expanded ? '▾' : '▸') + '</button><div class="gpu-host-info"><div class="gpu-host-name" title="' + esc(hostName) + '">' + (h.local ? '<span class="gpu-chip-tag">网关本机</span> ' : '') + esc(hostName) + '</div><div class="gpu-host-sub" title="' + esc([h.hostname || '', h.lan_ip || '', h.os_version || ''].filter(Boolean).join(' · ')) + '">' + esc(hostSub) + '</div></div></div></td>' +
       '<td data-label="状态"><div class="gpu-v"><span class="badge ' + st.cls + '">' + esc(st.label) + '</span>' + hostStatusSubHtml(h) + '</div></td>' +
       '<td data-label="GPU 显卡"><div class="gpu-v">' + gpuSummaryCellHtml(h) + '</div></td>' +
       '<td data-label="算力 / 矿工"><div class="gpu-v">' + minerSummaryCellHtml(h) + '</div></td>' +
@@ -1339,7 +1383,7 @@
         hostQuickBtnHtml(h, 'host_reboot', '重启主机', 'btn-danger') +
         '<button type="button" class="btn-primary btn-sm" data-gpu-host-open="' + esc(key) + '">管理 / 调参</button></div></td>' +
       '</tr>';
-    if (expanded) row += '<tr class="gpu-expand-row"><td colspan="9">' + expandHostHtml(h) + '</td></tr>';
+    if (expanded) row += '<tr class="gpu-expand-row"><td colspan="8">' + expandHostHtml(h) + '</td></tr>';
     return row;
   }
 
@@ -1429,21 +1473,104 @@
       '<span class="gpu-muted-note">同一任务仅限同一 GPU 网关；写操作先经服务端预检并弹出确认。</span>';
   }
 
+  function gatewayGroups(rows) {
+    var map = {};
+    var order = [];
+    function ensure(agentId) {
+      if (!agentId) agentId = '';
+      if (!map[agentId]) {
+        var ag = agentsList().filter(function (a) { return a.agent_id === agentId; })[0] || null;
+        map[agentId] = { agentId: agentId, agent: ag, rows: [] };
+        order.push(agentId);
+      }
+      return map[agentId];
+    }
+    agentsList().forEach(function (a) { if (a && a.agent_id) ensure(a.agent_id); });
+    rows.forEach(function (h) {
+      var g = ensure(h.agent_id || '');
+      if (!g.agent) g.agent = { agent_id: h.agent_id || '', site_name: h.site_name || '', name: h.agent_name || h.agent_id || '', online: !!h.agent_online, revoked_at_ts: h.agent_revoked ? 1 : 0 };
+      g.rows.push(h);
+    });
+    var hasHostFilter = !!(String(state.hostSearch || '').trim() || state.hostStatus || state.hostCap);
+    var groups = [];
+    order.forEach(function (id) {
+      if (state.hostGateway && id !== state.hostGateway) return;
+      var g = map[id];
+      if (hasHostFilter && !g.rows.length) return;
+      var ag = g.agent || {};
+      if (ag.revoked_at_ts && !g.rows.length && !ag.pure_gateway) return;
+      g.name = shortAgentLabel(ag.name) || ag.name || ag.agent_id || id || '未命名网关';
+      g.site = ag.site_name || (g.rows[0] && g.rows[0].site_name) || '未命名站点';
+      groups.push(g);
+    });
+    groups.sort(function (a, b) {
+      var ao = a.agent && a.agent.online && !a.agent.revoked_at_ts ? 0 : 1;
+      var bo = b.agent && b.agent.online && !b.agent.revoked_at_ts ? 0 : 1;
+      if (ao !== bo) return ao - bo;
+      return String(a.name || '').localeCompare(String(b.name || ''));
+    });
+    return groups;
+  }
+
+  function gatewayGroupStats(g) {
+    var ag = g.agent || {};
+    var rows = g.rows || [];
+    var hash = 0, power = 0;
+    rows.forEach(function (h) { hash += hostTotalHash(h); power += hostGpuPower(h); });
+    return {
+      online: !!ag.online && !ag.revoked_at_ts,
+      revoked: !!ag.revoked_at_ts,
+      pure: !!ag.pure_gateway,
+      hostCount: Number(ag.host_count != null ? ag.host_count : rows.length) || 0,
+      onlineHosts: Number(ag.online_host_count != null ? ag.online_host_count : 0) || 0,
+      gpus: Number(ag.gpu_count != null ? ag.gpu_count : 0) || 0,
+      miners: Number(ag.miner_count != null ? ag.miner_count : 0) || 0,
+      hash: hash,
+      power: power
+    };
+  }
+
+  function gatewayGroupHeadInner(g) {
+    var st = gatewayGroupStats(g);
+    var cls = st.revoked ? 'off' : (st.online ? 'on' : 'warn');
+    var stateLabel = st.revoked ? '已撤销' : (st.online ? '在线' : '离线');
+    var meta = st.pure
+      ? '纯网关 · 无独立 GPU'
+      : ('主机 ' + st.hostCount + ' 台 · 在线 ' + st.onlineHosts + ' · GPU ' + st.gpus + ' 张' + (st.miners ? ' · 矿工 ' + st.miners : ''));
+    var extra = (st.hash > 0 ? ' · 算力 ' + fmtHashHs(st.hash) : '') + (st.power > 0 ? ' · 功耗 ' + fmtInt(st.power) + ' W' : '');
+    return '<span class="gpu-gw-dot ' + cls + '"></span>' +
+      '<b>' + esc(g.name || '未命名网关') + '</b>' +
+      '<span class="gpu-gw-site">' + esc(g.site || '未命名站点') + '</span>' +
+      '<span class="gpu-gw-state ' + cls + '">' + esc(stateLabel) + '</span>' +
+      '<span class="gpu-gw-meta">' + esc(meta + extra) + '</span>';
+  }
+
   function hostsListHtml() {
     var rows = filteredHosts();
-    if (!rows.length) {
+    var groups = gatewayGroups(rows);
+    if (!groups.length) {
       var emptyMsg = state.hosts.length
         ? '没有符合筛选条件的 GPU 主机。'
         : '尚无 GPU 主机库存。请点击右上角「＋ 网关接入码」生成一次性接入码，在站点客户端本地控制台的「GPU 网关」面板完成纳管并启动 GPU Agent 上报。';
-      return '<div class="gpu-empty">' + esc(emptyMsg) + (state.hosts.length ? '' : '<div style="margin-top:10px"><button type="button" class="btn-primary btn-sm" data-gpu-open-enroll="1">＋ 生成网关接入码</button></div>') + '</div>';
+      return '<div class="gpu-empty">' + esc(emptyMsg) + (agentsList().length || state.hosts.length ? '' : '<div style="margin-top:10px"><button type="button" class="btn-primary btn-sm" data-gpu-open-enroll="1">＋ 生成网关接入码</button></div>') + '</div>';
     }
-    var tableRows = rows.map(hostTableRowHtml).join('');
+    var tableRows = '';
+    var cardParts = [];
+    var hostRows = 0;
+    groups.forEach(function (g) {
+      tableRows += '<tr class="gpu-gw-group-row"><td colspan="8"><div class="gpu-gw-group">' + gatewayGroupHeadInner(g) + '</div></td></tr>';
+      g.rows.forEach(function (h) { tableRows += hostTableRowHtml(h); hostRows++; });
+      cardParts.push('<div class="gpu-gw-group-card">' + gatewayGroupHeadInner(g) + '</div>');
+      g.rows.forEach(function (h) { cardParts.push(hostCardHtml(h)); });
+    });
+    if (!hostRows) {
+      tableRows += '<tr><td colspan="8" style="text-align:center;color:var(--muted);padding:16px;font-size:12px">当前仅纳管纯网关，未托管独立 GPU 或矿工主机；纯网关只作分组头展示。</td></tr>';
+    }
     var powerSorted = state.hostSort && state.hostSort.key === 'power';
     var powerSortBtn = '<button type="button" class="gpu-sort-btn gpu-sort-mini' + (powerSorted ? ' sorted ' + (state.hostSort.dir === 'desc' ? 'sort-desc' : 'sort-asc') : '') + '" data-gpu-sort="power" title="按总功耗排序">功耗 ' + (powerSorted ? (state.hostSort.dir === 'desc' ? '↓' : '↑') : '⇅') + '</button>';
     var table = '<div class="gpu-table-wrap gpu-hosts-table-wrap"><table class="gpu-table gpu-hosts-table" id="gpuHostsTable"><thead><tr>' +
       '<th class="gpu-cb-th" style="width:32px"><input type="checkbox" data-gpu-check-all="1" aria-label="全选当前列表主机" /></th>' +
       '<th>' + sortHeaderHtml('host', '主机 / IP') + '</th>' +
-      '<th>站点 / 网关</th>' +
       '<th>' + sortHeaderHtml('status', '状态') + '</th>' +
       '<th class="gpu-th-gpu"><div class="gpu-th-flex">' + sortHeaderHtml('temp', 'GPU 显卡') + powerSortBtn + '</div></th>' +
       '<th>' + sortHeaderHtml('hashrate', '算力 / 矿工') + '</th>' +
@@ -1451,7 +1578,7 @@
       '<th>' + sortHeaderHtml('reported', '最近上报') + '</th>' +
       '<th class="r">操作</th>' +
       '</tr></thead><tbody>' + tableRows + '</tbody></table></div>';
-    var cards = '<div class="gpu-hosts-cards">' + rows.map(hostCardHtml).join('') + '</div>';
+    var cards = '<div class="gpu-hosts-cards">' + cardParts.join('') + '</div>';
     return '<div class="gpu-hosts-view view-' + esc(state.hostView) + '">' + table + cards + '</div>';
   }
 

@@ -28,7 +28,7 @@ func TestServerFleetControlUIStaticContract(t *testing.T) {
 		`data-fc-col="hash"`, `data-fc-col="avg_hash"`, `data-fc-col="chains"`,
 		`data-fc-col="temp"`, `data-fc-col="pool_user"`, `data-fc-col="pool_url"`, `data-fc-col="uptime"`,
 		`class="fc-model-group"`, `class="fc-panel-top"`, `class="fc-selection-row"`,
-		`min-width:1060px`, `assets/server_fleet_control.js?v=2.0.2`,
+		`min-width:1060px`, `assets/server_fleet_control.js?v=2.1.11`,
 	} {
 		if !strings.Contains(html, want) {
 			t.Fatalf("server.html missing fleet-control contract %q", want)
@@ -79,7 +79,7 @@ func TestClientControlPanelStaticContract(t *testing.T) {
 	html := string(ClientHTML)
 	js := string(ClientControlJS)
 	for _, want := range []string{
-		`id="controlAgentMount"`, `assets/client_control.js?v=2.0.9`,
+		`id="controlAgentMount"`, `assets/client_control.js?v=2.1.11`,
 		`window.AeroControlPanel`, `window.AeroControlPanel.onShow()`,
 	} {
 		if !strings.Contains(html, want) {

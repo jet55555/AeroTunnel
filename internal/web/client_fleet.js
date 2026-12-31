@@ -93,6 +93,9 @@
   let jobModalObservedRunning = false;
   let jobModalFinishedNotified = false;
   let compactMode = localStorage.getItem('aero_fleet_density') === 'compact';
+  const FLEET_MISMATCH_PIN_STORAGE = 'aero_fleet_mismatch_pin';
+  let mismatchPinOn = localStorage.getItem(FLEET_MISMATCH_PIN_STORAGE) !== '0';
+  const collapsedIPGroups = new Set();
   let lastUpdatedTs = 0;
   let mounted = false;
   let pollTimer = null;
@@ -682,6 +685,25 @@
       #fleetView .fl-table tbody tr.fl-row-zero td:first-child { box-shadow:inset 3px 0 0 var(--fl-err); border-radius:3px 0 0 3px; }
       #fleetView .fl-table tbody tr.fl-row-hot td:first-child { box-shadow:inset 3px 0 0 var(--fl-warn); border-radius:3px 0 0 3px; }
       #fleetView .fl-table tbody tr.fl-row-zero:hover td, #fleetView .fl-table tbody tr.fl-row-hot:hover td { background:var(--fl-hover); }
+      #fleetView { --fl-mismatch:#6f5bd6; --fl-mismatch-soft:rgba(111,91,214,.13); }
+      [data-theme="dark"] #fleetView { --fl-mismatch:#b3a4ff; --fl-mismatch-soft:rgba(179,164,255,.14); }
+      #fleetView .fl-group-row.mismatch td { background:linear-gradient(90deg,var(--fl-mismatch-soft),transparent 55%); }
+      #fleetView .fl-table tbody tr.fl-group-row.mismatch:hover td { background:linear-gradient(90deg,var(--fl-mismatch-soft),transparent 55%); }
+      #fleetView .fl-group-row.mismatch .fl-group-dot { background:var(--fl-mismatch); box-shadow:0 0 0 3px var(--fl-mismatch-soft); }
+      #fleetView .fl-group-row.mismatch .fl-group-name { color:var(--fl-mismatch); }
+      #fleetView .fl-table tbody tr.fl-row-mismatch { background:linear-gradient(90deg, rgba(111,91,214,.10), rgba(111,91,214,.02) 60%, transparent); }
+      #fleetView .fl-table tbody tr.fl-row-mismatch td { background:transparent; }
+      #fleetView .fl-table tbody tr.fl-row-mismatch td:first-child { box-shadow:inset 3px 0 0 var(--fl-mismatch); border-radius:3px 0 0 3px; }
+      #fleetView .fl-table tbody tr.fl-row-mismatch:hover td { background:var(--fl-hover); }
+      #fleetView .fl-group-row[data-fl-group], #fleetView .fl-m-group-label[data-fl-group] { cursor:pointer; }
+      #fleetView .fl-group-row[data-fl-group]:hover .fl-group-name { text-decoration:underline; }
+      #fleetView .fl-m-group-label.mismatch { color:var(--fl-mismatch); }
+      #fleetView .fl-m-group-label.mismatch::before { background:var(--fl-mismatch); }
+      #fleetView .fl-m-card.mismatch { border-color:var(--fl-mismatch); }
+      #fleetView .fl-tag-pill.fl-mismatch-badge { background:var(--fl-mismatch-soft); color:var(--fl-mismatch); }
+      #fleetView #flMismatchPinBtn[aria-pressed="true"] { border-color:var(--fl-mismatch); color:var(--fl-mismatch); background:var(--fl-mismatch-soft); font-weight:650; }
+      #fleetView .fl-mismatch-setting { display:flex; align-items:center; gap:8px; padding:9px 11px; border-radius:10px; border:1px solid var(--fl-border); background:var(--fl-surface-2); font-size:12px; color:var(--fl-text-2); margin-top:10px; cursor:pointer; }
+      #fleetView .fl-mismatch-setting input { width:auto; accent-color:var(--fl-mismatch); }
       #fleetView .fl-drawer-mask { padding:10px; background:var(--scrim); backdrop-filter:blur(4px); }
       #fleetView .fl-drawer { max-width:452px; height:calc(100vh - 20px); border:1px solid var(--fl-border-strong); border-radius:15px; background-color:var(--fl-surface); background-image:repeating-linear-gradient(112deg,var(--fl-brushed) 0 1px,transparent 1px 5px),linear-gradient(180deg,var(--fl-surface-2),var(--fl-surface)); box-shadow:-28px 26px 90px rgba(0,0,0,.34); }
       #fleetView .fl-d-box { border-radius:10px; }
@@ -1473,6 +1495,7 @@
               <option value="chain_fault">仅掉板</option>
               <option value="ip_mismatch">仅 IP/后缀不一致</option>
             </select>
+            <button type="button" class="fl-btn fl-btn-xs" id="flMismatchPinBtn" aria-pressed="true" title="IP 与矿工后缀不一致的矿机置顶并提示（点击切换）">后缀≠IP：置顶中</button>
             <select id="flMobileBrandSelect" class="fl-mobile-brand-select" aria-label="筛选品牌型号">
               <option value="all">全部型号</option>
               <option value="antminer">蚂蚁</option>
@@ -1858,6 +1881,10 @@
           </div>
           <div class="fl-col-summary" id="flColsSummary"></div>
           <div class="fl-col-grid" id="flColsGrid"></div>
+          <label class="fl-mismatch-setting">
+            <input type="checkbox" id="flMismatchPinChk" checked />
+            <span>IP 与矿工后缀不一致时置顶并提示（关闭后不置顶、不显示徽章与详情提醒）</span>
+          </label>
           <div class="row" style="justify-content:space-between;margin-top:12px">
             <button type="button" class="btn-sm" id="flResetColsBtn">恢复默认列</button>
             <button type="button" class="btn-primary" id="flDoneColsBtn">完成</button>
@@ -1985,6 +2012,7 @@
 
   function openColumnSettings() {
     renderColumnSettings();
+    syncMismatchPinUI();
     document.getElementById('flColsModal').classList.remove('hidden');
   }
 
@@ -2010,6 +2038,11 @@
   function bindEvents() {
     document.getElementById('flDensityBtn').onclick = () => { compactMode = !compactMode; applyDensity(); };
     document.getElementById('flColumnsBtn').onclick = openColumnSettings;
+    const mismatchPinBtn = document.getElementById('flMismatchPinBtn');
+    if (mismatchPinBtn) mismatchPinBtn.onclick = () => setMismatchPin(!mismatchPinOn);
+    const mismatchPinChk = document.getElementById('flMismatchPinChk');
+    if (mismatchPinChk) mismatchPinChk.onchange = e => setMismatchPin(e.target.checked);
+    syncMismatchPinUI();
     document.getElementById('flCloseColsBtn').onclick = () => document.getElementById('flColsModal').classList.add('hidden');
     document.getElementById('flDoneColsBtn').onclick = () => document.getElementById('flColsModal').classList.add('hidden');
     document.getElementById('flColsModal').onclick = e => { if (e.target.id === 'flColsModal') document.getElementById('flColsModal').classList.add('hidden'); };
@@ -2358,9 +2391,9 @@
     const ipParts = String(m.ip || '').split('.');
     const ipLast = ipParts[ipParts.length - 1] || '';
     const ipLastTwo = ipParts.length >= 2 ? ipParts.slice(-2).join('x') : '';
-    const suffixWarnHTML = m.worker_ip_mismatch ? `
-      <div class="fl-d-box" style="border-color:var(--fl-warn);background:var(--fl-warn-soft)">
-        <div style="font-size:12px;font-weight:650;color:var(--fl-warn);margin-bottom:4px">矿工名后缀与 IP 不一致</div>
+    const suffixWarnHTML = (mismatchPinOn && m.worker_ip_mismatch) ? `
+      <div class="fl-d-box" style="border-color:var(--fl-mismatch);background:var(--fl-mismatch-soft)">
+        <div style="font-size:12px;font-weight:650;color:var(--fl-mismatch);margin-bottom:4px">矿工名后缀与 IP 不一致</div>
         <div style="font-size:11.5px;line-height:1.6">当前主矿池后缀：<b class="fl-num">${C.esc(m.worker_suffix || '-')}</b>；本机 IP：<b class="fl-num">${safeIP}</b>。<br/>一致后缀示例：<span class="fl-num">${C.esc(ipLast)}</span>、<span class="fl-num">${C.esc(ipLastTwo)}</span>、完整 IP 或 x 分隔完整 IP。</div>
       </div>` : '';
     const netInfoHTML = `
@@ -3030,7 +3063,36 @@
       ((!Number.isFinite(ghs) || ghs <= 0.001) && (!Number.isFinite(rt) || rt <= 0.001));
     if (zeroHash) return 0;
     if (alerts.includes('high_temp')) return 1;
-    return 2;
+    if (mismatchPinOn && m && m.worker_ip_mismatch) return 2;
+    return mismatchPinOn ? 3 : 2;
+  }
+
+  function syncMismatchPinUI() {
+    const btn = document.getElementById('flMismatchPinBtn');
+    if (btn) {
+      btn.setAttribute('aria-pressed', mismatchPinOn ? 'true' : 'false');
+      btn.textContent = mismatchPinOn ? '后缀≠IP：置顶中' : '后缀≠IP：不使用';
+    }
+    const chk = document.getElementById('flMismatchPinChk');
+    if (chk) chk.checked = mismatchPinOn;
+    const opt = document.querySelector('#flStatusFilter option[value="ip_mismatch"]');
+    if (opt) {
+      opt.hidden = !mismatchPinOn;
+      opt.disabled = !mismatchPinOn;
+    }
+  }
+
+  function setMismatchPin(on) {
+    mismatchPinOn = !!on;
+    try { localStorage.setItem(FLEET_MISMATCH_PIN_STORAGE, mismatchPinOn ? '1' : '0'); } catch (e) {}
+    if (!mismatchPinOn && filterStatus === 'ip_mismatch') {
+      filterStatus = 'all';
+      const sel = document.getElementById('flStatusFilter');
+      if (sel) sel.value = 'all';
+    }
+    syncMismatchPinUI();
+    syncQuickButtons();
+    renderTable();
   }
 
   function compareMinersByIP(a, b, dir) {
@@ -3051,7 +3113,7 @@
       if (filterStatus === 'high_temp' && !(m.alerts || []).includes('high_temp')) return false;
       if (filterStatus === 'zero_hash' && !(m.alerts || []).includes('zero_hash')) return false;
       if (filterStatus === 'chain_fault' && !(m.alerts || []).includes('chain_fault')) return false;
-      if (filterStatus === 'ip_mismatch' && !m.worker_ip_mismatch) return false;
+      if (filterStatus === 'ip_mismatch' && (!mismatchPinOn || !m.worker_ip_mismatch)) return false;
       if (filterQuery) {
         const pool0 = (m.pools && m.pools[0]) || {};
         const net = m.network || {};
@@ -3341,6 +3403,7 @@
     if (lastUpd && lastUpdatedTs) lastUpd.textContent = C.fmtClock(lastUpdatedTs);
     const mismatchOption = document.querySelector('#flStatusFilter option[value="ip_mismatch"]');
     if (mismatchOption) mismatchOption.textContent = `仅 IP/后缀不一致 (${sum.worker_ip_mismatch_count || 0})`;
+    syncMismatchPinUI();
 
     const byBrand = sum.by_brand || {};
     document.getElementById('flCntAll').textContent = String(total);
@@ -3468,26 +3531,34 @@
       return;
     }
 
-    const rankCounts = [0, 0, 0];
+    const rankCounts = [0, 0, 0, 0];
     rows.forEach(m => { rankCounts[minerIPSortRank(m)]++; });
-    const rankMeta = [
+    const rankMeta = mismatchPinOn ? [
+      { cls: 'zero', mobCls: 'zero', name: '0 算力', hint: '置顶高亮' },
+      { cls: 'hot', mobCls: 'warn', name: '异常 / 告警', hint: '优先处理' },
+      { cls: 'mismatch', mobCls: 'mismatch', name: 'IP 与矿工后缀不一致', hint: '建议核对主矿工名后缀' },
+      { cls: 'normal', mobCls: 'ok', name: '运行正常', hint: '' }
+    ] : [
       { cls: 'zero', mobCls: 'zero', name: '0 算力', hint: '置顶高亮' },
       { cls: 'hot', mobCls: 'warn', name: '异常 / 告警', hint: '优先处理' },
       { cls: 'normal', mobCls: 'ok', name: '运行正常', hint: '' }
     ];
+    const ipGroupKey = r => (mismatchPinOn ? ['zero', 'warn', 'mismatch', 'normal'][r] : ['zero', 'warn', 'normal'][r]) || 'normal';
     let lastRank = -1;
     let lastMobRank = -1;
     const mobParts = [];
     tb.innerHTML = rows.map(m => {
       const isSel = selectedIPs.has(m.ip);
       const rank = minerIPSortRank(m);
+      const groupKey = ipGroupKey(rank);
+      const collapsed = sortField === 'ip' && collapsedIPGroups.has(groupKey);
       let groupHTML = '';
       if (sortField === 'ip' && rank !== lastRank) {
         lastRank = rank;
         const gm = rankMeta[rank];
-        groupHTML = `<tr class="fl-group-row ${gm.cls}"><td colspan="${colCount}"><div class="fl-group-line"><span class="fl-group-dot"></span><span class="fl-group-name">${gm.name}</span><span class="fl-group-count">${rankCounts[rank]} 台${gm.hint ? ' · ' + gm.hint : ''}</span></div></td></tr>`;
+        groupHTML = `<tr class="fl-group-row ${gm.cls}" data-fl-group="${groupKey}" title="点击折叠/展开"><td colspan="${colCount}"><div class="fl-group-line"><span class="fl-group-dot"></span><span class="fl-group-name">${collapsed ? '▸' : '▾'} ${gm.name}</span><span class="fl-group-count">${rankCounts[rank]} 台${gm.hint ? ' · ' + gm.hint : ''}</span></div></td></tr>`;
       }
-      const rowCls = [isSel ? 'fl-sel' : '', rank === 0 ? 'fl-row-zero' : (rank === 1 ? 'fl-row-hot' : '')].filter(Boolean).join(' ');
+      const rowCls = [isSel ? 'fl-sel' : '', rank === 0 ? 'fl-row-zero' : (rank === 1 ? 'fl-row-hot' : (rank === 2 && mismatchPinOn ? 'fl-row-mismatch' : ''))].filter(Boolean).join(' ');
       const pool0 = (m.pools && m.pools[0]) || {};
       const safeIP = C.esc(m.ip);
       const hasFault = minerHasFaultInfo(m);
@@ -3508,8 +3579,8 @@
         const title = netCaps.read === false ? '该品牌固件不支持回读分配方式' : '本次未读取到分配方式';
         netBadge = `<span class="fl-tag-pill" style="background:var(--fl-surface-2);color:var(--fl-muted)" title="${title}">IP未知</span>`;
       }
-      const suffixBadge = m.worker_ip_mismatch
-        ? `<span class="fl-tag-pill" style="background:var(--fl-warn-soft);color:var(--fl-warn)" title="${C.esc('主矿池矿工名后缀 ' + (m.worker_suffix || '-') + ' 与本机 IP 尾段不一致')}">后缀≠IP</span>`
+      const suffixBadge = (mismatchPinOn && m.worker_ip_mismatch)
+        ? `<span class="fl-tag-pill fl-mismatch-badge" title="${C.esc('主矿池矿工名后缀 ' + (m.worker_suffix || '-') + ' 与本机 IP 尾段不一致')}">后缀≠IP</span>`
         : '';
 
       const useProxy = !fleetConfig || fleetConfig.auto_login_proxy !== false;
@@ -3534,9 +3605,10 @@
         if (sortField === 'ip' && rank !== lastMobRank) {
           lastMobRank = rank;
           const gm = rankMeta[rank];
-          mobParts.push(`<div class="fl-m-group-label ${gm.mobCls}">${gm.name}<span>${rankCounts[rank]} 台${gm.hint ? ' · ' + gm.hint : ''}</span></div>`);
+          mobParts.push(`<div class="fl-m-group-label ${gm.mobCls}" data-fl-group="${groupKey}" title="点击折叠/展开">${collapsed ? '▸' : '▾'} ${gm.name}<span>${rankCounts[rank]} 台${gm.hint ? ' · ' + gm.hint : ''}</span></div>`);
         }
-        const mCardCls = ['fl-m-card', isSel ? 'fl-sel' : '', rank === 0 ? 'zero' : (rank === 1 ? 'warn' : '')].filter(Boolean).join(' ');
+        if (!collapsed) {
+        const mCardCls = ['fl-m-card', isSel ? 'fl-sel' : '', rank === 0 ? 'zero' : (rank === 1 ? 'warn' : (rank === 2 && mismatchPinOn ? 'mismatch' : ''))].filter(Boolean).join(' ');
         const rtVal = Number(m.hashrate_rt || 0).toFixed(2) + ' ' + C.esc(m.hash_unit || 'TH/s');
         const hashCls = rank === 0 ? 'red' : (rank === 1 ? 'amber' : '');
         const tAvg = Number(m.temp_chip_avg || 0);
@@ -3566,7 +3638,9 @@
           ${hasFault ? `<div class="fl-m-fault">${faultBriefHintHTML(m)}</div>` : ''}
           <div class="fl-m-qa-wrap" onclick="event.stopPropagation()">${qaButtonsHTML}</div>
         </div>`);
+        }
       }
+      if (collapsed) return groupHTML;
 
       return groupHTML + `<tr class="${rowCls}" data-ip="${safeIP}">
         <td style="padding-left:14px" onclick="event.stopPropagation()">
@@ -3629,6 +3703,16 @@
       });
       scope.querySelectorAll('.fl-act-reboot').forEach(btn => { btn.onclick = () => runBatchAction([btn.dataset.ip], 'reboot', true); });
       scope.querySelectorAll('.fl-act-more').forEach(btn => { btn.onclick = () => openDrawer(btn.dataset.ip); });
+      scope.querySelectorAll('[data-fl-group]').forEach(el => {
+        el.onclick = (ev) => {
+          ev.stopPropagation();
+          const key = el.dataset.flGroup;
+          if (!key) return;
+          if (collapsedIPGroups.has(key)) collapsedIPGroups.delete(key);
+          else collapsedIPGroups.add(key);
+          renderTable();
+        };
+      });
     };
     bindRowScope(tb);
     bindRowScope(mobileWrap);

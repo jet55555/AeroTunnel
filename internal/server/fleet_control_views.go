@@ -185,15 +185,16 @@ func (h *FleetControlHub) ListAgents(now int64) ([]fleetAgentView, error) {
 }
 
 type fleetMinerQuery struct {
-	Site     string
-	Agent    string
-	Search   string
-	Status   string
-	Writable string
-	Sort     string
-	Order    string
-	Page     int
-	PageSize int
+	Site        string
+	Agent       string
+	Search      string
+	Status      string
+	Writable    string
+	Sort        string
+	Order       string
+	PinMismatch bool
+	Page        int
+	PageSize    int
 }
 
 func statusRank(m fleetcontrol.InventoryMiner) int {
@@ -215,13 +216,21 @@ func statusRank(m fleetcontrol.InventoryMiner) int {
 
 // minerTierRank mirrors the UI grouping so abnormal miners across all sites
 // stay pinned at the top of the first page, regardless of the selected sort.
-func minerTierRank(v fleetMinerView) int {
+// When pinMismatch is enabled, a fourth tier groups miners whose primary
+// worker suffix does not match their IP between warnings and healthy miners.
+func minerTierRank(v fleetMinerView, pinMismatch bool) int {
 	if v.HashrateGHS <= 0 {
 		return 0 // 0 算力
 	}
 	st := strings.ToLower(strings.TrimSpace(v.Status))
 	if st == "error" || st == "warn" || st == "offline" || v.Stale {
 		return 1 // 异常 / 告警
+	}
+	if pinMismatch && v.WorkerIPMismatch {
+		return 2 // IP 与矿工后缀不一致
+	}
+	if pinMismatch {
+		return 3 // 运行正常
 	}
 	return 2 // 运行正常
 }
@@ -315,8 +324,14 @@ func (h *FleetControlHub) ListMiners(q fleetMinerQuery, now int64) ([]fleetMiner
 			if q.Agent != "" && a.AgentID != q.Agent {
 				continue
 			}
-			if q.Status != "" && strings.ToLower(m.Status) != q.Status {
-				continue
+			if q.Status != "" {
+				if q.Status == "ip_mismatch" || q.Status == "ipmismatch" || q.Status == "mismatch" {
+					if !m.WorkerIPMismatch {
+						continue
+					}
+				} else if strings.ToLower(m.Status) != q.Status {
+					continue
+				}
 			}
 			if q.Writable == "true" || q.Writable == "1" {
 				if !m.CanWrite {
@@ -422,7 +437,7 @@ func (h *FleetControlHub) ListMiners(q fleetMinerQuery, now int64) ([]fleetMiner
 		}
 	}
 	sort.SliceStable(list, func(i, j int) bool {
-		ti, tj := minerTierRank(list[i]), minerTierRank(list[j])
+		ti, tj := minerTierRank(list[i], q.PinMismatch), minerTierRank(list[j], q.PinMismatch)
 		if ti != tj {
 			return ti < tj
 		}

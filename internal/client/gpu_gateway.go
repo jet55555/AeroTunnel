@@ -1116,6 +1116,7 @@ func (g *GPUGateway) fetchSingleHostInventory(ctx context.Context, host gpuHostE
 		if resp.Inventory.Hosts[i].HostID == host.HostID {
 			h := resp.Inventory.Hosts[i]
 			h.Online = true
+			h.Local = host.Local
 			if h.DisplayName == "" {
 				h.DisplayName = host.DisplayName
 			}
@@ -1165,7 +1166,7 @@ func (g *GPUGateway) collectInventory(ctx context.Context) gpucontrol.InventoryS
 			g.setHostHealth(host.HostID, false, prevHealth[host.HostID].Hostname, "unreachable")
 			outHosts = append(outHosts, gpucontrol.GPUHost{
 				HostID: host.HostID, DisplayName: host.DisplayName, Hostname: prevHealth[host.HostID].Hostname,
-				LANIP: hostIPFromAddr(host.Addr), Online: false,
+				LANIP: hostIPFromAddr(host.Addr), Online: false, Local: host.Local,
 			})
 			continue
 		}
@@ -1177,7 +1178,7 @@ func (g *GPUGateway) collectInventory(ctx context.Context) gpucontrol.InventoryS
 			g.setHostHealth(host.HostID, false, prevHealth[host.HostID].Hostname, code)
 			outHosts = append(outHosts, gpucontrol.GPUHost{
 				HostID: host.HostID, DisplayName: host.DisplayName, Hostname: prevHealth[host.HostID].Hostname,
-				LANIP: hostIPFromAddr(host.Addr), Online: false,
+				LANIP: hostIPFromAddr(host.Addr), Online: false, Local: host.Local,
 			})
 			continue
 		}
@@ -1192,12 +1193,13 @@ func (g *GPUGateway) collectInventory(ctx context.Context) gpucontrol.InventoryS
 			g.setHostHealth(host.HostID, false, prevHealth[host.HostID].Hostname, "identity_mismatch")
 			outHosts = append(outHosts, gpucontrol.GPUHost{
 				HostID: host.HostID, DisplayName: host.DisplayName, Hostname: prevHealth[host.HostID].Hostname,
-				LANIP: hostIPFromAddr(host.Addr), Online: false,
+				LANIP: hostIPFromAddr(host.Addr), Online: false, Local: host.Local,
 			})
 			continue
 		}
 		h := *found
 		h.Online = true
+		h.Local = host.Local
 		if h.DisplayName == "" {
 			h.DisplayName = host.DisplayName
 		}

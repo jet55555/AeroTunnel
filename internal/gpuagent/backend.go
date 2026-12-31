@@ -7,6 +7,8 @@ import (
 	"aerotunnel/internal/gpucontrol"
 )
 
+const bNameNVML = "nvml"
+
 var (
 	ErrTuningUnsupported = errors.New("当前 GPU 后端不支持该调参项")
 	ErrTuningInvalid     = errors.New("调参参数无效")

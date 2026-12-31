@@ -62,7 +62,7 @@
   "allowed_cidrs": ["127.0.0.0/8", "192.168.0.0/16"],
   "allow_host_reboot": false,
   "allow_tuning": false,
-  "tuning_guards": { "min_power_limit_watts": 50, "max_power_limit_watts": 1000, "allowed_devices": ["nvidia:0"] },
+  "tuning_guards": { "min_power_limit_watts": 50, "max_power_limit_watts": 1000, "allowed_devices": ["nvidia:0"] }, // allowed_devices 留空表示允许全部已探测设备（仍受 allow_tuning 总开关约束）
   "miners": [{
     "miner_id": "xmrig-main",
     "kind": "xmrig",
@@ -151,3 +151,9 @@
 - `GPU 矿机列表` 展示 4 格 KPI（主机总数与在线率 / 显卡总数与运行矿工 / 实时总功耗与均温 / 需要关注计数与零算力、高温、离线、矿工停止筛选）、本机内嵌节点与待确认配对状态提示条、按矿工软件/本机/异常筛选与搜索、`扫描 GPU 主机（TCP 43600）`、`刷新全部`、`手动添加主机`、`列设置`、异常优先排序桌面表格与 390×844 移动端卡片（确保底部导航不遮挡卡片操作），点击主机可查看逐卡遥测与矿工只读详情。
 - `网关与节点设置` 集中「服务端 GPU 网关接入与安全门禁」（代理/站点/服务端状态、轮询间隔、启用网关/允许调参/允许重启主机三枚独立开关、站点本地 GPU 矿池模板 CRUD、解除纳管）与「本机 GPU 主机（内嵌 Agent）与矿工实例」（总开关、显示名称/监听地址、本机调参与重启开关、2 分钟配对窗口、待确认配对请求处理、矿工实例 CRUD）；保留防轮询闪烁与未保存草稿保护，不改变后端协议、鉴权与双端门禁。
 - `GPUGateway` 缓存每台已配对主机的脱敏 `gpucontrol.GPUHost` 遥测摘要并通过 `GPUGatewayHostView.Telemetry`（`omitempty`）返回，`GPUGatewayStatus.LastInventoryTs` 记录最近遥测刷新时间；`AddHost`/`TestHost` 在配对/测试时同步缓存遥测。新增 `POST /api/gpu-gateway/hosts/refresh`（仅本地控制台鉴权、25 秒超时）主动同步本机节点并轮询所有已配对局域网主机，未纳管服务端时也可实时查看；离线主机保留最后一次缓存遥测但状态投影为离线；状态与接口绝不返回主机令牌，遥测只包含脱敏库存摘要。相应回归测试 `TestGPUGatewayTelemetryCacheRefreshAPIAndRedaction`。
+
+## 13. v2.1.0 GPU 真实算力、网关直控与节点设置重构
+- 支持挖矿软件：SRBMiner-MULTI、XMRig、lolMiner、GMiner、T-Rex、Rigel、BzMiner、TeamRedMiner、OneZeroMiner、WildRig Multi 与自定义（Custom）；SRBMiner-MULTI 解析原生 HTTP API（总算力/逐卡/算法/份额/矿池/运行时间），XMRig 读取 `/2/summary` 并容错空值。`api_url` 留空时从 `--api-port`/`--http-port` 等启动参数自动推导本地 API 地址；未知/未连通时矿工明细返回 `api_not_configured` 等诊断，前端提示「待接入 API」。
+- 客户端新增本地直控 `POST /api/gpu-gateway/action`（仅本地控制台鉴权，复用 HMAC+AES-GCM 局域网通道与既有门禁/风险确认）；本地内嵌主机在本地控制台允许调参/重启但仍要求 `acknowledge_risk=true`，远端主机仍受网关 `allow_tuning`/`allow_host_reboot` 门禁约束。支持动作：`miner_start|stop|restart`、`apply_template`、`tune_power_limit`、`tune_fan`、`tune_clocks`、`tune_profile`、`tune_reset`、`host_reboot`、`refresh`。
+- 客户端 GPU 管理：列表新增实时总算力 KPI、主机多选批量控制条、单机管理与调参工作台；网关与节点设置中纯 GPU 本机模式（未纳管网关、无远端主机、无模板）默认隐藏网关与模板区，矿工实例改为卡片列表 + 右侧编辑抽屉，路径字段全宽、高级路径默认折叠。
+- 新增/变更响应字段均带 `omitempty` 向后兼容：`per_gpu_hashrate_hs`、`effective_api_url`、`gpu.hashrate_hs`。

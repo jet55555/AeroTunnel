@@ -75,3 +75,7 @@ v2.0.0 把「站点纳管 → 脱敏库存 → 受控任务 → 逐台结果与�
 - `internal/miner/refresh_result_test.go`：逐 IP 成功/失败/缺失；既有汇总计数兼容。
 - `internal/web/ui_server_fleet_control_test.go`：新页签/脚本契约、动作/开关/矿池模板契约、动态字段 `esc()`、时间格式与内嵌；无头 Chrome 合成数据回归覆盖刷新/功耗确认/转义/客户端开关与模板接口。
 - 合并前运行完整 `node scripts/verify.js`（frontend / fmt / vet / test / build）与 `git diff --check`。测试只用临时目录、回环与合成数据，不操作真实矿机、真实站点数据或线上 VPS。
+
+## v2.1.0 后缀与 IP 不一致提示
+- 客户端本地比对主矿池矿工名后缀与本机 IP（支持 `{ip4}`、`{ip3}x{ip4}`、`{ip_x}`、完整 IP），仅上报脱敏布尔字段 `worker_ip_mismatch`（`omitempty`），绝不上传原始后缀或钱包明文。
+- 服务端 `GET /api/fleet-control/miners` 支持 `pin_mismatch=1/0`（跨页 4 级置顶：0 算力 → 异常/告警 → IP/后缀不一致 → 运行正常）与 `status=ip_mismatch` 筛选；双端前端提供「后缀≠IP：置顶中 / 不使用」2 档开关（首次默认开启，按浏览器本地记忆），靛紫分组默认展开且可点击折叠，关闭时不置顶、不显示徽章与详情提示。

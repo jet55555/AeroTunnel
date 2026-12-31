@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"net/url"
 	"strings"
 )
 
@@ -16,12 +17,15 @@ type xmrigAPI struct {
 
 type xmrigSummary struct {
 	Hashrate *struct {
-		Total []float64 `json:"total"`
+		Total []*float64 `json:"total"`
 	} `json:"hashrate"`
 	Results *struct {
 		SharesGood  *int64 `json:"shares_good"`
 		SharesTotal *int64 `json:"shares_total"`
 	} `json:"results"`
+	Connection *struct {
+		Pool string `json:"pool"`
+	} `json:"connection"`
 	Uptime *int64      `json:"uptime"`
 	Algo   string      `json:"algo"`
 	Pool   string      `json:"pool"`
@@ -34,7 +38,8 @@ func (x *xmrigAPI) Probe(ctx context.Context) MinerTelemetry {
 		t.ErrorCode = "api_not_configured"
 		return t
 	}
-	endpoint := strings.TrimRight(x.url, "/") + "/2/summary"
+	t.EffectiveAPIURL = formatAPIEndpointDisplay(x.url)
+	endpoint := xmrigSummaryEndpoint(x.url)
 	raw, status, err := httpGetLimited(ctx, x.client, endpoint)
 	if err != nil {
 		t.ErrorCode = classifyAPIError(ctx, err)
@@ -52,8 +57,15 @@ func (x *xmrigAPI) Probe(ctx context.Context) MinerTelemetry {
 	t.APIOK = true
 	t.Active = true
 	t.Algorithm = cleanAPIAlgorithm(doc.Algo)
-	if doc.Hashrate != nil && len(doc.Hashrate.Total) > 0 {
-		t.HashrateHS = finiteNonNegative(doc.Hashrate.Total[0])
+	if doc.Hashrate != nil {
+		for _, v := range doc.Hashrate.Total {
+			if v != nil {
+				if hs := finiteNonNegative(*v); hs != nil {
+					t.HashrateHS = hs
+					break
+				}
+			}
+		}
 	}
 	if doc.Results != nil {
 		t.AcceptedShares = sanitizeShareCount(doc.Results.SharesGood)
@@ -66,6 +78,37 @@ func (x *xmrigAPI) Probe(ctx context.Context) MinerTelemetry {
 		t.PoolSummary = buildPoolSummary(doc.Pools)
 	} else if strings.TrimSpace(doc.Pool) != "" {
 		t.PoolSummary = buildPoolSummary([]poolEntry{{URL: doc.Pool, Active: true}})
+	} else if doc.Connection != nil && strings.TrimSpace(doc.Connection.Pool) != "" {
+		t.PoolSummary = buildPoolSummary([]poolEntry{{URL: doc.Connection.Pool, Active: true}})
 	}
 	return t
+}
+
+// xmrigSummaryEndpoint normalizes the configured API URL so both a base URL
+// (http://127.0.0.1:18088) and an already-complete summary URL
+// (http://127.0.0.1:18088/2/summary, or /2) resolve to exactly one endpoint.
+func xmrigSummaryEndpoint(raw string) string {
+	s := strings.TrimSpace(raw)
+	u, err := url.Parse(s)
+	if err != nil || u.Scheme == "" || u.Host == "" {
+		base := strings.TrimRight(s, "/")
+		if strings.HasSuffix(strings.ToLower(base), "/2/summary") {
+			return base
+		}
+		if strings.HasSuffix(strings.ToLower(base), "/2") {
+			return base + "/summary"
+		}
+		return base + "/2/summary"
+	}
+	p := strings.TrimRight(u.Path, "/")
+	low := strings.ToLower(p)
+	switch {
+	case strings.HasSuffix(low, "/2/summary"):
+		u.Path = p
+	case strings.HasSuffix(low, "/2"):
+		u.Path = p + "/summary"
+	default:
+		u.Path = p + "/2/summary"
+	}
+	return u.String()
 }

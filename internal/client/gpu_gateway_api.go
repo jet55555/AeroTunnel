@@ -245,6 +245,24 @@ func (wc *WebConsole) routeGPUGateway(w http.ResponseWriter, r *http.Request, pa
 		}
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "status": g.Status()})
 		return true
+	case "/api/gpu-gateway/action":
+		if !needPost() {
+			return true
+		}
+		var req GPULocalActionRequest
+		if err := decodeJSON(r, &req); err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "请求格式错误"})
+			return true
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), 35*time.Second)
+		report, err := g.ExecuteLocalAction(ctx, req)
+		cancel()
+		if err != nil {
+			badRet(err, http.StatusBadRequest)
+			return true
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "report": report, "status": g.Status()})
+		return true
 	case "/api/gpu-gateway/hosts/refresh":
 		if !needPost() {
 			return true

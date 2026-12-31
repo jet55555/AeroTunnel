@@ -211,7 +211,9 @@ func (a *Agent) applyTuning(ctx context.Context, req gpucontrol.TuningApplyReque
 	if err := gpucontrol.ValidateTuningApplyRequest(req); err != nil {
 		return tuneResult(a.hostID, req.DeviceID, gpucontrol.ResultFailed, "invalid_params", err.Error(), false)
 	}
-	if !deviceAllowed(a.cfg.TuningGuards.AllowedDevices, req.DeviceID) {
+	// An empty allowed_devices list means "no explicit per-device restriction"
+	// (the global allow_tuning gate still applies). Non-empty lists stay strict.
+	if len(a.cfg.TuningGuards.AllowedDevices) > 0 && !deviceAllowed(a.cfg.TuningGuards.AllowedDevices, req.DeviceID) {
 		return tuneResult(a.hostID, req.DeviceID, gpucontrol.ResultFailed, "device_not_allowed", "该设备未加入 Agent 调参白名单", false)
 	}
 	device, ok := a.findDevice(ctx, req.DeviceID)
@@ -240,7 +242,10 @@ func (a *Agent) applyTuning(ctx context.Context, req gpucontrol.TuningApplyReque
 		baseline = TuningBaseline{
 			Backend:         backendName,
 			PowerLimitWatts: roundMetric(device.PowerLimitW),
+			FanMode:         device.FanMode,
 			FanPct:          roundMetric(device.FanPct),
+			CoreOffsetMHz:   roundMetric(device.CoreOffsetMHz),
+			MemOffsetMHz:    roundMetric(device.MemOffsetMHz),
 			CapturedAtTs:    now.Unix(),
 		}
 	}
@@ -248,11 +253,11 @@ func (a *Agent) applyTuning(ctx context.Context, req gpucontrol.TuningApplyReque
 	if req.PowerLimitWatts != nil && baseline.PowerLimitWatts == nil {
 		return tuneResult(a.hostID, req.DeviceID, gpucontrol.ResultFailed, "baseline_unavailable", "无法读取当前功耗墙，已拒绝调参", false)
 	}
-	if req.FanMode != "" && baseline.FanPct == nil {
+	if req.FanMode != "" && baseline.FanPct == nil && baseline.FanMode == "" {
 		return tuneResult(a.hostID, req.DeviceID, gpucontrol.ResultFailed, "baseline_unavailable", "无法读取当前风扇状态，已拒绝调参", false)
 	}
-	// Offsets cannot be read back through the probe, so an offset change is
-	// refused unless a previous baseline recorded the original offset.
+	// Offsets require a readable baseline through the probe; NVML exposes
+	// current offsets and nvidia-smi-only devices leave this field empty.
 	if req.CoreOffsetMHz != nil && baseline.CoreOffsetMHz == nil {
 		return tuneResult(a.hostID, req.DeviceID, gpucontrol.ResultFailed, "baseline_unavailable", "无法读取当前核心频率偏移，已拒绝调参", false)
 	}
@@ -285,12 +290,13 @@ func (a *Agent) applyTuning(ctx context.Context, req gpucontrol.TuningApplyReque
 	err := backend.Apply(applyCtx, req.DeviceID, tuneReq)
 	cancel()
 	if err != nil {
+		detail := gpucontrol.CleanText(err.Error(), 220)
 		restored := a.restoreBaseline(ctx, backend, req.DeviceID, baseline)
 		_ = a.state.SetLast(req.DeviceID, TuningLast{Code: "apply_failed", AppliedAt: a.now().Unix()})
 		if restored {
-			return tuneResult(a.hostID, req.DeviceID, gpucontrol.ResultFailed, "apply_failed_rolled_back", "应用调参失败，已恢复调参前基线", true)
+			return tuneResult(a.hostID, req.DeviceID, gpucontrol.ResultFailed, "apply_failed_rolled_back", "应用调参失败，已恢复调参前基线："+detail, true)
 		}
-		return tuneResult(a.hostID, req.DeviceID, gpucontrol.ResultFailed, "rollback_failed", "应用调参失败且恢复基线失败，请立即人工检查 GPU 状态", false)
+		return tuneResult(a.hostID, req.DeviceID, gpucontrol.ResultFailed, "rollback_failed", "应用调参失败且恢复基线失败，请立即人工检查 GPU 状态："+detail, false)
 	}
 
 	if mismatch := a.verifyTuningReadback(ctx, backend, req); mismatch != "" {
@@ -345,6 +351,19 @@ func (a *Agent) verifyTuningReadback(ctx context.Context, backend TuningBackend,
 				ok = false
 			}
 		}
+		if req.FanMode == "auto" && found.FanMode != "" && found.FanMode != "auto" {
+			ok = false
+		}
+		if req.CoreOffsetMHz != nil && found.CoreOffsetMHz != nil {
+			if math.Abs(*found.CoreOffsetMHz-float64(*req.CoreOffsetMHz)) > 1.0 {
+				ok = false
+			}
+		}
+		if req.MemOffsetMHz != nil && found.MemOffsetMHz != nil {
+			if math.Abs(*found.MemOffsetMHz-float64(*req.MemOffsetMHz)) > 1.0 {
+				ok = false
+			}
+		}
 		if ok {
 			return ""
 		}
@@ -361,33 +380,72 @@ func (a *Agent) restoreBaseline(ctx context.Context, backend TuningBackend, devi
 	if err := backend.Restore(rctx, deviceID, baseline); err != nil {
 		return false
 	}
-	// Best-effort verification of the restore when a power baseline exists.
-	if baseline.PowerLimitWatts != nil {
-		pctx, cancel := context.WithTimeout(ctx, a.cfg.probeTimeout)
-		defer cancel()
-		devs, err := backend.Probe(pctx)
-		if err == nil {
-			for _, d := range devs {
-				if d.DeviceID == deviceID && d.PowerLimitW != nil {
-					if math.Abs(*d.PowerLimitW-float64(*baseline.PowerLimitWatts)) > 1.0 {
-						if a.verifyDelay > 0 {
-							time.Sleep(a.verifyDelay)
-							if devs2, err2 := backend.Probe(pctx); err2 == nil {
-								for _, d2 := range devs2 {
-									if d2.DeviceID == deviceID && d2.PowerLimitW != nil {
-										return math.Abs(*d2.PowerLimitW-float64(*baseline.PowerLimitWatts)) <= 1.0
-									}
-								}
-							}
-						}
-						return false
-					}
-					break
-				}
+	// Best-effort verification of the restore for fields with readable
+	// telemetry. Fields the probe cannot report remain accepted.
+	needsCheck := baseline.PowerLimitWatts != nil ||
+		(baseline.FanPct != nil && baseline.FanMode == "manual") ||
+		baseline.FanMode == "auto" ||
+		baseline.CoreOffsetMHz != nil || baseline.MemOffsetMHz != nil
+	if !needsCheck {
+		return true
+	}
+	sawMismatch := false
+	for attempt := 0; attempt < 2; attempt++ {
+		if attempt > 0 && a.verifyDelay > 0 {
+			select {
+			case <-time.After(a.verifyDelay):
+			case <-ctx.Done():
+				return false
 			}
 		}
+		pctx, cancel := context.WithTimeout(ctx, a.cfg.probeTimeout)
+		devs, err := backend.Probe(pctx)
+		cancel()
+		if err != nil {
+			if sawMismatch {
+				continue
+			}
+			return true
+		}
+		var found *gpucontrol.GPUDevice
+		for i := range devs {
+			if devs[i].DeviceID == deviceID {
+				found = &devs[i]
+				break
+			}
+		}
+		if found == nil {
+			if sawMismatch {
+				continue
+			}
+			return true
+		}
+		mismatch := false
+		if baseline.PowerLimitWatts != nil && found.PowerLimitW != nil &&
+			math.Abs(*found.PowerLimitW-float64(*baseline.PowerLimitWatts)) > 1.0 {
+			mismatch = true
+		}
+		if baseline.FanMode == "manual" && baseline.FanPct != nil && found.FanPct != nil &&
+			math.Abs(*found.FanPct-float64(*baseline.FanPct)) > 1.0 {
+			mismatch = true
+		}
+		if baseline.FanMode == "auto" && found.FanMode != "" && found.FanMode != "auto" {
+			mismatch = true
+		}
+		if baseline.CoreOffsetMHz != nil && found.CoreOffsetMHz != nil &&
+			math.Abs(*found.CoreOffsetMHz-float64(*baseline.CoreOffsetMHz)) > 1.0 {
+			mismatch = true
+		}
+		if baseline.MemOffsetMHz != nil && found.MemOffsetMHz != nil &&
+			math.Abs(*found.MemOffsetMHz-float64(*baseline.MemOffsetMHz)) > 1.0 {
+			mismatch = true
+		}
+		if !mismatch {
+			return true
+		}
+		sawMismatch = true
 	}
-	return true
+	return !sawMismatch
 }
 
 func (a *Agent) resetTuning(ctx context.Context, req gpucontrol.TuningResetRequest) gpucontrol.LANActionResult {

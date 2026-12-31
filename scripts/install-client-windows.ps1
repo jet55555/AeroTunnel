@@ -89,8 +89,9 @@ if ($existing) {
 $Action = New-ScheduledTaskAction -Execute $ExePath -Argument "-config `"$ConfigPath`" -log-file `"$LogPath`" -no-open" -WorkingDirectory $InstallDir
 $Trigger = New-ScheduledTaskTrigger -AtLogOn
 $Settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1)
+$Principal = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive -RunLevel Highest
 
-Register-ScheduledTask -TaskName $TaskName -Action $Action -Trigger $Trigger -Settings $Settings -Description "AeroTunnel 本地加密隧道客户端（静默后台自启）" | Out-Null
+Register-ScheduledTask -TaskName $TaskName -Action $Action -Trigger $Trigger -Settings $Settings -Principal $Principal -Description "AeroTunnel 本地加密隧道客户端（静默后台自启，管理员权限）" | Out-Null
 Start-ScheduledTask -TaskName $TaskName
 
 $proc = $null

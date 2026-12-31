@@ -170,7 +170,7 @@ func (a *Agent) applyTemplate(ctx context.Context, minerID, sealed string) gpuco
 	if wasRunning {
 		if err := a.procs.Stop(mc); err != nil && !errors.Is(err, ErrProcessNotRunning) {
 			if errors.Is(err, ErrExternalProcess) {
-				return tmplResult(gpucontrol.ResultFailed, "external_process", "矿工由外部启动，Agent 无法安全重启", false)
+				return tmplResult(gpucontrol.ResultFailed, "external_process", "矿工由外部启动，Agent 无法安全重启；请先在主机手动结束该进程后再从本页启动", false)
 			}
 			return tmplResult(gpucontrol.ResultFailed, "stop_failed", "停止矿工进程失败", false)
 		}

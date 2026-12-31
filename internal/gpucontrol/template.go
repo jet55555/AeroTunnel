@@ -103,8 +103,8 @@ func ValidateMinerTemplate(t MinerTemplate) error {
 	if CleanText(t.Name, 64) == "" {
 		return errors.New("模板名称不能为空")
 	}
-	if t.MinerKind != MinerKindXMRig && t.MinerKind != MinerKindSRB {
-		return errors.New("挖矿软件类型仅支持 xmrig 或 srb")
+	if !SupportsManagedTemplate(t.MinerKind) {
+		return errors.New("不支持该挖矿软件的本地矿池模板")
 	}
 	coin := strings.ToUpper(strings.TrimSpace(t.Coin))
 	if len(coin) > 16 {

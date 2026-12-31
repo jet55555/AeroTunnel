@@ -198,10 +198,13 @@ func (p *PanelServer) handleFleetControlRoute(w http.ResponseWriter, r *http.Req
 			return true
 		}
 		qv := r.URL.Query()
+		pinRaw := strings.ToLower(strings.TrimSpace(qv.Get("pin_mismatch")))
+		pinMismatch := pinRaw == "1" || pinRaw == "true" || pinRaw == "on" || pinRaw == "yes"
 		items, total, pg, ps := h.ListMiners(fleetMinerQuery{
 			Site: qv.Get("site"), Agent: qv.Get("agent"), Search: qv.Get("q"), Status: qv.Get("status"),
 			Writable: qv.Get("writable"), Sort: qv.Get("sort"), Order: qv.Get("order"),
-			Page: page, PageSize: pageSize,
+			PinMismatch: pinMismatch,
+			Page:        page, PageSize: pageSize,
 		}, now)
 		writeJSON(w, http.StatusOK, map[string]any{
 			"ok": true, "miners": items, "total": total, "page": pg, "page_size": ps, "now_ts": now,

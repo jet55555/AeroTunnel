@@ -265,9 +265,9 @@ func TestMinerActions(t *testing.T) {
 	delete(env.procs.external, "xmrig-main")
 	env.procs.mu.Unlock()
 
-	// Simulated start/stop failures surface explicit codes.
+	// Simulated start/stop failures surface explicit codes and underlying detail.
 	env.procs.startErr = errors.New("boom")
-	if r := call("xmrig-main", "start"); r.Result.Code != "start_failed" {
+	if r := call("xmrig-main", "start"); r.Result.Code != "start_failed" || !strings.Contains(r.Result.Message, "boom") {
 		t.Fatalf("start failure: %+v", r.Result)
 	}
 	env.procs.startErr = nil
@@ -526,6 +526,9 @@ func TestRenderMinerConfig(t *testing.T) {
 	}
 	if _, err := renderMinerConfig(gpucontrol.MinerTemplate{MinerKind: "unknown"}); err == nil {
 		t.Fatal("unknown kind rendered")
+	}
+	if _, err := renderMinerConfig(gpucontrol.MinerTemplate{MinerKind: gpucontrol.MinerKindLolMiner, Name: "Lol", Pools: []gpucontrol.TemplatePool{{URL: "pool.example.com:4444", User: "u"}}}); err == nil {
+		t.Fatal("unverified miner kind should not render managed template")
 	}
 }
 

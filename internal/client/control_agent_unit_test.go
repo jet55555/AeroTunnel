@@ -153,7 +153,7 @@ func TestControlInventoryAllowlistAndLegacyReplyRejection(t *testing.T) {
 		IP: "192.0.2.10", MAC: "02:00:00:00:00:10", Brand: "antminer", Model: "S21", Firmware: "fw",
 		Status: "online", HashrateGHS: 200000, HashrateAvgGHS: 198500, ChainsTotal: 3, ChainsAlive: 2,
 		TempChipAvg: 71.5, TempChipMax: 78, TempBoardMax: 74, PowerWatts: 3500, CanWrite: true, UpdatedAtTs: now, LastSuccessTs: now,
-		WorkerSuffix: dirty, Pools: []miner.PoolEntry{{URL: "stratum+tcp://private.example:3333", User: dirty, Pass: "pool-password-secret"}},
+		WorkerSuffix: dirty, WorkerIPMismatch: true, Pools: []miner.PoolEntry{{URL: "stratum+tcp://private.example:3333", User: dirty, Pass: "pool-password-secret"}},
 		LastError: "local-private-error", Network: &miner.NetworkConfig{IP: "192.0.2.10"},
 	}}}}
 	agent.fleet = fake
@@ -181,7 +181,7 @@ func TestControlInventoryAllowlistAndLegacyReplyRejection(t *testing.T) {
 		m0.TempChipAvg != 71.5 || m0.TempChipMax != 78 || m0.TempBoardMax != 74 {
 		t.Fatalf("extended telemetry fields missing: %+v", m0)
 	}
-	for _, want := range []string{`"hashrate_avg_ghs":198500`, `"chains_total":3`, `"chains_alive":2`, `"temp_chip_avg":71.5`, `"temp_board_max":74`} {
+	for _, want := range []string{`"hashrate_avg_ghs":198500`, `"chains_total":3`, `"chains_alive":2`, `"temp_chip_avg":71.5`, `"temp_board_max":74`, `"worker_ip_mismatch":true`} {
 		if !strings.Contains(string(raw), want) {
 			t.Fatalf("inventory JSON missing %s: %s", want, raw)
 		}

@@ -191,8 +191,8 @@ func NormalizeConfig(cfg *AgentConfig) error {
 			return fmt.Errorf("miners 包含重复 miner_id: %s", m.MinerID)
 		}
 		seenMiners[m.MinerID] = true
-		if m.Kind != gpucontrol.MinerKindXMRig && m.Kind != gpucontrol.MinerKindSRB {
-			return fmt.Errorf("miner %s 的 kind 仅支持 xmrig 或 srb", m.MinerID)
+		if !gpucontrol.IsSupportedMinerKind(m.Kind) {
+			return fmt.Errorf("miner %s 的 kind 不受支持: %s", m.MinerID, m.Kind)
 		}
 		m.ExePath = strings.TrimSpace(m.ExePath)
 		m.WorkDir = strings.TrimSpace(m.WorkDir)

@@ -315,6 +315,7 @@ func NormalizeInventory(in *InventorySnapshot) *InventorySnapshot {
 			MemUsedMB:    maxInt64(h.MemUsedMB, 0),
 			LastSeenTs:   h.LastSeenTs,
 			Online:       h.Online,
+			Local:        h.Local,
 			Capabilities: normalizeHostCapabilities(h.Capabilities),
 		}
 		if ip := net.ParseIP(CleanText(h.LANIP, 64)); ip != nil {
@@ -345,6 +346,13 @@ func NormalizeInventory(in *InventorySnapshot) *InventorySnapshot {
 				UtilPct:       sanitizeMetric(d.UtilPct, 0, 100),
 				CoreClockMHz:  sanitizeMetric(d.CoreClockMHz, 0, 10000),
 				MemClockMHz:   sanitizeMetric(d.MemClockMHz, 0, 10000),
+				HashrateHS:    sanitizeMetric(d.HashrateHS, 0, 1e15),
+				CoreOffsetMHz: sanitizeMetric(d.CoreOffsetMHz, -500, 300),
+				MemOffsetMHz:  sanitizeMetric(d.MemOffsetMHz, -1000, 1500),
+				FanMode:       normalizeFanMode(d.FanMode),
+				OCState:       normalizeOCState(d.OCState),
+				OCError:       CleanText(d.OCError, 200),
+				OCUpdatedAt:   maxInt64(d.OCUpdatedAt, 0),
 				TuningCaps:    normalizeTuningCaps(d.TuningCaps),
 			}
 			nh.GPUs = append(nh.GPUs, nd)
@@ -358,8 +366,8 @@ func NormalizeInventory(in *InventorySnapshot) *InventorySnapshot {
 			if !ValidMinerID(m.MinerID) || seenMiners[m.MinerID] {
 				continue
 			}
-			kind := strings.ToLower(CleanText(m.Kind, 16))
-			if kind != MinerKindXMRig && kind != MinerKindSRB {
+			kind := strings.ToLower(CleanText(m.Kind, 24))
+			if !IsSupportedMinerKind(kind) {
 				continue
 			}
 			seenMiners[m.MinerID] = true
@@ -372,10 +380,12 @@ func NormalizeInventory(in *InventorySnapshot) *InventorySnapshot {
 				UptimeSec:          maxInt64(m.UptimeSec, 0),
 				Algorithm:          CleanText(m.Algorithm, 48),
 				HashrateHS:         sanitizeMetric(m.HashrateHS, 0, 1e15),
+				PerGPUHashrateHS:   sanitizePerGPUHashrates(m.PerGPUHashrateHS),
 				AcceptedShares:     sanitizeIntMetric(m.AcceptedShares),
 				RejectedShares:     sanitizeIntMetric(m.RejectedShares),
 				ActiveTemplateName: CleanText(m.ActiveTemplateName, 64),
 				APIOK:              m.APIOK,
+				EffectiveAPIURL:    sanitizeAPIEndpointDisplay(m.EffectiveAPIURL),
 				LastErrorCode:      CleanText(m.LastErrorCode, 48),
 			}
 			if tid := strings.TrimSpace(m.ActiveTemplateID); ValidTemplateID(tid) {
@@ -455,12 +465,68 @@ func normalizeTuningRange(r *TuningRange, absMin, absMax int64) *TuningRange {
 	return out
 }
 
+func normalizeFanMode(raw string) string {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "auto", "manual":
+		return strings.ToLower(strings.TrimSpace(raw))
+	default:
+		return ""
+	}
+}
+
+func normalizeOCState(raw string) string {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "baseline", "applied", "failed":
+		return strings.ToLower(strings.TrimSpace(raw))
+	default:
+		return ""
+	}
+}
+
 func sanitizeMetric(v *float64, min, max float64) *float64 {
 	if v == nil || math.IsNaN(*v) || math.IsInf(*v, 0) || *v < min || *v > max {
 		return nil
 	}
 	x := *v
 	return &x
+}
+
+func sanitizePerGPUHashrates(in map[string]float64) map[string]float64 {
+	if len(in) == 0 {
+		return nil
+	}
+	out := make(map[string]float64, len(in))
+	for k, v := range in {
+		if len(out) >= MaxGPUsPerHost {
+			break
+		}
+		key := CleanText(k, 32)
+		if key == "" || math.IsNaN(v) || math.IsInf(v, 0) || v < 0 || v > 1e15 {
+			continue
+		}
+		out[key] = v
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
+func sanitizeAPIEndpointDisplay(raw string) string {
+	s := CleanText(raw, 96)
+	if s == "" {
+		return ""
+	}
+	if i := strings.Index(s, "://"); i >= 0 {
+		s = s[i+3:]
+	}
+	if i := strings.LastIndex(s, "@"); i >= 0 {
+		s = s[i+1:]
+	}
+	if i := strings.IndexAny(s, "/?#"); i >= 0 {
+		s = s[:i]
+	}
+	return CleanText(s, 64)
 }
 
 func sanitizeIntMetric(v *int64) *int64 {
@@ -509,8 +575,8 @@ func NormalizeTemplateSummaries(in []TemplateSummary) []TemplateSummary {
 		if !ValidTemplateID(t.TemplateID) || seen[t.TemplateID] {
 			continue
 		}
-		kind := strings.ToLower(CleanText(t.MinerKind, 16))
-		if kind != MinerKindXMRig && kind != MinerKindSRB {
+		kind := strings.ToLower(CleanText(t.MinerKind, 24))
+		if !SupportsManagedTemplate(kind) {
 			continue
 		}
 		seen[t.TemplateID] = true

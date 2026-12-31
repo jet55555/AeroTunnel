@@ -494,14 +494,14 @@
     const distEl = $id("afcDistGrid");
     if (distEl) {
       const dist = Array.isArray(st.category_distribution) ? st.category_distribution : [];
-      const colors = ["linear-gradient(90deg,var(--blue),var(--cyan))", "linear-gradient(90deg,var(--amber),var(--red))", "linear-gradient(90deg,var(--red),var(--amber))", "linear-gradient(90deg,var(--green),var(--cyan))", "linear-gradient(90deg,var(--blue),var(--green))"];
+      const colors = ["var(--border-strong)", "var(--border-strong)", "var(--border-strong)", "var(--border-strong)", "var(--border-strong)"];
       const maxC = Math.max.apply(null, dist.map(x => Number(x.count || 0)).concat([1]));
       let html = dist.map((d, i) => {
         const w = Math.max(6, Math.round(Number(d.count || 0) * 100 / maxC));
         return `<div class="afc-dist-item"><div class="afc-dist-top"><span>${esc(actualLabel(d.category))}</span><b>${Number(d.count || 0)} 条 · ${Number(d.percent || 0).toFixed(1)}%</b></div><div class="afc-dist-bar"><i style="width:${w}%;background:${colors[i % colors.length]}"></i></div></div>`;
       }).join("");
       if (Number(st.false_positive || 0) > 0) {
-        html += `<div class="afc-dist-item"><div class="afc-dist-top"><span>系统规则误报（已标记）</span><b>${Number(st.false_positive)} 条</b></div><div class="afc-dist-bar"><i style="width:30%;background:var(--blue)"></i></div></div>`;
+        html += `<div class="afc-dist-item"><div class="afc-dist-top"><span>系统规则误报（已标记）</span><b>${Number(st.false_positive)} 条</b></div><div class="afc-dist-bar"><i style="width:30%;background:var(--border-strong)"></i></div></div>`;
       }
       if (!html) html = `<div class="afc-muted afc-pad">近 30 天暂无人工确诊记录，可在当前故障或历史事件中登记实际故障。</div>`;
       distEl.innerHTML = html;

@@ -266,7 +266,7 @@ if (Test-Path -LiteralPath $updateShSrc) {
 $updatePsSrc = Join-Path $PSScriptRoot "update.ps1"
 if (Test-Path -LiteralPath $updatePsSrc) {
     $psText = (Get-Content -LiteralPath $updatePsSrc -Raw -Encoding UTF8).Replace("__DEFAULT_MANIFEST_URL__", $releaseManifestUrl)
-    Write-TextUtf8Bom (Join-Path $ReleaseDir "update.ps1") $psText
+    Write-TextNoBom (Join-Path $ReleaseDir "update.ps1") $psText
 }
 
 Write-Host "`nCommercial release packages generated in: $ReleaseDir" -ForegroundColor Green

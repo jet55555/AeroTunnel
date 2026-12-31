@@ -21,7 +21,7 @@ import (
 	"aerotunnel/internal/gpuagent"
 )
 
-var AppVersion = "2.0.9"
+var AppVersion = "2.1.11"
 
 func defaultConfigPath() string {
 	if exe, err := os.Executable(); err == nil {

@@ -69,37 +69,40 @@ type InventorySnapshot struct {
 }
 
 type InventoryMiner struct {
-	IP            string            `json:"ip"`
-	MAC           string            `json:"mac,omitempty"`
-	Brand         string            `json:"brand,omitempty"`
-	Model         string            `json:"model,omitempty"`
-	Firmware      string            `json:"firmware,omitempty"`
-	Status        string            `json:"status,omitempty"`
-	HashrateGHS   float64           `json:"hashrate_ghs,omitempty"`
-	HashrateAvgGHS float64           `json:"hashrate_avg_ghs,omitempty"`
-	ChainsTotal   int               `json:"chains_total,omitempty"`
-	ChainsAlive   int               `json:"chains_alive,omitempty"`
-	RatedHashGHS  float64           `json:"rated_hash_ghs,omitempty"`
-	PowerWatts    int               `json:"power_watts,omitempty"`
-	PowerMode     string            `json:"power_mode,omitempty"`
-	TempChipMax   float64           `json:"temp_chip_max,omitempty"`
-	TempChipAvg   float64           `json:"temp_chip_avg,omitempty"`
-	TempBoardMax  float64           `json:"temp_board_max,omitempty"`
-	UptimeSec     int64             `json:"uptime_sec,omitempty"`
-	Tag           string            `json:"tag,omitempty"`
-	Coin          string            `json:"coin,omitempty"`
-	Pool          *InventoryPool    `json:"pool,omitempty"`
-	Network       *InventoryNetwork `json:"network,omitempty"`
-	CanWrite      bool              `json:"can_write"`
-	CanRefresh    bool              `json:"can_refresh"`
-	CanBlink      bool              `json:"can_blink,omitempty"`
-	CanPowerMode  bool              `json:"can_power_mode,omitempty"`
-	CanReboot     bool              `json:"can_reboot,omitempty"`
-	CanSetPools   bool              `json:"can_set_pools,omitempty"`
-	CanSetNetwork bool              `json:"can_set_network,omitempty"`
-	CanTag        bool              `json:"can_tag,omitempty"`
-	UpdatedAtTs   int64             `json:"updated_at_ts,omitempty"`
-	LastSuccessTs int64             `json:"last_success_ts,omitempty"`
+	IP             string  `json:"ip"`
+	MAC            string  `json:"mac,omitempty"`
+	Brand          string  `json:"brand,omitempty"`
+	Model          string  `json:"model,omitempty"`
+	Firmware       string  `json:"firmware,omitempty"`
+	Status         string  `json:"status,omitempty"`
+	HashrateGHS    float64 `json:"hashrate_ghs,omitempty"`
+	HashrateAvgGHS float64 `json:"hashrate_avg_ghs,omitempty"`
+	ChainsTotal    int     `json:"chains_total,omitempty"`
+	ChainsAlive    int     `json:"chains_alive,omitempty"`
+	RatedHashGHS   float64 `json:"rated_hash_ghs,omitempty"`
+	PowerWatts     int     `json:"power_watts,omitempty"`
+	PowerMode      string  `json:"power_mode,omitempty"`
+	TempChipMax    float64 `json:"temp_chip_max,omitempty"`
+	TempChipAvg    float64 `json:"temp_chip_avg,omitempty"`
+	TempBoardMax   float64 `json:"temp_board_max,omitempty"`
+	UptimeSec      int64   `json:"uptime_sec,omitempty"`
+	Tag            string  `json:"tag,omitempty"`
+	Coin           string  `json:"coin,omitempty"`
+	// WorkerIPMismatch is a privacy-preserving boolean derived on the site:
+	// the raw worker suffix never leaves the station.
+	WorkerIPMismatch bool              `json:"worker_ip_mismatch,omitempty"`
+	Pool             *InventoryPool    `json:"pool,omitempty"`
+	Network          *InventoryNetwork `json:"network,omitempty"`
+	CanWrite         bool              `json:"can_write"`
+	CanRefresh       bool              `json:"can_refresh"`
+	CanBlink         bool              `json:"can_blink,omitempty"`
+	CanPowerMode     bool              `json:"can_power_mode,omitempty"`
+	CanReboot        bool              `json:"can_reboot,omitempty"`
+	CanSetPools      bool              `json:"can_set_pools,omitempty"`
+	CanSetNetwork    bool              `json:"can_set_network,omitempty"`
+	CanTag           bool              `json:"can_tag,omitempty"`
+	UpdatedAtTs      int64             `json:"updated_at_ts,omitempty"`
+	LastSuccessTs    int64             `json:"last_success_ts,omitempty"`
 }
 
 // InventoryPool is a sanitized primary-pool summary reported by the site for

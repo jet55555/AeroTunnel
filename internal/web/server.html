@@ -256,6 +256,9 @@ input[type="range"]{padding:0;border:none;background:transparent;box-shadow:none
 .login-sub{color:var(--muted);font-size:13px;margin:6px 0 26px}
 .field{margin-bottom:14px;text-align:left}
 .field label{display:block;color:var(--text-2);font-size:12px;font-weight:500;margin-bottom:6px}
+#loginTOTP{text-align:left;letter-spacing:normal;font-size:13px;font-family:inherit}
+#loginTOTP::placeholder{font-family:inherit;letter-spacing:normal;font-size:13px;font-weight:400;color:var(--muted);opacity:.95}
+#loginTOTP:not(:placeholder-shown){font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:18px;font-weight:700;letter-spacing:.26em;text-align:center}
 
 /* Topbar */
 .topbar{
@@ -548,6 +551,21 @@ canvas{width:100%;height:200px;display:block}
 #tab-fleet-management .fc-miners-table tbody tr.fc-group-row.zero td{color:var(--red);background:var(--red-soft)}
 #tab-fleet-management .fc-miners-table tbody tr.fc-group-row.warn td{color:var(--amber);background:var(--amber-soft)}
 #tab-fleet-management .fc-miners-table tbody tr.fc-group-row.ok td{color:var(--green-text);background:var(--green-soft)}
+#tab-fleet-management .fc-miners-table tbody tr.fc-group-row.mismatch td{color:#6f5bd6;background:rgba(111,91,214,.11)}
+#tab-fleet-management .fc-miners-table tbody tr.fc-miner-row.mismatch{background:linear-gradient(90deg,rgba(111,91,214,.10),rgba(111,91,214,.02) 60%,transparent)}
+#tab-fleet-management .fc-miners-table tbody tr.fc-miner-row.mismatch td{background:transparent}
+#tab-fleet-management .fc-miners-table tbody tr.fc-miner-row.mismatch td:first-child{box-shadow:inset 3px 0 0 #6f5bd6}
+#tab-fleet-management .fc-miners-table tbody tr.fc-group-row[data-fc-group],#tab-fleet-management .fc-m-group-label[data-fc-group]{cursor:pointer}
+.fc-mini-tag.mismatch{background:rgba(111,91,214,.13);color:#6f5bd6;border-color:rgba(111,91,214,.35)}
+#fcMismatchPinBtn[aria-pressed="true"]{border-color:#6f5bd6;color:#6f5bd6;background:rgba(111,91,214,.11);font-weight:650}
+.fc-m-group-label.mismatch{color:#6f5bd6}
+.fc-m-card.mismatch{border-color:rgba(111,91,214,.35);box-shadow:inset 3px 0 0 #6f5bd6}
+html[data-theme="dark"] #tab-fleet-management .fc-miners-table tbody tr.fc-group-row.mismatch td,
+html[data-theme="dark"] #tab-fleet-management .fc-miners-table tbody tr.fc-miner-row.mismatch td:first-child,
+html[data-theme="dark"] .fc-mini-tag.mismatch,
+html[data-theme="dark"] #fcMismatchPinBtn[aria-pressed="true"],
+html[data-theme="dark"] .fc-m-group-label.mismatch{color:#b3a4ff;border-color:rgba(179,164,255,.4)}
+html[data-theme="dark"] #tab-fleet-management .fc-miners-table tbody tr.fc-group-row.mismatch td{background:rgba(179,164,255,.10)}
 .fc-gdot{display:inline-block;width:6px;height:6px;border-radius:50%;background:currentColor;margin-right:6px;vertical-align:1px}
 .fc-gsub{color:var(--muted);font-weight:500;margin-left:6px}
 .fc-cell-line{display:inline-flex;align-items:center;gap:5px;flex-wrap:nowrap;white-space:nowrap;min-width:0;max-width:100%}
@@ -1011,6 +1029,21 @@ details.fc-miners-note summary{cursor:pointer;font-size:11px;color:var(--muted);
 #tab-fleet-management .fc-miners-table tbody tr.fc-group-row.zero td{color:var(--red);background:var(--red-soft)}
 #tab-fleet-management .fc-miners-table tbody tr.fc-group-row.warn td{color:var(--amber);background:var(--amber-soft)}
 #tab-fleet-management .fc-miners-table tbody tr.fc-group-row.ok td{color:var(--green-text);background:var(--green-soft)}
+#tab-fleet-management .fc-miners-table tbody tr.fc-group-row.mismatch td{color:#6f5bd6;background:rgba(111,91,214,.11)}
+#tab-fleet-management .fc-miners-table tbody tr.fc-miner-row.mismatch{background:linear-gradient(90deg,rgba(111,91,214,.10),rgba(111,91,214,.02) 60%,transparent)}
+#tab-fleet-management .fc-miners-table tbody tr.fc-miner-row.mismatch td{background:transparent}
+#tab-fleet-management .fc-miners-table tbody tr.fc-miner-row.mismatch td:first-child{box-shadow:inset 3px 0 0 #6f5bd6}
+#tab-fleet-management .fc-miners-table tbody tr.fc-group-row[data-fc-group],#tab-fleet-management .fc-m-group-label[data-fc-group]{cursor:pointer}
+.fc-mini-tag.mismatch{background:rgba(111,91,214,.13);color:#6f5bd6;border-color:rgba(111,91,214,.35)}
+#fcMismatchPinBtn[aria-pressed="true"]{border-color:#6f5bd6;color:#6f5bd6;background:rgba(111,91,214,.11);font-weight:650}
+.fc-m-group-label.mismatch{color:#6f5bd6}
+.fc-m-card.mismatch{border-color:rgba(111,91,214,.35);box-shadow:inset 3px 0 0 #6f5bd6}
+html[data-theme="dark"] #tab-fleet-management .fc-miners-table tbody tr.fc-group-row.mismatch td,
+html[data-theme="dark"] #tab-fleet-management .fc-miners-table tbody tr.fc-miner-row.mismatch td:first-child,
+html[data-theme="dark"] .fc-mini-tag.mismatch,
+html[data-theme="dark"] #fcMismatchPinBtn[aria-pressed="true"],
+html[data-theme="dark"] .fc-m-group-label.mismatch{color:#b3a4ff;border-color:rgba(179,164,255,.4)}
+html[data-theme="dark"] #tab-fleet-management .fc-miners-table tbody tr.fc-group-row.mismatch td{background:rgba(179,164,255,.10)}
 #tab-fleet-management .fc-miners-table.is-compact td{height:34px;padding-top:5px;padding-bottom:5px}
 .fc-col-off{display:none!important}
 .fc-trunc{display:inline-block;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}
@@ -1127,7 +1160,7 @@ details.fc-miners-note summary{cursor:pointer;font-size:11px;color:var(--muted);
 .gpu-sh-btn{min-height:32px;padding:0 12px;font-size:12px;border-radius:10px;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:5px}
 .gpu-b-short{display:none}
 #gpuSiteSummary{font-size:11px;color:var(--muted);font-weight:500;overflow:hidden;text-overflow:ellipsis}
-.gpu-kpi-strip{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:0!important;overflow:hidden;border-radius:16px}
+.gpu-kpi-strip{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));padding:0!important;overflow:hidden;border-radius:16px}
 .gpu-ks-item{padding:13px 14px;border-right:1px solid var(--border);min-width:0}
 .gpu-ks-item:last-child{border-right:0}
 .gpu-ks-l{display:flex;align-items:center;justify-content:space-between;gap:6px;color:var(--text-2);font-size:11px;font-weight:650;white-space:nowrap;overflow:hidden}
@@ -1339,7 +1372,7 @@ details.fc-miners-note summary{cursor:pointer;font-size:11px;color:var(--muted);
   .gpu-sh-btn{min-height:28px;padding:0 8px;font-size:10.5px;border-radius:8px}
   .gpu-b-full{display:none!important}
   .gpu-b-short{display:inline!important}
-  .gpu-kpi-strip{grid-template-columns:repeat(5,minmax(0,1fr))!important;border-radius:13px}
+  .gpu-kpi-strip{grid-template-columns:repeat(3,minmax(0,1fr))!important;border-radius:13px}
   .gpu-ks-item{padding:9px 5px!important;border-right:1px solid var(--border);min-width:0;overflow:hidden}
   .gpu-ks-l{font-size:8.5px;gap:2px;justify-content:center}
   .gpu-ks-l em{display:none}
@@ -1471,7 +1504,7 @@ details.fc-miners-note summary{cursor:pointer;font-size:11px;color:var(--muted);
 .gpu-host-card.gpu-card-anomaly{border-color:rgba(224,49,49,.3)}
 .gpu-host-card.gpu-card-hot{border-color:rgba(217,119,6,.32)}
 /* v2.0.7 compact GPU host table */
-.gpu-table.gpu-hosts-table{min-width:1320px}
+.gpu-table.gpu-hosts-table{min-width:1220px}
 .gpu-hosts-table th{vertical-align:middle}
 .gpu-hosts-table td{vertical-align:middle;padding-top:8px;padding-bottom:8px}
 .gpu-hosts-table .gpu-cb-th,.gpu-hosts-table .gpu-host-cb{width:32px;text-align:center;padding-left:6px;padding-right:4px}
@@ -1510,6 +1543,24 @@ details.fc-miners-note summary{cursor:pointer;font-size:11px;color:var(--muted);
 .gpu-hosts-table tr.gpu-row-anomaly:hover td{background:rgba(224,49,49,.085)}
 .gpu-hosts-table tr.gpu-row-hot:hover td{background:rgba(217,119,6,.1)}
 .gpu-hosts-table tr.gpu-expand-row td{background:var(--surface-2);padding:0 10px 10px 40px}
+.gpu-hosts-table tr.gpu-gw-group-row td{background:var(--surface-2);border-top:1px solid var(--border);border-bottom:1px solid var(--border);padding:8px 10px}
+.gpu-gw-group{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:11.5px;color:var(--text-2)}
+.gpu-gw-dot{width:7px;height:7px;border-radius:50%;background:var(--muted);flex:0 0 auto}
+.gpu-gw-dot.on{background:var(--green);box-shadow:0 0 0 3px var(--green-soft)}
+.gpu-gw-dot.warn{background:var(--amber);box-shadow:0 0 0 3px var(--amber-soft)}
+.gpu-gw-dot.off{background:var(--muted)}
+.gpu-gw-group b{color:var(--text);font-weight:750;overflow-wrap:anywhere}
+.gpu-gw-group .gpu-gw-site{font-size:11px;color:var(--muted)}
+.gpu-gw-group .gpu-gw-state{font-size:10.5px;font-weight:650;padding:1px 7px;border-radius:999px;border:1px solid var(--border);background:var(--surface-solid);color:var(--muted)}
+.gpu-gw-group .gpu-gw-state.on{color:var(--green-text);border-color:rgba(56,161,105,.3);background:var(--green-soft)}
+.gpu-gw-group .gpu-gw-state.warn{color:var(--amber);border-color:rgba(217,119,6,.3);background:var(--amber-soft)}
+.gpu-gw-group .gpu-gw-meta{margin-left:auto;font-size:11px;color:var(--text-2);font-variant-numeric:tabular-nums}
+.gpu-gw-group-card{grid-column:1/-1;margin-top:4px;padding:8px 10px;border:1px solid var(--border);border-radius:10px;background:var(--surface-2);font-size:11px;color:var(--text-2);display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.gpu-gw-group-card b{color:var(--text);font-weight:750}
+.gpu-gw-group-card .gpu-gw-meta{margin-left:auto;color:var(--text-2)}
+.gpu-gw-group-card .gpu-gw-state{font-size:10.5px;font-weight:650;padding:1px 7px;border-radius:999px;border:1px solid var(--border);background:var(--surface-solid)}
+.gpu-gw-group-card .gpu-gw-state.on{color:var(--green-text);border-color:rgba(56,161,105,.3);background:var(--green-soft)}
+.gpu-gw-group-card .gpu-gw-state.warn{color:var(--amber);border-color:rgba(217,119,6,.3);background:var(--amber-soft)}
 /* Expanded per-GPU / miner micro tables */
 .gpu-expand-box{display:flex;flex-direction:column;gap:7px}
 .gpu-micro-wrap{border:1px solid var(--border);border-radius:9px;background:var(--surface-solid);overflow-x:auto;-webkit-overflow-scrolling:touch}
@@ -1690,7 +1741,7 @@ details.fc-miners-note summary{cursor:pointer;font-size:11px;color:var(--muted);
   .gpu-page{display:flex;flex-direction:column;gap:8px!important}
   .gpu-kpi-strip{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important;padding:0!important;background:transparent!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important;overflow:visible!important;border-radius:0!important}
   .gpu-kpi-strip .gpu-ks-item{display:flex;flex-direction:column;align-items:stretch!important;text-align:left!important;padding:11px 12px!important;border:1px solid var(--border)!important;border-radius:13px!important;background:var(--surface)!important;min-width:0;min-height:86px;overflow:hidden}
-  .gpu-kpi-strip .gpu-ks-item:first-child{display:none!important}
+  .gpu-kpi-strip .gpu-ks-item:first-child,.gpu-kpi-strip .gpu-ks-item:last-child{display:none!important}
   .gpu-kpi-strip .gpu-ks-item:nth-child(2){border-color:rgba(93,224,204,.24)!important;background:linear-gradient(150deg,rgba(93,224,204,.09),var(--surface) 68%)!important}
   .gpu-kpi-strip .gpu-ks-l{font-size:11.5px!important;font-weight:550!important;color:var(--muted)!important;justify-content:flex-start!important;gap:4px!important}
   .gpu-kpi-strip .gpu-ks-l em{display:none!important}
@@ -1914,6 +1965,97 @@ details.fc-miners-note summary{cursor:pointer;font-size:11px;color:var(--muted);
   .afc-kpi{grid-template-columns:1fr}
   .afc-title{font-size:18px}
 }
+/* v2.1.2 故障页视觉降噪：留白优先、语义色仅作细线与圆点，不再整行铺底/彩色硬框 */
+.afc-head{background:transparent!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important;padding:4px 2px 0!important}
+.afc-desc{margin-top:3px;max-width:1120px}
+.afc-pill,.afc-pill-on,.afc-pill-red,.afc-pill-blue{background:transparent!important;border-color:transparent!important;color:var(--text-2)!important;padding:2px 3px!important;gap:5px}
+.afc-pill-on{color:var(--green-text)!important}
+.afc-pill-red{color:var(--red)!important}
+.afc-pill-blue{color:var(--blue)!important}
+.afc-kpi{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:0!important;border:1px solid var(--border);border-radius:14px;background:var(--surface-solid);overflow:hidden;box-shadow:none!important}
+.afc-kpi-item{border:0!important;border-right:1px solid var(--border)!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;padding:12px 15px!important}
+.afc-kpi-item:last-child{border-right:0!important}
+.afc-kpi-item.afc-kpi-alert{border-color:var(--border);box-shadow:none!important}
+.afc-kpi-v b{color:var(--text)!important;font-weight:750!important}
+.afc-kpi-item:first-child .afc-kpi-v b{color:var(--red)!important}
+.afc-panel{border-radius:14px;padding:14px 16px;gap:11px}
+.afc-table-wrap{border-color:var(--border);border-radius:10px;background:var(--surface-solid)}
+.afc-table th{background:transparent;border-bottom:1px solid var(--border);padding:8px 10px}
+.afc-table td{padding:10px;border-bottom:1px solid var(--border)}
+.afc-row:hover td{background:var(--surface-2)!important}
+.afc-row-error td,.afc-row-warn td,.afc-row-open td{background:transparent!important;box-shadow:none!important}
+#afcCurrentTable .afc-row-error td:first-child{box-shadow:inset 3px 0 0 rgba(224,49,49,.62)!important}
+#afcCurrentTable .afc-row-warn td:first-child{box-shadow:inset 3px 0 0 rgba(217,119,6,.62)!important}
+#afcCurrentTable .afc-row-open td:first-child{box-shadow:inset 3px 0 0 var(--blue)!important}
+#afcHistTable .afc-row td{background:transparent!important;box-shadow:none!important}
+.afc-expand-row td{background:var(--surface-2);padding:12px 14px}
+.afc-badge{border:0!important;background:transparent!important;padding:0!important;border-radius:0!important;font-weight:650!important;gap:5px!important}
+.afc-badge-error{color:var(--red)!important}
+.afc-badge-warn{color:var(--amber)!important}
+.afc-badge-info{color:var(--blue)!important}
+.afc-badge-ok{color:var(--green-text)!important}
+.afc-badge-purple{color:var(--blue)!important}
+.afc-rawcode,.afc-rawcode.afc-blue{background:var(--surface-2)!important;border:0!important;color:var(--muted)!important;font-weight:500!important;padding:1px 5px!important}
+.afc-hist-summary{gap:8px!important;align-items:center}
+.afc-tag,.afc-tag-repeat,.afc-tag-actual,.afc-tag-pending{background:transparent!important;border:0!important;padding:0!important;border-radius:0!important;color:var(--text-2)!important;font-weight:500!important;white-space:normal!important}
+.afc-tag-actual{color:var(--green-text)!important;border-left:2px solid var(--green)!important;padding-left:6px!important}
+.afc-tag-repeat{color:var(--text-2)!important}
+.afc-actions{gap:9px!important}
+.afc-actions .btn-sm,.afc-btn-soft-blue,.afc-btn-soft-green{background:transparent!important;border-color:transparent!important;box-shadow:none!important;padding:2px 4px!important;font-weight:600!important;text-decoration:none}
+.afc-btn-soft-blue{color:var(--blue)!important}
+.afc-btn-soft-green{color:var(--green-text)!important}
+.afc-actions .btn-sm:hover,.afc-btn-soft-blue:hover,.afc-btn-soft-green:hover{background:var(--surface-2)!important}
+.afc-diag-grid{grid-template-columns:minmax(0,1.45fr) minmax(0,1fr)!important;gap:0!important;border-top:1px solid var(--border);padding-top:10px}
+.afc-diag-box{border:0!important;border-radius:0!important;background:transparent!important;overflow:visible!important}
+.afc-diag-box+.afc-diag-box{border-left:1px solid var(--border)!important;padding-left:14px;margin-left:14px}
+.afc-diag-head{background:transparent!important;border-bottom:0!important;padding:0 0 6px!important}
+.afc-diag-body{padding:0!important}
+.afc-facts-strip{gap:6px 12px!important;margin-bottom:8px}
+.afc-fact-chip{background:transparent!important;border:0!important;padding:0!important;border-radius:0!important;color:var(--muted)!important}
+.afc-fact-chip b{color:var(--text-2)!important;font-weight:600!important}
+.afc-tl-item{border:0!important;border-radius:0!important;background:transparent!important;padding:2px 0 8px!important;border-bottom:1px solid var(--border)!important}
+.afc-tl-item:last-child{border-bottom:0!important}
+.afc-tl-item.active{border-color:var(--border)!important;box-shadow:inset 3px 0 0 rgba(224,49,49,.55);padding-left:9px!important}
+.afc-timeline{padding-left:14px}
+.afc-timeline:before{background:var(--border)!important}
+.afc-tl-manual,.afc-tl-manual.falsepos{background:transparent!important;border:0!important;border-left:2px solid var(--green)!important;border-radius:0!important;padding:3px 0 3px 9px!important;margin-top:5px!important}
+.afc-tl-manual.falsepos{border-left-color:var(--blue)!important}
+.afc-tl-pending{background:transparent!important;border:0!important;border-left:2px solid var(--border-strong)!important;border-radius:0!important;padding:3px 0 3px 9px!important;color:var(--text-2)!important;margin-top:5px!important}
+.afc-mini-manual{background:transparent!important;border:0!important;border-left:2px solid var(--green)!important;border-radius:0!important;padding:2px 0 6px 9px!important;margin-bottom:6px!important}
+.afc-hist-top{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)!important;gap:0!important;border-bottom:1px solid var(--border);padding-bottom:10px}
+.afc-mini-card{border:0!important;border-radius:0!important;background:transparent!important;padding:0!important}
+.afc-mini-card+.afc-mini-card{border-left:1px solid var(--border)!important;padding-left:14px;margin-left:14px}
+.afc-rank-list{gap:0!important}
+.afc-rank-row{background:transparent!important;border:0!important;border-bottom:1px solid var(--border)!important;border-radius:0!important;padding:6px 2px!important}
+.afc-rank-row:last-child{border-bottom:0!important}
+.afc-rank-row:hover{background:var(--surface-2)!important}
+.afc-rank-bar{height:4px!important}
+.afc-rank-bar i{background:var(--border-strong)!important}
+.afc-dist-grid{gap:4px 14px!important}
+.afc-dist-item{background:transparent!important;border:0!important;border-radius:0!important;padding:3px 0!important}
+.afc-dist-bar{height:4px!important}
+.afc-dist-bar i{background:var(--border-strong)!important}
+.afc-outcomes{margin-top:2px;border:1px solid var(--border);border-radius:12px;background:var(--surface-solid);padding:0 14px}
+.afc-outcomes summary{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:11px 0;cursor:pointer;font-size:12.5px;font-weight:650;color:var(--text-2);list-style:none}
+.afc-outcomes summary::-webkit-details-marker{display:none}
+.afc-outcomes summary::before{content:"▸";color:var(--muted);font-size:10px;margin-right:2px}
+.afc-outcomes[open] summary::before{content:"▾"}
+.afc-outcomes #faultsOutcomes{padding:0 0 12px}
+@media (max-width:860px){
+  .afc-kpi{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  .afc-kpi-item{border-right:1px solid var(--border)!important;border-bottom:1px solid var(--border)!important}
+  .afc-kpi-item:nth-child(2n){border-right:0!important}
+  .afc-kpi-item:nth-last-child(-n+2){border-bottom:0!important}
+  .afc-diag-grid{grid-template-columns:1fr!important}
+  .afc-diag-box+.afc-diag-box{border-left:0!important;border-top:1px solid var(--border)!important;padding-left:0!important;margin-left:0!important;padding-top:10px;margin-top:10px}
+  .afc-hist-top{grid-template-columns:1fr!important}
+  .afc-mini-card+.afc-mini-card{border-left:0!important;border-top:1px solid var(--border)!important;padding-left:0!important;margin-left:0!important;padding-top:10px;margin-top:10px}
+}
+@media (max-width:480px){
+  .afc-kpi{grid-template-columns:1fr!important}
+  .afc-kpi-item{border-right:0!important;border-bottom:1px solid var(--border)!important}
+  .afc-kpi-item:last-child{border-bottom:0!important}
+}
 </style>
 </head>
 <body>
@@ -1940,12 +2082,12 @@ details.fc-miners-note summary{cursor:pointer;font-size:11px;color:var(--muted);
       <div class="field"><label>管理员账号</label><input id="loginUser" value="admin" required autocomplete="username" /></div>
       <div class="field"><label>登录密码</label><input id="loginPass" type="password" required autocomplete="current-password" /></div>
       <div class="field hidden" id="login2FAWrap">
-        <label style="display:flex;justify-content:space-between;align-items:center">
-          <span>二次验证动态码 / 恢复码</span>
-          <span style="font-size:11px;color:var(--blue);font-weight:600">已开启 2FA</span>
+        <label style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+          <span>二次验证码</span>
+          <span class="badge b-blue" style="font-size:10.5px;padding:1px 7px">2FA 已启用</span>
         </label>
-        <input id="loginTOTP" type="text" autocomplete="one-time-code" placeholder="输入 6 位动态码或 8 位一次性恢复码" class="mono" style="letter-spacing:1.4px;text-align:center;font-size:15px" />
-        <div class="stat-label" style="margin-top:5px">打开身份验证器查看 6 位动态数字，或输入备用一次性恢复码（如 XXXX-XXXX）</div>
+        <input id="loginTOTP" type="text" autocomplete="one-time-code" placeholder="请输入 6 位动态码或恢复码" />
+        <div class="stat-label" style="margin-top:6px;line-height:1.5;font-size:11px">打开身份验证器查看 6 位动态码，或输入 8 位一次性恢复码（如 XXXX-XXXX）</div>
       </div>
       <button type="submit" id="loginSubmitBtn" class="btn-primary" style="width:100%;padding:11px;margin-top:4px;font-size:14px">登录控制台</button>
     </form>
@@ -2328,12 +2470,10 @@ details.fc-miners-note summary{cursor:pointer;font-size:11px;color:var(--muted);
     <section id="tab-fleet-management" class="hidden">
       <div data-fc-panel="faults" class="hidden">
       <div class="afc-root" id="afcRoot">
-        <div class="afc-head card">
+        <div class="afc-head">
           <div class="afc-head-main">
             <div class="afc-title-row">
               <h2 class="afc-title">故障监测</h2>
-              <span class="afc-pill afc-pill-red">默认仅列当前故障</span>
-              <span class="afc-pill afc-pill-blue">每机历史 + 人工确诊对照</span>
             </div>
             <div class="afc-desc">自动故障线索由客户端经加密 Mux 控制流上报（只读，不下发设备写命令）；支持服务端按单机追溯历史故障并手动登记现场确诊原因与维修备注，便于排查复发机。只读监控：不会自动重启、改池、调频或修改网络；上报仅经加密隧道控制流（Mux target 0），不含密码/钱包/矿池 URL/原始日志。</div>
           </div>
@@ -2347,7 +2487,7 @@ details.fc-miners-note summary{cursor:pointer;font-size:11px;color:var(--muted);
 
         <div class="afc-kpi">
           <div class="afc-kpi-item afc-kpi-alert">
-            <div class="afc-kpi-l"><span>当前故障矿机</span><span class="afc-pill afc-pill-red">需关注</span></div>
+            <div class="afc-kpi-l"><span>当前故障矿机</span><span class="afc-muted">需关注</span></div>
             <div class="afc-kpi-v"><b class="afc-red nums" id="fhFaultMiners">0</b><span>/ <span class="nums" id="fhMiners">0</span> 台</span><em class="nums" id="fhSeverity">严重 0 · 警告 0 · 提示 0</em></div>
             <div class="afc-kpi-note" id="afcKpiCurrentNote">本页默认只列当前故障矿机</div>
           </div>
@@ -2428,13 +2568,11 @@ details.fc-miners-note summary{cursor:pointer;font-size:11px;color:var(--muted);
           </div>
         </div>
 
-        <div class="card" style="margin-top:14px">
-          <div class="card-head">
-            <div><div class="card-title">现场确认的实际原因（客户端回填最近记录）</div><div class="stat-label" style="margin-top:3px">仅人工选择的分类枚举与稳定标识，不含备注；用于后续规则校准，不自动改动规则或设备</div></div>
-            <span class="badge b-blue nums" id="fhOutcomeCount">共 0 条</span>
-          </div>
+        <details class="afc-outcomes">
+          <summary><span>现场确认的实际原因（客户端回填最近记录）</span><span class="afc-muted nums" id="fhOutcomeCount">共 0 条</span></summary>
+          <div class="stat-label" style="margin:8px 2px 4px">仅人工选择的分类枚举与稳定标识，不含备注；用于后续规则校准，不自动改动规则或设备</div>
           <div id="faultsOutcomes" class="stat-label">暂无现场原因回填。</div>
-        </div>
+        </details>
 
         <div class="card hidden" id="faultsDetailCard" style="margin-top:14px">
           <div class="card-head">
@@ -2639,7 +2777,9 @@ details.fc-miners-note summary{cursor:pointer;font-size:11px;color:var(--muted);
                 <option value="warn">告警</option>
                 <option value="error">异常</option>
                 <option value="offline">离线</option>
+                <option value="ip_mismatch">IP/后缀不一致</option>
               </select>
+              <button type="button" class="btn-sm fc-tool-btn" id="fcMismatchPinBtn" aria-pressed="true" title="IP 与矿工后缀不一致的矿机置顶并提示（点击切换）">后缀≠IP：置顶中</button>
             </div>
             <div class="fc-panel-actions">
               <button type="button" class="btn-primary btn-sm fc-tool-btn" id="fcRefreshBtn">↻ 刷新数据</button>
@@ -2736,6 +2876,10 @@ details.fc-miners-note summary{cursor:pointer;font-size:11px;color:var(--muted);
           </div>
           <div class="sheet-body">
             <div class="fc-col-grid" id="fcColsGrid"></div>
+            <label style="display:flex;align-items:center;gap:8px;margin-top:10px;padding:9px 11px;border:1px solid var(--border);border-radius:10px;background:var(--surface-2);font-size:12px;color:var(--text-2);cursor:pointer">
+              <input type="checkbox" id="fcMismatchPinChk" checked style="width:auto;accent-color:var(--purple,#6f5bd6)" />
+              <span>IP 与矿工后缀不一致时置顶并提示（关闭后不置顶、不显示徽章与详情提醒）</span>
+            </label>
           </div>
           <div class="sheet-foot">
             <span class="stat-label">IP / 机位列为固定列</span>
@@ -2995,6 +3139,10 @@ details.fc-miners-note summary{cursor:pointer;font-size:11px;color:var(--muted);
             <div class="gpu-ks-item">
               <div class="gpu-ks-l"><span>GPU 显卡</span><em class="gpu-ks-muted">遥测</em></div>
               <div class="gpu-ks-v"><b class="nums" id="gpuKpiGpus">0</b><span class="gpu-ks-unit">张</span><i class="nums" id="gpuKpiGpusSub">· 0 W 总功耗</i></div>
+            </div>
+            <div class="gpu-ks-item">
+              <div class="gpu-ks-l"><span>实时总算力</span><em class="gpu-ks-ok">API</em></div>
+              <div class="gpu-ks-v"><b class="nums" id="gpuKpiHashrate">0 H/s</b><i class="nums" id="gpuKpiHashrateSub">暂无运行矿工</i></div>
             </div>
             <div class="gpu-ks-item">
               <div class="gpu-ks-l"><span>运行矿工</span><em class="gpu-ks-muted">进程</em></div>
@@ -5929,10 +6077,10 @@ setInterval(() => {
   };
 })();
 </script>
-<script src="assets/server_fault_control.js?v=2.0.8"></script>
-<script src="assets/server_fleet_control.js?v=2.0.2"></script>
+<script src="assets/server_fault_control.js?v=2.1.11"></script>
+<script src="assets/server_fleet_control.js?v=2.1.11"></script>
 <script src="assets/server_gpu_presets.js?v=2.0.7"></script>
-<script src="assets/server_gpu_control.js?v=2.0.7"></script>
+<script src="assets/server_gpu_control.js?v=2.1.11"></script>
 <script src="assets/server_license.js?v=2.0.0-license2"></script>
 </body>
 </html>

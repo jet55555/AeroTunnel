@@ -1055,6 +1055,19 @@ html[data-skin="aluminum"][data-theme="dark"] .seg-pill button.active{background
 .aero-remote-pill.is-warn b{color:var(--warn,#ffc56f)}
 .aero-remote-pill .rp-sep{color:var(--line-strong)}
 .aero-remote-pill .rp-site{color:var(--muted);max-width:130px;overflow:hidden;text-overflow:ellipsis}
+.aero-remote-pill.mode-local{border-color:rgba(56,178,255,.4)}
+.aero-remote-pill.mode-local .rp-dot{background:var(--cyan,#38b2ff);box-shadow:0 0 8px rgba(56,178,255,.6)}
+.aero-remote-pill.mode-local b{color:var(--cyan,#38b2ff)}
+.aero-remote-pill.mode-local #gpuGatewayEntryState{display:none}
+.aero-remote-pill.mode-gw-online{border-color:rgba(99,223,193,.4)}
+.aero-remote-pill.mode-gw-online .rp-dot{background:var(--ok,#65dbb8);box-shadow:0 0 8px rgba(101,219,184,.65)}
+.aero-remote-pill.mode-gw-online b{color:var(--ok,#65dbb8)}
+.aero-remote-pill.mode-gw-paused{border-color:rgba(255,197,111,.4)}
+.aero-remote-pill.mode-gw-paused .rp-dot{background:var(--warn,#ffc56f)}
+.aero-remote-pill.mode-gw-paused b{color:var(--warn,#ffc56f)}
+.aero-remote-pill.mode-gw-unenrolled{border-color:var(--line-strong)}
+.aero-remote-pill.mode-gw-unenrolled .rp-dot{background:var(--muted)}
+.aero-remote-pill.mode-gw-unenrolled b{color:var(--muted)}
 
 /* 统一双子页签栏（ASIC群控 & GPU 管理同构） */
 .aero-subtabs-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:5px;margin-bottom:13px;border-radius:13px;background:var(--panel);border:1px solid var(--line);box-shadow:var(--card-shadow)}
@@ -1077,7 +1090,7 @@ html[data-theme="dark"] .aero-subtab.active{background:linear-gradient(180deg,#2
 #gpuGatewayPanel{--gpu-nv:#38a169;--gpu-nv-soft:rgba(56,161,105,.13);--gpu-amd:#e05a47;--gpu-amd-soft:rgba(224,90,71,.13)}
 html[data-theme="dark"] #gpuGatewayPanel{--gpu-nv:#76d96a;--gpu-nv-soft:rgba(118,217,106,.14);--gpu-amd:#ff8a75;--gpu-amd-soft:rgba(255,138,117,.14)}
 #gpuGatewayPanel .gpu-card{background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--card-shadow)}
-#gpuGatewayPanel .gpu-kpi-strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:12px;overflow:hidden}
+#gpuGatewayPanel .gpu-kpi-strip{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin-bottom:12px;overflow:hidden}
 #gpuGatewayPanel .gpu-ks-item{padding:13px 16px;border-right:1px solid var(--line);min-width:0}
 #gpuGatewayPanel .gpu-ks-item:last-child{border-right:0}
 #gpuGatewayPanel .gpu-ks-l{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:11.5px;color:var(--muted);font-weight:600;margin-bottom:6px}
@@ -1096,6 +1109,19 @@ html[data-theme="dark"] #gpuGatewayPanel{--gpu-nv:#76d96a;--gpu-nv-soft:rgba(118
 
 #gpuGatewayPanel .gpu-status-strip{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:9px 15px;margin-bottom:12px;font-size:12px;color:var(--text-2);line-height:1.55}
 #gpuGatewayPanel .gpu-status-strip b{color:var(--text);font-weight:650}
+#gpuGatewayPanel .gpu-gw-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 15px;border-bottom:1px solid var(--line);background:var(--panel-2);border-radius:13px 13px 0 0;font-size:12px;line-height:1.5}
+#gpuGatewayPanel .gpu-gw-head-main{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;color:var(--text-2)}
+#gpuGatewayPanel .gpu-gw-dot{width:7px;height:7px;border-radius:50%;background:var(--muted);flex:0 0 auto}
+#gpuGatewayPanel .gpu-gw-dot.on{background:var(--ok);box-shadow:0 0 0 3px var(--ok-soft)}
+#gpuGatewayPanel .gpu-gw-dot.warn{background:var(--warn);box-shadow:0 0 0 3px var(--warn-soft)}
+#gpuGatewayPanel .gpu-gw-name{color:var(--text);font-weight:700;overflow-wrap:anywhere}
+#gpuGatewayPanel .gpu-gw-ip{font-size:11.5px;color:var(--muted)}
+#gpuGatewayPanel .gpu-gw-state{font-size:11px;font-weight:650;color:var(--muted);padding:1px 7px;border-radius:999px;background:var(--panel);border:1px solid var(--line)}
+#gpuGatewayPanel .gpu-gw-state.on{color:var(--ok);border-color:rgba(56,161,105,.3);background:var(--ok-soft)}
+#gpuGatewayPanel .gpu-gw-role{color:var(--text-2);font-weight:600}
+#gpuGatewayPanel .gpu-gw-site{color:var(--muted)}
+#gpuGatewayPanel .gpu-gw-pair-notice{color:var(--warn);font-weight:650}
+#gpuGatewayPanel .gpu-gw-head .gpu-strip-link{flex:0 0 auto}
 #gpuGatewayPanel .gpu-strip-link{border:0;background:transparent;color:var(--accent);font-weight:650;font-size:12px;cursor:pointer;white-space:nowrap;padding:2px 4px}
 #gpuGatewayPanel .gpu-strip-link:hover{text-decoration:underline}
 
@@ -1196,7 +1222,77 @@ html[data-theme="dark"] #gpuGatewayPanel{--gpu-nv:#76d96a;--gpu-nv-soft:rgba(118
 #gpuGatewayPanel .gpu-detail-kv span{display:block;font-size:10.5px;color:var(--muted)}
 #gpuGatewayPanel .gpu-detail-kv b{font-size:12.5px;color:var(--text);overflow-wrap:anywhere}
 
+/* v2.1.2: GPU Bulk Bar, Interactive Workbench & 2-Column Node Instance Workspace */
+#gpuGatewayPanel .gpu-bulk-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 14px;margin-bottom:12px;border-radius:13px;background:var(--accent-soft);border:1px solid rgba(56,211,159,.35)}
+#gpuGatewayPanel .gpu-bulk-left{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--text);font-weight:600}
+#gpuGatewayPanel .gpu-bulk-btns{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#gpuGatewayPanel .gpu-cb{width:15px;height:15px;accent-color:var(--accent);cursor:pointer;vertical-align:middle}
+#gpuGatewayPanel .gpu-qa.warn{color:var(--warn);background:var(--warn-soft);border-color:rgba(245,166,35,.3)}
+#gpuGatewayPanel .gpu-qa.primary{color:#fff;background:var(--accent);border-color:var(--accent)}
+#gpuGatewayPanel .gpu-api-dot{display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:4px;vertical-align:1px;background:var(--ok)}
+#gpuGatewayPanel .gpu-api-dot.err{background:var(--warn)}
+#gpuGatewayPanel .gpu-wb-sec{margin-top:12px;padding:12px 14px;border-radius:12px;background:var(--panel-2);border:1px solid var(--line)}
+#gpuGatewayPanel .gpu-wb-sec-h{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:9px;font-size:13px;font-weight:750;color:var(--text)}
+#gpuGatewayPanel .gpu-wb-row{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:8px}
+#gpuGatewayPanel .gpu-wb-row input,#gpuGatewayPanel .gpu-wb-row select{height:32px;padding:0 9px;border-radius:8px;background:var(--panel);border:1px solid var(--line-strong);color:var(--text);font-size:12px}
+#gpuGatewayPanel .gpu-wb-foot{margin-top:12px;padding:10px 14px;border-radius:11px;background:var(--red-soft);border:1px solid rgba(255,93,108,.28);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+#gpuGatewayPanel .gpu-risk-ack{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--warn);font-weight:600;cursor:pointer}
+#gpuGatewayPanel .gpu-risk-ack input{width:15px;height:15px;accent-color:var(--warn)}
+#gpuGatewayPanel .gpu-settings-modebar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 15px;border-radius:12px;background:var(--panel);border:1px solid var(--line)}
+#gpuGatewayPanel .gpu-modebar-left{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12.5px;color:var(--text-2)}
+#gpuGatewayPanel .gpu-modebar-dot{width:8px;height:8px;border-radius:50%;background:var(--ok)}
+#gpuGatewayPanel .gpu-node-workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(360px,460px);gap:14px;align-items:start;margin-top:12px}
+#gpuGatewayPanel .gpu-inst-list{display:flex;flex-direction:column;gap:10px;min-width:0}
+#gpuGatewayPanel .gpu-inst-card{padding:12px 14px;border-radius:12px;background:var(--panel-2);border:1px solid var(--line);min-width:0}
+#gpuGatewayPanel .gpu-inst-card.gpu-row-editing{border-color:var(--accent);box-shadow:inset 3px 0 0 var(--accent)}
+#gpuGatewayPanel .gpu-inst-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+#gpuGatewayPanel .gpu-inst-kv{display:grid;grid-template-columns:76px minmax(0,1fr);gap:4px 8px;font-size:11.5px;line-height:1.45}
+#gpuGatewayPanel .gpu-inst-kv span{color:var(--muted)}
+#gpuGatewayPanel .gpu-inst-kv code{font-family:var(--mono,ui-monospace,monospace);color:var(--text-2);word-break:break-all;white-space:normal}
+#gpuGatewayPanel .gpu-inst-drawer{padding:14px 16px;border-radius:12px;background:var(--panel-2);border:1px solid var(--line-strong);min-width:0}
+#gpuGatewayPanel .gpu-drawer-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:9px}
+#gpuGatewayPanel .gpu-drawer-field{display:flex;flex-direction:column;gap:4px;margin-bottom:9px;min-width:0}
+#gpuGatewayPanel .gpu-drawer-field label{font-size:11.5px;font-weight:650;color:var(--text-2);display:flex;align-items:center;justify-content:space-between;gap:6px}
+#gpuGatewayPanel .gpu-drawer-field input,#gpuGatewayPanel .gpu-drawer-field select,#gpuGatewayPanel .gpu-drawer-field textarea{width:100%;min-width:0;box-sizing:border-box;border-radius:8px;background:var(--panel);border:1px solid var(--line-strong);color:var(--text);font-size:12px;padding:7px 10px}
+#gpuGatewayPanel .gpu-drawer-field textarea{min-height:66px;resize:vertical;font-family:var(--mono,ui-monospace,monospace)}
+#gpuGatewayPanel .gpu-api-hint{font-size:11px;font-weight:600;padding:1px 7px;border-radius:5px;background:var(--ok-soft);color:var(--ok)}
+#gpuGatewayPanel .gpu-api-hint.muted{background:var(--panel-3);color:var(--muted)}
+#gpuGatewayPanel .gpu-adv-details{border:1px solid var(--line);border-radius:10px;background:var(--panel);margin-bottom:10px;overflow:hidden}
+#gpuGatewayPanel .gpu-adv-details summary{padding:8px 11px;font-size:12px;font-weight:650;color:var(--text-2);cursor:pointer;user-select:none}
+#gpuGatewayPanel .gpu-adv-details-body{padding:0 11px 10px}
+/* v2.1.3: GPU mode badges & per-card OC workbench */
+#gpuGatewayPanel .gpu-gw-dot.local{background:var(--cyan,#38b2ff);box-shadow:0 0 0 3px rgba(56,178,255,.16)}
+#gpuGatewayPanel .gpu-gw-state.warn{color:var(--warn);border-color:rgba(255,197,111,.3);background:var(--warn-soft)}
+#gpuGatewayPanel .gpu-gw-state.off{color:var(--muted)}
+#gpuGatewayPanel .gpu-oc-badge{display:inline-flex;align-items:center;padding:1px 7px;border-radius:999px;font-size:10.5px;font-weight:700;border:1px solid transparent;white-space:nowrap}
+#gpuGatewayPanel .gpu-oc-badge.ok{background:var(--ok-soft);color:var(--ok)}
+#gpuGatewayPanel .gpu-oc-badge.warn{background:var(--warn-soft);color:var(--warn)}
+#gpuGatewayPanel .gpu-oc-badge.err{background:var(--red-soft);color:var(--red)}
+#gpuGatewayPanel .gpu-oc-badge.muted{background:var(--panel-3);color:var(--muted)}
+#gpuGatewayPanel .gpu-oc-sheet{max-width:620px;max-height:90vh;overflow:auto}
+#gpuGatewayPanel .gpu-oc-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+#gpuGatewayPanel .gpu-oc-field{display:flex;flex-direction:column;gap:4px;font-size:11.5px;font-weight:650;color:var(--text-2);min-width:0}
+#gpuGatewayPanel .gpu-oc-field>label{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+#gpuGatewayPanel .gpu-oc-field>label span{font-weight:500;color:var(--muted);font-size:10.5px}
+#gpuGatewayPanel .gpu-oc-field input,#gpuGatewayPanel .gpu-oc-field select{height:33px;border-radius:8px;border:1px solid var(--line-strong);background:var(--panel);color:var(--text);padding:0 9px;font-size:12px;min-width:0}
+#gpuGatewayPanel .gpu-oc-field input:disabled,#gpuGatewayPanel .gpu-oc-field select:disabled{opacity:.55;cursor:not-allowed}
+#gpuGatewayPanel .gpu-wb-error{margin:8px 0;padding:8px 10px;border-radius:9px;background:var(--warn-soft);border:1px solid rgba(255,197,111,.35);color:var(--warn);font-size:12px;font-weight:600}
+#gpuGatewayPanel .gpu-oc-hint{margin:7px 0 2px;padding:7px 9px;border-radius:8px;background:var(--panel-2);border:1px solid var(--line);color:var(--text-2);font-size:11.5px;line-height:1.5}
+#gpuGatewayPanel .btn-text-quiet{border:0;background:transparent;color:var(--accent);font-weight:650;font-size:12px;cursor:pointer;padding:2px 4px;white-space:nowrap}
+#gpuGatewayPanel .btn-text-quiet:hover{text-decoration:underline}
+#gpuGatewayPanel .btn-text-quiet:disabled{opacity:.5;cursor:not-allowed;text-decoration:none}
+#gpuGatewayPanel .gpu-oc-static-notice{margin:8px 0;padding:8px 10px;border-radius:9px;background:var(--panel-2);border:1px solid var(--line);color:var(--text-2);font-size:11.5px;line-height:1.5}
+#gpuGatewayPanel .gpu-oc-actions{background:var(--panel-2);border-color:var(--line);justify-content:flex-end}
+#gpuGatewayPanel .gpu-miner-preset-box{margin:9px 0;padding:10px 11px;border-radius:10px;background:var(--panel);border:1px solid var(--line)}
+#gpuGatewayPanel .gpu-miner-preset-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:7px;font-size:12.5px;color:var(--text)}
+#gpuGatewayPanel .gpu-preset-note{font-size:10.5px;color:var(--muted);font-weight:500}
+#gpuGatewayPanel .gpu-preset-preview{padding:7px 9px;border-radius:8px;background:var(--panel-2);border:1px solid var(--line);font-family:var(--mono,ui-monospace,monospace);font-size:11px;line-height:1.5;color:var(--text-2);word-break:break-all;min-height:30px}
+#gpuGatewayPanel .gpu-preset-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:7px}
+#gpuGatewayPanel .gpu-preset-hint{font-size:11px;color:var(--muted);line-height:1.45}
+
 @media (max-width:1180px){
+  #gpuGatewayPanel .gpu-kpi-strip{grid-template-columns:repeat(3,minmax(0,1fr))}
+  #gpuGatewayPanel .gpu-node-workspace{grid-template-columns:1fr}
   #gpuGatewayPanel .gpu-ca-info-strip{grid-template-columns:repeat(3,minmax(0,1fr))}
   #gpuGatewayPanel .gpu-toggles-3{grid-template-columns:1fr}
   #gpuGatewayPanel .gpu-tpl-grid-5,#gpuGatewayPanel .gpu-tpl-grid-3{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -1221,6 +1317,9 @@ html[data-theme="dark"] #gpuGatewayPanel{--gpu-nv:#76d96a;--gpu-nv-soft:rgba(118
   #gpuGatewayPanel .gpu-ks-v b{font-size:20px}
   #gpuGatewayPanel .gpu-ks-v i{display:none}
   #gpuGatewayPanel .gpu-status-strip{padding:10px 12px;font-size:11.5px}
+  #gpuGatewayPanel .gpu-gw-head{padding:9px 11px;font-size:11.5px;border-radius:12px 12px 0 0}
+  #gpuGatewayPanel .gpu-gw-head-main{gap:6px}
+  #gpuGatewayPanel .gpu-gw-head .gpu-strip-link{width:auto}
   #gpuGatewayPanel .gpu-panel-top{padding:11px;gap:8px}
   #gpuGatewayPanel .gpu-toolbar-left{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:8px}
   #gpuGatewayPanel .gpu-seg{display:none}
@@ -1237,6 +1336,7 @@ html[data-theme="dark"] #gpuGatewayPanel{--gpu-nv:#76d96a;--gpu-nv-soft:rgba(118
   #gpuGatewayPanel .gpu-ca-info-strip{grid-template-columns:1fr 1fr;gap:8px;padding:10px 12px}
   #gpuGatewayPanel .gpu-tpl-grid-5,#gpuGatewayPanel .gpu-tpl-grid-3,#gpuGatewayPanel .gpu-node-config-bar{grid-template-columns:1fr}
   #gpuGatewayPanel .gpu-detail-grid{grid-template-columns:1fr 1fr}
+  #gpuGatewayPanel .gpu-oc-grid{grid-template-columns:1fr}
 }
 </style>
 </head>
@@ -1248,7 +1348,7 @@ html[data-theme="dark"] #gpuGatewayPanel{--gpu-nv:#76d96a;--gpu-nv-soft:rgba(118
       <div class="brand-mark brand-mark-client" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg></div>
       <div class="aero-brand-text"><div class="aero-brand-name">AeroTunnel</div><span class="aero-brand-sub">MINING CONTROL</span></div>
     </div>
-    <span id="cliMobileVer" class="aero-mobile-ver">v2.0.9</span>
+    <span id="cliMobileVer" class="aero-mobile-ver">v2.1.11</span>
     <div class="aero-mobile-head-actions">
       <button type="button" class="aero-mobile-icon-btn" id="cliMobileRefreshBtn" aria-label="刷新状态">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
@@ -1290,7 +1390,7 @@ html[data-theme="dark"] #gpuGatewayPanel{--gpu-nv:#76d96a;--gpu-nv-soft:rgba(118
   <div class="aero-side-user">
     <div class="aero-user-avatar">A</div>
     <div class="aero-user-text"><div class="aero-user-name">管理员</div><div class="aero-user-role">本地控制台</div></div>
-    <span id="verTag" class="badge b-blue aero-ver">v2.0.9</span>
+    <span id="verTag" class="badge b-blue aero-ver">v2.1.11</span>
   </div>
 </aside>
 
@@ -1338,8 +1438,10 @@ html[data-theme="dark"] #gpuGatewayPanel{--gpu-nv:#76d96a;--gpu-nv-soft:rgba(118
       </button>
       <button type="button" class="aero-remote-pill is-off hidden" id="gpuSettingsEntryBtn" title="点击快速切换至 GPU 网关与节点设置">
         <span class="rp-dot"></span>
-        <span>GPU 网关</span>
+        <span id="gpuGatewayEntryLabel">GPU 网关</span>
         <b id="gpuGatewayEntryState">未纳管</b>
+        <span class="rp-sep hidden" id="gpuGatewayNameSep">|</span>
+        <span class="rp-site hidden" id="gpuGatewayName"></span>
         <span class="rp-sep hidden" id="gpuGatewaySiteSep">|</span>
         <span class="rp-site hidden" id="gpuGatewaySiteName"></span>
       </button>
@@ -2710,7 +2812,7 @@ setCliView(activeCliView);
 window.AeroClient = { api, apiURL, toast, esc, fmtClock, fmtStamp, fmtDur, parseIPv4Num, getToken: () => cliToken, getActiveView: () => activeCliView, setActiveView: setCliView, getAsicSub: () => activeAsicSub, setAsicSub };
 (function loadFleetModule() {
   const s = document.createElement('script');
-  s.src = apiURL('/assets/client_fleet.js?v=2.0.9');
+  s.src = apiURL('/assets/client_fleet.js?v=2.1.11');
   s.defer = true;
   s.onload = () => setCliView(activeCliView);
   document.body.appendChild(s);
@@ -2782,7 +2884,7 @@ setInterval(() => {
   });
 })();
 </script>
-<script src="assets/client_control.js?v=2.0.9"></script>
-<script src="assets/client_gpu_gateway.js?v=2.0.9"></script>
+<script src="assets/client_control.js?v=2.1.11"></script>
+<script src="assets/client_gpu_gateway.js?v=2.1.11"></script>
 </body>
 </html>
